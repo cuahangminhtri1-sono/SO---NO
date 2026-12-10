@@ -753,12 +753,12 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, signInAnonymously }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, CACHE_SIZE_UNLIMITED, collection, doc, addDoc, updateDoc, deleteDoc,
-  getDocs, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, getDoc, runTransaction, limit, writeBatch, increment, collectionGroup }
+  getDocs, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, getDoc, runTransaction, limit, writeBatch, increment, collectionGroup, startAfter }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-10-SN40"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-10-SN41"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -1651,6 +1651,10 @@ async function submitHdSignature(token,d){
 // ── STATE ──
 let UID=null,customers=[],currentCustomerId=null,currentTxType=null,currentTab='all',unsub=null,pendingAtt=null,_curTxs=[],editingTxId=null,_autoChecked=false;
 let _curTxsFor=null; // khách mà _curTxs đang giữ — để chia sẻ chỉ lấy ghi chú của ĐÚNG khách đang mở
+/* [SN41] sổ khách đọc theo trang (xem loadTx): TX_TRANG lần mỗi trang · _txHet = đã có ĐỦ lịch sử của khách đang mở · _txMotLan = đủ trong 1 lần đọc (mới tự soát nợ)
+   · _txDongBo = lần đọc đó từ máy chủ, không còn ghi chờ · _txSo = số dòng đang hiện · _txCuoi = dòng cuối đang hiện (để Xem tiếp) · _txTai = mã lượt tải */
+const TX_TRANG=20;
+let _txHet=true,_txMotLan=true,_txDongBo=false,_txSo=TX_TRANG,_txCuoi=null,_txTai=0,_txDangTiep=false;
 
 /* ── TÁCH DANH TÍNH (tài khoản nhân viên riêng) ──────────────────────────────
    UID      = "DỮ LIỆU CỦA SHOP NÀO". Giữ nguyên ý nghĩa cũ ⇒ 123 chỗ dùng UID
@@ -3206,6 +3210,7 @@ window.openDetail=async id=>{
   setDetailDebt(c.debt||0);
   updateRemToggleBtn(c);
   document.getElementById('modal-detail').classList.add('active');
+  _txSo=TX_TRANG;   /* [SN41] mở sổ khách ⇒ lại từ 20 lần gần nhất */
   loadTx(id);
 };
 // ===== IN BẢNG KÊ CÔNG NỢ (A4/A5) — drop-in, KHÔNG đụng in bill 58mm =====
@@ -3232,7 +3237,7 @@ async function snStatementData(){
   try{
     const snap=await getDocs(query(collection(db,'users',UID,'customers',c.id,'transactions'),orderBy('date','desc')));
     all=snap.docs.map(d=>({id:d.id,...d.data()}));
-  }catch(e){ all=(_curTxsFor===c.id&&Array.isArray(_curTxs))?_curTxs.slice():[]; }
+  }catch(e){ if(_curTxsFor===c.id&&Array.isArray(_curTxs)&&!_txHet){ toast('⚠️ Chưa đọc được đủ lịch sử của khách để làm bảng kê — kiểm tra mạng rồi thử lại.'); throw e; } all=(_curTxsFor===c.id&&Array.isArray(_curTxs))?_curTxs.slice():[]; }   /* [SN41] trong máy chỉ có các lần gần nhất ⇒ không làm bảng kê thiếu */
   // Sắp CŨ→MỚI (cùng ngày theo GIỜ GHI) để cộng dồn số dư xuôi thời gian
   all.sort((a,b)=>{const da=txDayMs(a.date),dbb=txDayMs(b.date);if(da!==dbb)return da-dbb;return txEntryMs(a)-txEntryMs(b);});
   // Lọc theo KHOẢNG chọn: giao dịch TRƯỚC kỳ dồn vào SỐ DƯ ĐẦU KỲ; SAU kỳ bỏ (đúng kế toán theo kỳ)
@@ -3434,21 +3439,58 @@ function runBalHtml(bal){
 async function loadTx(custId){
   const el=document.getElementById('tx-list');
   el.innerHTML='<div class="loading">Đang tải...</div>';
-  const snap=await getDocs(query(collection(db,'users',UID,'customers',custId,'transactions'),orderBy('date','desc')));
-  if(custId!==currentCustomerId)return;   /* [SN1] kết quả về TRỄ của khách đã rời đi ⇒ bỏ, không chép đè lên danh sách của khách đang mở */
-  const _txSynced=!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites;
+  /* [SN41] ĐỌC THEO TRANG: chỉ đọc _txSo (mặc định 20) lần mua / trả MỚI NHẤT + 1 dòng dư để biết còn nữa không — bấm "⬇️ Xem tiếp" mới đọc thêm.
+     Trước đây mỗi lần mở khách, ghi / xoá / gắn ảnh xong là đọc LẠI TOÀN BỘ lịch sử (khách 300 lần mua = 300 lượt đọc mỗi lần bấm). */
+  const _tai=++_txTai, _so=Math.max(TX_TRANG,_txSo|0), _col=collection(db,'users',UID,'customers',custId,'transactions');
+  const snap=await getDocs(query(_col,orderBy('date','desc'),limit(_so+1)));
+  if(custId!==currentCustomerId||_tai!==_txTai)return;   /* [SN1] kết quả về TRỄ của khách đã rời đi ⇒ bỏ, không chép đè lên danh sách của khách đang mở · [SN41] hoặc đã có lượt tải mới hơn */
+  const _cn=await txChotNgay(_col,snap,_so);   /* [SN41] trang dừng GIỮA một ngày ⇒ đọc nốt ngày đó (xem txChotNgay) */
+  if(custId!==currentCustomerId||_tai!==_txTai)return;
+  const _txSynced=!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites&&_cn.dongBo;
+  const _du=_cn.het;   /* [SN41] đã có TOÀN BỘ lịch sử của khách */
+  const _ds=_cn.ds;
   _curTxsFor=custId;
-  let _ch9=null; try{ if(window.__SNOFF) _ch9=await window.__SNOFF.txGet(custId,snap); }catch(_){}   /* KHO CỨU HỘ: giữ / lấy lại giao dịch khi mất mạng */
-  if(custId!==currentCustomerId)return;   /* [SN1] như trên — trong lúc chờ kho cứu hộ người dùng đã mở khách khác */
+  let _ch9=null; try{ if(window.__SNOFF) _ch9=await window.__SNOFF.txGet(custId,_cn.off||snap,_du?undefined:'dau'); }catch(_){}   /* KHO CỨU HỘ: giữ / lấy lại giao dịch khi mất mạng · [SN41] chỉ đọc 1 trang ⇒ gộp, không cắt các lần cũ hơn */
+  if(custId!==currentCustomerId||_tai!==_txTai)return;   /* [SN1] như trên — trong lúc chờ kho cứu hộ người dùng đã mở khách khác */
+  _txHet=_du||!!_ch9; _txMotLan=_txHet; _txDongBo=_txSynced; _txSo=Math.max(_so,_ds.length); _txCuoi=_ch9?null:_cn.cuoi;
   if(snap.empty&&!_ch9){_curTxs=[];el.innerHTML='<div class="empty">Chưa có giao dịch</div>';healDebt(custId,_txSynced);return;}
-  _curTxs=_ch9||snap.docs.map(d=>({id:d.id,...d.data()}));
+  _curTxs=_ch9||_ds.map(d=>({id:d.id,...d.data()}));
+  txVe(custId);
+}
+/* [SN41] ĐÓNG NGÀY: sổ xếp theo NGÀY rồi GIỜ GHI, máy chủ trả theo trường date — lần ghi BÙ cho ngày cũ (date = 12:00 ngày đó) có thể đứng
+   SAU lần ghi thật cùng ngày dù ghi muộn hơn. Trang mà dừng giữa một ngày thì thứ tự trong ngày đó + số dư Còn nợ sẽ lệch bản đọc hết
+   ⇒ đọc nốt các lần còn lại của ngày đó (thường 1–2 lượt) + 1 lượt xem còn ngày cũ hơn không. Sổ luôn hiện TRỌN từng ngày, y như cũ.
+   Trả về: ds = các dòng hiện · het = hết lịch sử · cuoi = dòng cuối (để Xem tiếp) · off = trang gộp cho kho cứu hộ · dongBo = đọc từ máy chủ */
+async function txChotNgay(col,snap,so){
+  const docs=snap.docs;
+  if(docs.length<=so) return {ds:docs,het:true,cuoi:docs.length?docs[docs.length-1]:null,off:null,dongBo:true};
+  const ds=docs.slice(0,so), a=ds[ds.length-1], b=docs[so], va=a.get('date'), vb=b.get('date');
+  const laTs=v=>!!(v&&typeof v.toDate==='function'), dA=laTs(va)?txDayMs(va):0;
+  if(!dA||!laTs(vb)||txDayMs(vb)!==dA) return {ds,het:false,cuoi:a,off:null,dongBo:true};   /* ranh giới rơi đúng giữa 2 ngày ⇒ khỏi đọc thêm */
+  try{
+    const [s2,s3]=await Promise.all([
+      getDocs(query(col,where('date','>=',new Date(dA)),orderBy('date','desc'),startAfter(a))),   /* các lần còn lại của ngày đó */
+      getDocs(query(col,orderBy('date','desc'),startAfter(new Date(dA)),limit(1)))              /* còn lần nào trước ngày đó không */
+    ]);
+    const all=ds.concat(s2.docs), sb=x=>!x.metadata.fromCache&&!x.metadata.hasPendingWrites;
+    return {ds:all,het:s3.empty,cuoi:all[all.length-1],off:{empty:false,docs:all.concat(s3.docs),metadata:snap.metadata},dongBo:sb(s2)&&sb(s3)};
+  }catch(e){ return {ds,het:false,cuoi:a,off:null,dongBo:true}; }   /* đọc thêm lỗi ⇒ hiện trang như thường */
+}
+/* [SN41] vẽ danh sách mua / trả của khách đang mở — dùng chung cho mở khách và "⬇️ Xem tiếp" */
+function txVe(custId){
+  const el=document.getElementById('tx-list'); if(!el)return;
   _curTxs.sort((a,b)=>{const da=txDayMs(a.date),dbb=txDayMs(b.date);if(da!==dbb)return dbb-da;return txEntryMs(b)-txEntryMs(a);});
-  healDebt(custId,_txSynced);
+  const _xuoi=_txHet&&_txMotLan;   /* có ĐỦ lịch sử trong 1 lần đọc ⇒ tự soát nợ + cộng dồn số dư từ lần đầu tiên, y như cũ */
+  if(_xuoi)healDebt(custId,_txDongBo);
   const cust=customers.find(x=>x.id===custId);
   const proofId=cust&&cust.proofTxId;
   // Số dư luỹ kế (chốt nợ) sau mỗi giao dịch — _curTxs mới→cũ, cộng dồn theo thời gian (cũ→mới)
-  const _bal=new Array(_curTxs.length); let _acc=0;
-  for(let k=_curTxs.length-1;k>=0;k--){const v=Number(_curTxs[k].amount)||0;_acc+=(_curTxs[k].type==='mua')?v:-v;_bal[k]=_acc;}
+  const _bal=new Array(_curTxs.length);
+  if(_xuoi){ let _acc=0; for(let k=_curTxs.length-1;k>=0;k--){const v=Number(_curTxs[k].amount)||0;_acc+=(_curTxs[k].type==='mua')?v:-v;_bal[k]=_acc;} }
+  else{   /* [SN41] chỉ có các lần GẦN NHẤT ⇒ tính LÙI từ số nợ hiện tại của khách (dòng trên cùng = đúng số nợ đang hiện ở đầu sổ) */
+    let _con=Number(cust&&cust.debt)||0;
+    for(let k=0;k<_curTxs.length;k++){_bal[k]=_con;const v=Number(_curTxs[k].amount)||0;_con-=(_curTxs[k].type==='mua')?v:-v;}
+  }
   el.innerHTML=_curTxs.map((t,i)=>{
     const sub=[];
     if(t.note)sub.push(`<div class="tx-note">${escHtml(t.note)}</div>`);
@@ -3468,7 +3510,41 @@ async function loadTx(custId){
       </div>
     </div>`;
   }).join('');
+  el.insertAdjacentHTML('beforeend',txDuoi());
 }
+function txNhanTiep(){ return '⬇️ Xem tiếp — đang hiện '+_curTxs.length+' lần mua / trả gần nhất'; }
+function txDuoi(){   /* [SN41] cuối danh sách: nút Xem tiếp (còn lần cũ hơn) · hoặc dòng báo đã hiện hết */
+  if(!_txHet&&_txCuoi) return '<button type="button" id="tx-more" class="tx-more" onclick="txXemTiep()" style="display:block;width:100%;margin:10px 0 2px;padding:11px 10px;border:1.5px dashed var(--primary,#1a6b3c);border-radius:10px;background:#f2fbf5;color:var(--primary,#1a6b3c);font-weight:700;font-size:0.9em;cursor:pointer">'+txNhanTiep()+'</button>';
+  if(_curTxs.length>TX_TRANG) return '<div class="tx-het" style="text-align:center;color:var(--muted);font-size:0.78em;padding:10px 0 2px">✓ Đã hiện hết '+_curTxs.length+' lần mua / trả</div>';
+  return '';
+}
+/* [SN41] "⬇️ Xem tiếp": đọc thêm 20 lần cũ hơn (bắt đầu ngay sau dòng cuối đang hiện), gộp vào danh sách rồi vẽ lại */
+window.txXemTiep=async()=>{
+  if(_txDangTiep||_txHet||!_txCuoi||!currentCustomerId||_curTxsFor!==currentCustomerId)return;
+  const custId=currentCustomerId, _tai=_txTai, cur=_txCuoi;
+  _txDangTiep=true;
+  const b=document.getElementById('tx-more'); if(b){b.disabled=true;b.textContent='⏳ Đang tải thêm…';}
+  try{
+    const col=collection(db,'users',UID,'customers',custId,'transactions');
+    const snap=await getDocs(query(col,orderBy('date','desc'),startAfter(cur),limit(TX_TRANG+1)));
+    if(custId!==currentCustomerId||_tai!==_txTai)return;
+    const cn=await txChotNgay(col,snap,TX_TRANG);   /* trang dừng giữa một ngày ⇒ đọc nốt ngày đó */
+    if(custId!==currentCustomerId||_tai!==_txTai)return;
+    const du=cn.het, ds=cn.ds;
+    try{ if(window.__SNOFF&&ds.length) await window.__SNOFF.txGet(custId,cn.off||snap,'them'); }catch(_){}
+    if(custId!==currentCustomerId||_tai!==_txTai)return;
+    const co={}; _curTxs.forEach(t=>{co[t.id]=1;});
+    ds.forEach(d=>{ if(!co[d.id]){ co[d.id]=1; _curTxs.push({id:d.id,...d.data()}); } });
+    _txHet=du; _txMotLan=false; _txSo=Math.max(TX_TRANG,_curTxs.length); if(ds.length)_txCuoi=cn.cuoi;
+    if(du){   /* đã đủ hết lịch sử: tổng các lần mua / trả lệch số nợ đang lưu ⇒ đọc lại TRỌN trong 1 lần cho chắc rồi tự soát nợ như bản cũ */
+      const c=customers.find(x=>x.id===custId);
+      if(c&&Math.round(Number(c.debt)||0)!==Math.round(calcDebtLocal(_curTxs))){ loadTx(custId); return; }
+    }
+    txVe(custId);
+  }catch(e){
+    if(custId===currentCustomerId&&_tai===_txTai){ toast('⚠️ Chưa tải thêm được — kiểm tra mạng rồi bấm lại.'); const b2=document.getElementById('tx-more'); if(b2){b2.disabled=false;b2.textContent=txNhanTiep();} }
+  }finally{ _txDangTiep=false; }
+};
 
 // ── Xoá 1 giao dịch ──
 window.delTx=async(txId)=>{
@@ -8709,37 +8785,118 @@ try { window.__skBusy = function(){
   var _period='30';  // today|7|30|month|all|custom
   var _from='', _to='';
 
-  /* ---------- Nạp toàn bộ giao dịch (đọc 1 lần, cache lại) ---------- */
+  /* ---------- Nạp giao dịch ----------
+     [SN41] KHÔNG còn đọc TOÀN BỘ lịch sử của mọi khách mỗi lần mở báo cáo (shop dùng lâu năm = hàng chục ngàn lượt đọc mỗi lần):
+       • mỗi khách đọc các lần mua / trả của 30 NGÀY GẦN NHẤT (đủ cho Hôm nay · 7 ngày · 30 ngày · Tháng này) — kỳ đang xem dài hơn mà
+         nối liền tới nay ⇒ đọc luôn từ đầu kỳ (vẫn 1 lượt / khách);
+       • khách 30 ngày qua không có giao dịch ⇒ đọc ĐÚNG 1 lần gần nhất (cho tuổi nợ + cột "Ngày GD gần nhất" khi xuất Excel);
+       • chọn kỳ chưa có trong máy (Tùy chọn ngày xa · Tất cả) ⇒ đọc thêm ĐÚNG phần còn thiếu rồi vẽ; "Tất cả" = đọc toàn bộ như cũ.
+     Số liệu từng khối y như cũ: nợ hiện tại lấy từ khách · dòng tiền chỉ tính giao dịch trong kỳ · tuổi nợ theo lần giao dịch gần nhất. */
+  var _covAll=false, _covR=[], _daCoGD={}, _napP=null, _choVe=[];   // phần lịch sử ĐÃ có trong máy: toàn bộ · hoặc các khoảng ngày [từ, đến] (đến = Infinity: tới nay) · khung chờ vẽ lại
+  function veLai(){ var a=_choVe.splice(0); a.forEach(function(t){ try{ draw(t||undefined); }catch(e){} }); }
+  function mocNgay(){ return startOfDay(new Date())-29*864e5; }   // đầu cửa sổ 30 ngày gần nhất (0h)
+  function canKhoang(){   // phần lịch sử kỳ đang chọn cần có: null = khỏi đọc · 'all' = toàn bộ · [từ, đến] (ngày 0h, tính cả 2 đầu)
+    var r=periodRange(); if(!r)return null;
+    if(!isFinite(r.fromDay))return 'all';
+    return [r.fromDay,r.toDay];
+  }
+  function daCo(k){
+    if(k==null||_covAll)return true;
+    if(k==='all')return false;
+    var ds=_covR.slice().sort(function(a,b){return a[0]-b[0];}), cur=null;
+    for(var i=0;i<ds.length;i++){
+      if(cur&&ds[i][0]<=cur[1]+864e5){ if(ds[i][1]>cur[1])cur[1]=ds[i][1]; continue; }
+      if(cur&&cur[0]<=k[0]&&cur[1]>=k[1])return true;
+      cur=[ds[i][0],ds[i][1]];
+    }
+    return !!(cur&&cur[0]<=k[0]&&cur[1]>=k[1]);
+  }
+  function snrNap(c,dd){   // 1 giao dịch ⇒ _tx (bỏ trùng theo mã) · trả về ngày (0h) của giao dịch
+    var t=dd.data();
+    var dMs=dayMsOf(t), key=c.id+'|'+dd.id;
+    if(_daCoGD[key])return dMs;
+    _daCoGD[key]=1;
+    var amount=Math.round(Number(t.amount)||0);
+    var eMs=entryMs(t);
+    var nt=(t.note||'')+((t.memo)?(( t.note?' · ':'')+t.memo):'');
+    _tx.push({custId:c.id,custName:(c.name||'(không tên)'),isMua:(t.type==='mua'),amount:amount,dayMs:dMs,entryMs:(eMs||dMs),note:String(nt).slice(0,120)});
+    return dMs;
+  }
   function loadTx(onProgress){
     var myReq=++_reqId;
-    _loading=true; _tx=[]; _lastAct={}; _errCount=0;
+    _loading=true; _tx=[]; _lastAct={}; _errCount=0; _daCoGD={}; _covAll=false; _covR=[]; _napP=null;
     var cs=(typeof customers!=='undefined'&&Array.isArray(customers))?customers.slice():[];
     var total=cs.length, done=0, idx=0;
+    var k=canKhoang(), full=(k==='all'), tu=mocNgay(), them=null;
+    if(!full&&k){
+      if(k[0]<tu&&k[1]>=tu-864e5)tu=k[0];     // kỳ dài hơn 30 ngày, nối liền tới nay ⇒ đọc luôn từ đầu kỳ
+      else if(k[1]<tu-864e5)them=k;            // kỳ xa, không nối với 30 ngày gần nhất ⇒ đọc thêm riêng phần đó
+    }
     function worker(){
       return (function step(){
         if(idx>=cs.length||myReq!==_reqId)return Promise.resolve();
         var c=cs[idx++];
-        // KHÔNG orderBy → không bị loại doc thiếu field 'date'; tự sắp xếp khi cần.
-        return getDocs(collection(db,'users',UID,'customers',c.id,'transactions'))
-          .then(function(snap){
-            var lastDay=0;
-            snap.docs.forEach(function(dd){
-              var t=dd.data();
-              var amount=Math.round(Number(t.amount)||0);
-              var dMs=dayMsOf(t), eMs=entryMs(t);
-              var nt=(t.note||'')+((t.memo)?(( t.note?' · ':'')+t.memo):'');
-              _tx.push({custId:c.id,custName:(c.name||'(không tên)'),isMua:(t.type==='mua'),amount:amount,dayMs:dMs,entryMs:(eMs||dMs),note:String(nt).slice(0,120)});
-              if(dMs>lastDay)lastDay=dMs;
-            });
+        var col=collection(db,'users',UID,'customers',c.id,'transactions'), p;
+        if(full){
+          // KHÔNG orderBy → không bị loại doc thiếu field 'date'; tự sắp xếp khi cần.
+          p=getDocs(col).then(function(snap){
+            if(myReq!==_reqId)return;
+            var lastDay=0; snap.docs.forEach(function(dd){var d=snrNap(c,dd);if(d>lastDay)lastDay=d;});
             if(lastDay>0)_lastAct[c.id]=lastDay;
-          })
-          .catch(function(){_errCount++;})
+          });
+        }else{
+          p=getDocs(query(col,where('date','>=',new Date(tu)))).then(function(snap){
+            if(myReq!==_reqId)return;
+            var lastDay=0; snap.docs.forEach(function(dd){var d=snrNap(c,dd);if(d>lastDay)lastDay=d;});
+            if(lastDay>0){_lastAct[c.id]=lastDay;return;}
+            return getDocs(query(col,orderBy('date','desc'),limit(1))).then(function(s2){   // 30 ngày qua không có giao dịch ⇒ lấy đúng 1 lần gần nhất
+              if(myReq!==_reqId)return;
+              var l2=0; s2.docs.forEach(function(dd){var d=snrNap(c,dd);if(d>l2)l2=d;});
+              if(l2>0)_lastAct[c.id]=l2;
+            });
+          });
+          if(them)p=p.then(function(){
+            if(myReq!==_reqId)return;
+            return getDocs(query(col,where('date','>=',new Date(them[0])),where('date','<',new Date(them[1]+864e5)))).then(function(s3){
+              if(myReq!==_reqId)return;
+              s3.docs.forEach(function(dd){snrNap(c,dd);});
+            });
+          });
+        }
+        return p.catch(function(){_errCount++;})
           .then(function(){done++;if(onProgress&&myReq===_reqId)onProgress(done,total);return step();});
       })();
     }
     var CONC=Math.min(10,Math.max(1,cs.length)), ws=[];
     for(var i=0;i<CONC;i++)ws.push(worker());
-    return Promise.all(ws).then(function(){ if(myReq!==_reqId)return; _loaded=true; _loading=false; });
+    return Promise.all(ws).then(function(){ if(myReq!==_reqId)return; if(full)_covAll=true; else{ _covR.push([tu,Infinity]); if(them)_covR.push([them[0],them[1]]); } _loaded=true; _loading=false; veLai(); });
+  }
+  /* [SN41] đọc thêm phần lịch sử kỳ đang xem còn thiếu (đã có phần cuối kỳ ⇒ chỉ đọc phần đầu kỳ) */
+  function napThem(k){
+    if(_napP)return _napP;
+    if(_loading)return null;
+    var myReq=++_reqId;
+    _loading=true;
+    var cs=(typeof customers!=='undefined'&&Array.isArray(customers))?customers.slice():[];
+    var idx=0, full=(k==='all'), a=full?0:k[0], b=full?0:k[1];
+    if(!full)_covR.forEach(function(x){ if(x[0]>a&&x[0]<=b+864e5&&x[1]>=b)b=Math.min(b,x[0]-864e5); });
+    function worker(){
+      return (function step(){
+        if(idx>=cs.length||myReq!==_reqId)return Promise.resolve();
+        var c=cs[idx++];
+        var col=collection(db,'users',UID,'customers',c.id,'transactions');
+        var q=full?col:query(col,where('date','>=',new Date(a)),where('date','<',new Date(b+864e5)));
+        return getDocs(q).then(function(snap){
+          if(myReq!==_reqId)return;
+          var lastDay=0; snap.docs.forEach(function(dd){var d=snrNap(c,dd);if(d>lastDay)lastDay=d;});
+          if(full&&lastDay>(_lastAct[c.id]||0))_lastAct[c.id]=lastDay;
+        }).catch(function(){_errCount++;}).then(step);
+      })();
+    }
+    var CONC=Math.min(10,Math.max(1,cs.length)), ws=[];
+    for(var i=0;i<CONC;i++)ws.push(worker());
+    _napP=Promise.all(ws).then(function(){ if(myReq!==_reqId)return; if(full)_covAll=true; else _covR.push([a,b]); _loading=false; _napP=null; veLai(); });
+    return _napP;
   }
 
   /* ---------- Khoảng thời gian của kỳ (so theo NGÀY 0h) ---------- */
@@ -8834,6 +8991,13 @@ try { window.__skBusy = function(){
     if(typeof UID==='undefined'||!UID){box.innerHTML='<div class="snr-hint">🔒 Hãy đăng nhập để xem báo cáo.</div>';return;}
     if(!_loaded){box.innerHTML='<div class="snr-hint">⏳ Đang tải dữ liệu giao dịch…</div>';return;}
     if(_period==='custom'&&!periodRange()){box.innerHTML='<div class="snr-hint">📅 Chọn <b>Từ ngày</b> và <b>Đến ngày</b> ở trên để xem báo cáo theo khoảng bạn muốn.</div>';return;}
+    var _k=canKhoang();
+    if(!daCo(_k)){   /* [SN41] kỳ này cần giao dịch chưa có trong máy ⇒ đọc thêm đúng phần thiếu rồi vẽ lại */
+      box.innerHTML='<div class="snr-hint">⏳ Đang tải thêm giao dịch của kỳ này…</div>';
+      var _p=napThem(_k);
+      if(_p)_p.then(function(){draw(target);}); else if(_choVe.indexOf(target||null)<0)_choVe.push(target||null);
+      return;
+    }
 
     var A=compute(), r=A.r, h='';
     var t0=startOfDay(new Date());
@@ -8987,6 +9151,7 @@ try { window.__skBusy = function(){
 
   /* ---------- Xuất Excel / CSV ---------- */
   function exportReport(){
+    if(!_loaded||!daCo(canKhoang())){ try{alert('⏳ Báo cáo đang tải dữ liệu — chờ hiện số xong rồi bấm 📥 lại.');}catch(_){ } return; }   /* [SN41] chưa có đủ giao dịch của kỳ ⇒ không xuất file thiếu */
     try{
       var A=compute(), r=A.r, t0=startOfDay(new Date());
       var dateStr=new Date().toISOString().slice(0,10);
@@ -10981,7 +11146,20 @@ function ve(){
 }
 
 /* ---------- GIAO DỊCH của 1 khách: lưu khi có, trả lại khi mất mạng ---------- */
-OFF.txGet=function(custId,snap){
+/* [SN41] sổ khách chỉ đọc 1 TRANG (20 lần mới nhất / 20 lần kế) ⇒ GỘP vào bản cứu hộ chứ không ghi đè: dòng trùng mã lấy bản mới;
+   trang MỚI NHẤT (kieu 'dau'): dòng trong máy có ngày SAU dòng cũ nhất của trang mà máy chủ không trả về = đã bị xoá ⇒ bỏ; mọi dòng cũ hơn giữ nguyên */
+function msNgay(v){ try{ if(v instanceof Date) return v.getTime(); if(v&&typeof v.toDate==='function') return v.toDate().getTime(); if(v==null) return null; var t=new Date(v).getTime(); return isNaN(t)?null:t; }catch(e){ return null; } }
+function gopTrang(cu,moi,dau){
+  var co={}, i, tu=null, out=moi.slice();
+  for(i=0;i<moi.length;i++){ co[moi[i].id]=1; if(dau){ var m=msNgay(moi[i].date); if(m!=null&&(tu==null||m<tu)) tu=m; } }
+  for(i=0;i<cu.length;i++){
+    var x=cu[i]; if(!x||typeof x!=='object'||co[x.id]) continue;
+    if(dau&&tu!=null){ var mx=msNgay(x.date); if(mx!=null&&mx>tu) continue; }
+    out.push(x);
+  }
+  return out;
+}
+OFF.txGet=function(custId,snap,kieu){
   try{
     var kk=K('gd:'+custId);                           /* khoá RIÊNG theo tài khoản đang đăng nhập */
     if(snap && !snap.empty){
@@ -10990,6 +11168,11 @@ OFF.txGet=function(custId,snap){
         if(o.att) delete o.att;                       /* bỏ ảnh đính kèm cho nhẹ máy */
         return plain(o);
       });
+      if(kk && (kieu==='dau'||kieu==='them')){        /* [SN41] chỉ đọc 1 trang ⇒ gộp, giữ các lần mua / trả cũ hơn */
+        OFF.unsafeFor=null;
+        if(Array.isArray(M[kk])){ luu('gd:'+custId,gopTrang(M[kk],arr,kieu==='dau')); return Promise.resolve(null); }
+        return kvGet(kk).then(function(cu){ luu('gd:'+custId,gopTrang(Array.isArray(cu)?cu:[],arr,kieu==='dau')); return null; },function(){ return null; });
+      }
       luu('gd:'+custId,arr);
       OFF.unsafeFor=null;
       return Promise.resolve(null);                   /* dùng dữ liệu thật, không thay thế */
@@ -24539,6 +24722,89 @@ try{
     };
   }
 }catch(e){}
+/* ═════════════ 5v) [SN41] 📜 SỔ KHÁCH CHỈ TẢI 20 LẦN MUA / TRẢ GẦN NHẤT + "⬇️ Xem tiếp" · 📊 BÁO CÁO CHI TIẾT CHỈ TẢI GIAO DỊCH CỦA KỲ ĐANG XEM — 1 bài mới + mẹo trong 6 bài cũ + "Có gì mới" + 🎓 Học từ đầu + 🆘 + tìm đúng bài ═════════════
+   Đi kèm [SN41] ở loadTx / txXemTiep (sổ khách) và module Báo cáo chi tiết Sổ Nợ (đọc theo kỳ).
+   Chỉ BỔ SUNG lúc chạy (không sửa bài gốc): bài mới đặt CUỐI KB · bài cũ chỉ đổi chữ HIỂN THỊ (x.a) — KHÔNG đổi chỉ mục tìm kiếm (x._a).
+   Tìm kiếm: luôn tìm trong KB tạm vắng bài mới ⇒ kết quả + ngưỡng điểm y hệt SN40 · câu hỏi nói rõ tới lần mua / trả CŨ, "xem tiếp",
+   không thấy giao dịch cũ trong sổ khách (KHÔNG phải link công nợ của khách, thẻ kho, đơn hàng…) ⇒ ĐẶT THÊM bài 📜 lên đầu, bên dưới giữ nguyên kết quả cũ. */
+try{
+  var lsE={c:'sn',t:'📜 Sổ khách chỉ hiện 20 lần mua / trả gần nhất — xem lần cũ hơn: bấm ⬇️ Xem tiếp',
+  k:'xem tiep giao dich cu lan mua cu lan tra cu lich su cu khong thay giao dich cu mat giao dich 20 lan gan nhat xem them xem het lich su so khach tai nhanh',
+  a:'<b class="snai-h">📜 Sổ khách: 20 lần mua / trả gần nhất + nút ⬇️ Xem tiếp</b>'
+   +'<b>👉 Vì sao:</b> mở sổ 1 khách, app chỉ tải <b>20 lần mua / trả mới nhất</b> cho nhanh và nhẹ máy. Khách mua lâu năm có hàng trăm lần — trước đây lần nào mở sổ cũng tải hết, vừa chậm vừa tốn.'
+   +'<b>🪜 Xem các lần cũ hơn — làm từng bước:</b><ol>'
+   +'<li>Mở sổ của khách (bấm vào tên khách).</li>'
+   +'<li>Kéo xuống <b>cuối danh sách</b> mua / trả.</li>'
+   +'<li>Bấm nút <b>⬇️ Xem tiếp</b> — app tải thêm 20 lần cũ hơn. Bấm tiếp tới khi hiện dòng <b>✓ Đã hiện hết … lần mua / trả</b>.</li></ol>'
+   +'<b>✅ Không mất gì, không sai gì:</b><ul>'
+   +'<li><b>Số nợ</b> ở đầu sổ vẫn là <b>tổng nợ thật</b> của khách — không phải chỉ tính 20 lần.</li>'
+   +'<li>Dòng <b>Còn nợ / Mình nợ</b> dưới từng lần vẫn đúng: app tính lùi từ số nợ hiện tại.</li>'
+   +'<li>Lần thứ 20 rơi <b>giữa một ngày</b> ⇒ app hiện luôn <b>trọn ngày đó</b> (có thể hơn 20 dòng) để thứ tự các lần trong ngày đúng y như cũ.</li>'
+   +'<li><b>In / chia sẻ bảng kê công nợ</b> vẫn lấy <b>đủ mọi lần</b> mua / trả như cũ.</li>'
+   +'<li>Muốn <b>sửa / xoá</b> một lần cũ: bấm <b>⬇️ Xem tiếp</b> tới khi thấy dòng đó rồi chạm vào.</li></ul>'
+   +'<div class="snai-tip">🔧 App <b>tự soát lại số nợ</b> khi đã tải đủ mọi lần mua / trả: khách từ 20 lần trở xuống ⇒ ngay lúc mở sổ; nhiều hơn ⇒ bấm <b>⬇️ Xem tiếp</b> tới hết, thấy lệch là app tự tải lại và sửa.</div>'
+   +'<div class="snai-tip">📊 <b>Báo cáo chi tiết Sổ Nợ</b> cũng chỉ tải giao dịch của <b>kỳ đang xem</b> (Hôm nay · 7 ngày · 30 ngày · Tháng này). Chọn <b>Tất cả</b> hoặc <b>Tùy chọn</b> ngày xa thì app tải thêm phần còn thiếu — chờ vài giây là có số.</div>'
+  };
+  KB.push(lsE); lsE.id=KB.length-1; lsE._t=nrm(lsE.t); lsE._k=nrm(lsE.t+' '+lsE.k+' '+(CAT[lsE.c]?CAT[lsE.c].n:'')); lsE._a=nrm(strip(lsE.a));
+  /* chỉ thêm chữ HIỂN THỊ — KHÔNG đổi chỉ mục tìm kiếm (x._a) của bài cũ. Không thấy đúng bài ⇒ để nguyên */
+  var lsSua=function(t,f){ var x=byTitle(t); if(!x) return; var a=f(x.a); if(a&&a!==x.a) x.a=a; };
+  var lsNut='<button type="button" class="snai-sg" data-snaiq="'+lsE.t+'">📜 Xem lần mua / trả cũ hơn</button>';
+  var lsMeo=function(t,h,nut){ lsSua(t,function(a){ return a+'<div class="snai-tip">📜 <b>Mới:</b> '+h+'</div>'+(nut===false?'':lsNut); }); };
+  lsMeo('Sửa lại một giao dịch đã ghi','sổ khách chỉ hiện <b>20 lần mua / trả gần nhất</b> — lần cần sửa cũ hơn thì kéo xuống cuối sổ, bấm <b>⬇️ Xem tiếp</b> tới khi thấy dòng đó rồi chạm vào.');
+  lsMeo('Xóa một giao dịch','lần cần xoá cũ hơn 20 lần gần nhất ⇒ kéo xuống cuối sổ, bấm <b>⬇️ Xem tiếp</b> tới khi thấy dòng đó.');
+  lsMeo('Dòng Còn nợ / Mình nợ / ✅ Hết nợ ở từng lần mua trả nghĩa là gì?','khi sổ đang hiện 20 lần gần nhất, app tính các dòng này <b>lùi từ số nợ hiện tại</b> — dòng trên cùng luôn khớp số nợ ở đầu sổ.');
+  lsMeo('Số nợ hiển thị bị sai','khách có <b>hơn 20 lần</b> mua / trả: mở sổ rồi bấm <b>⬇️ Xem tiếp</b> tới khi hiện dòng <b>✓ Đã hiện hết…</b> — lúc đó app mới tự tính lại, thấy lệch là tự tải lại và sửa số nợ. Khách từ 20 lần trở xuống thì mở sổ là app tự soát như cũ.');
+  lsMeo('Báo cáo Sổ Nợ chi tiết','báo cáo chỉ tải giao dịch của <b>kỳ đang xem</b> cho nhanh. Chọn <b>Tất cả</b> hoặc <b>Tùy chọn</b> ngày xa ⇒ app tải thêm phần còn thiếu, chờ vài giây là có số. Số nợ hiện tại và tuổi nợ vẫn đúng như cũ.',false);
+  lsMeo('Báo cáo Sổ Nợ: Nợ ròng, Dòng tiền trong kỳ, Tuổi nợ phải thu','Nợ ròng lấy từ số nợ hiện tại của từng khách; Dòng tiền chỉ tính giao dịch trong kỳ; Tuổi nợ tính theo lần mua / trả gần nhất của từng khách — app chỉ tải đúng phần cần cho kỳ đang xem.',false);
+  lsSua('Có gì mới trong app? (tính năng vừa thêm)',function(a){
+    a=a.replace('<ul>\n<li>','<ul>\n<li><b>📜 Sổ khách mở nhanh hơn</b> — mở sổ 1 khách chỉ tải <b>20 lần mua / trả gần nhất</b>; xem lần cũ hơn thì kéo xuống cuối, bấm <b>⬇️ Xem tiếp</b>. Số nợ, dòng Còn nợ, bảng kê công nợ vẫn đúng và đủ như cũ. <b>📊 Báo cáo chi tiết</b> cũng chỉ tải giao dịch của kỳ đang xem.</li>\n<li>');
+    var i=a.indexOf('<button type="button" class="snai-sg"');
+    if(i>0) a=a.slice(0,i)+lsNut+'\n'+a.slice(i);
+    return a;
+  });
+  /* 🎓 Học từ đầu: ngay sau các bài ghi nợ / thu nợ (trước bài chia sẻ link công nợ) */
+  var lsCi=CRS.indexOf('Chia sẻ link công nợ cho khách xem');
+  if(lsCi>=0&&CRS.indexOf(lsE.t)<0) CRS.splice(lsCi,0,lsE.t);
+}catch(e){}
+try{
+  /* 🆘 Kẹt? Chỉ tôi — sổ của khách: thêm lựa chọn ⬇️ (ngay sau "✏️ Sửa / xoá một lần mua, trả đã ghi"), chỉ khi đang có nút Xem tiếp */
+  var _lsKD=KTG['sn:modal-detail'];
+  if(typeof lsE==='object'&&lsE&&_lsKD&&typeof _lsKD.st==='function'){
+    var _lsKDst=_lsKD.st;
+    _lsKD.st=function(L){
+      var s=_lsKDst.apply(this,arguments);
+      try{
+        if(s&&s.ch&&s.ch.length){
+          var c=ktCh('⬇️ Xem các lần mua / trả cũ hơn',ktv('#tx-more',L.el),'Kéo xuống cuối danh sách, bấm <b>⬇️ Xem tiếp</b> — mỗi lần tải thêm 20 lần cũ hơn.');
+          if(c){ var k=-1; for(var i=0;i<s.ch.length;i++){ if(/Sửa \/ xoá một lần mua/.test(s.ch[i].t)) k=i; } s.ch.splice(k>=0?k+1:s.ch.length,0,c); }
+        }
+      }catch(e){}
+      return s;
+    };
+  }
+}catch(e){}
+try{
+  /* tìm kiếm: luôn tìm trong KB tạm vắng bài 📜 (y như SN40) · câu hỏi rõ về lần mua / trả cũ trong sổ khách ⇒ ĐẶT THÊM bài 📜 lên đầu, bên dưới là đúng kết quả cũ */
+  if(typeof lsE==='object'&&lsE){
+    var LS_CHAC=/(^| )(xem tiep|giao dich cu|giao dich truoc|giao dich thang truoc|giao dich nam truoc|lan mua cu|lan tra cu|lan mua truoc|lan tra truoc|lan mua tra cu|lich su cu|xem het giao dich|xem tat ca giao dich|xem toan bo giao dich|xem them giao dich|xem het lich su|khong thay giao dich|khong thay lan mua|khong thay lan tra|mat giao dich|giao dich bi mat|giao dich bien mat|20 giao dich|20 lan mua|chi hien 20|chi thay 20|chi co 20)( |$)/;
+    var LS_LOAI=/(^| )(link|trang cong no|khach xem|zalo|the kho|kho|nhap xuat|chot ca|quy ca|don hang|hoa don|pos|ban hang|nha cung cap|ncc|bao cao doanh thu|doanh thu|mat mang|ngoai tuyen|offline)( |$)/;
+    var lsCo=function(n){ return !!n&&LS_CHAC.test(n)&&!LS_LOAI.test(n); };
+    var lsVang=function(f){ var i=KB.indexOf(lsE); if(i<0) return f(); KB.splice(i,1); try{ return f(); }finally{ KB.splice(i,0,lsE); } };
+    if(typeof _algSearch==='function'){ var _lsGoc=_algSearch; _algSearch=function(q){ return lsVang(function(){ return _lsGoc(q); }); }; }
+    var _lsSearch=search;
+    search=function(q){
+      var r0=lsVang(function(){ return _lsSearch(q); });
+      try{
+        var s=String(q==null?'':q), x=byTitle(s.trim());
+        if(x&&x!==lsE) return r0;                                            /* bấm đúng tên một bài cũ ⇒ y như bản cũ */
+        if(x!==lsE&&!lsCo(nrm(s))) return r0;
+        r0=r0||[];
+        var top=r0[0]?r0[0].s:10;
+        return [{e:lsE,s:top+1,h:1}].concat(r0.filter(function(r){ return r.e!==lsE; })).slice(0,6);
+      }catch(_){ return r0; }
+    };
+  }
+}catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
@@ -26658,7 +26924,7 @@ if (window.__RMT_READY__) return; window.__RMT_READY__ = true;
 try{
 
 /* ĐỔI CHUỖI NÀY CHO TRÙNG APP_BUILD MỖI LẦN DEPLOY (chỉ để hiện ở bảng quản trị) */
-var BUILD = '2026-12-10-SN40';
+var BUILD = '2026-12-10-SN41';
 var NHIP   = 6*3600*1000;          /* báo về tối đa 6 giờ 1 lần — khỏi tốn lượt ghi */
 var KEY_HB = 'rmt_hb_v2';          /* [QT7] nhịp báo về tính RIÊNG từng tài khoản (bản v1 tính chung cả máy) */
 var KEY_XEM= 'rmt_xem_v1';
@@ -43719,7 +43985,8 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
      Khối thêm riêng (bản GTT1, 2026-12-03) — không sửa dòng code nào của app; hỏng gì trong khối này app vẫn chạy y nguyên.
      • TẦNG 1 · NHẬT KÝ DÙNG APP (luôn chạy với tài khoản khách đăng nhập email): ghi THAO TÁC dạng chữ — mở app, bấm nút nào
        (chữ trên nút ≤ 28 ký tự, mã nút, tên hàm), đổi ô chọn, nhập vào ô nào (KHÔNG ghi chữ khách gõ), ẩn / mở lại app, mất mạng,
-       nút Trở về, in, lỗi… ⇒ gom gửi kho nk/ (5 phút / 60 dòng / lúc ẩn app một lần). Phím PIN chỉ ghi "phím PIN", không ghi số.
+       nút Trở về, in, lỗi… ⇒ gom gửi kho nk/ ([GTT3] gom 2 giờ / 200 dòng mới gửi 1 khúc; có dòng lỗi ⚠️ ⇒ gửi sau 10 giây; đóng app,
+       đăng xuất, đang ghi màn hình ⇒ gửi ngay; ẩn app chỉ CẤT vào máy — bị tắt ngang thì lần mở sau gửi bù). Phím PIN chỉ ghi "phím PIN", không ghi số.
      • TẦNG 3 · GHI MÀN HÌNH: CHỈ chạy khi chủ phần mềm bật trong app Quản Trị (qt_ghi/{mã shop} hoặc qt_ghi/_tatca, luôn có giờ
        tự tắt) ⇒ ghi cây giao diện + thay đổi + chạm / cuộn / ô nhập, nén gzip ⇒ kho ghi_phien/ + ghi/ ⇒ Quản Trị phát lại như video.
        Mật khẩu luôn che •••, vùng phím PIN che kín; chế độ "che dữ liệu khách" che luôn chữ + ô nhập (chỉ để lại chữ trên nút).
@@ -43731,7 +43998,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-10-SN40", ver:"GTT2" };
+const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-10-SN41", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
@@ -43801,8 +44068,8 @@ function nhan(t){
 const RE_NGOAI = /zalojsv2|zalojavascriptinterface|zalojs|jsbridge|fbquacamera|fb_?native|fb_?iab|reactnativewebview|webkit\.messagehandlers|__gcrweb|instantsearchsdkjsbridge|resizeobserver loop|failed to (?:register|update|install) a serviceworker/i;
 
 /* ═════════════════════ TẦNG 1 — NHẬT KÝ DÙNG APP (kho nk/) ═════════════════════ */
-const NK = { cho: [], n: 0, uid: null, tu: null, db: null, nv: false, dung: false, bo: false, tong: 0, giay: 0, demGiay: 0, hen: 0, luuHen: 0, dangNguoi: null };
-const NK_K = "gtt_nk_" + GT.app, NK_MAX = 3000;
+const NK = { cho: [], n: 0, uid: null, tu: null, db: null, nv: false, dung: false, bo: false, tong: 0, giay: 0, demGiay: 0, hen: 0, luuHen: 0, dangNguoi: null, coLoi: false, henLoi: 0 };
+const NK_K = "gtt_nk_" + GT.app, NK_MAX = 3000, NK_GOM = 2 * 60 * 60 * 1000, NK_DU = 200;   /* [GTT3] gom 2 giờ / 200 dòng mới gửi 1 khúc */
 function ghi(s){
   try {
     if (NK.bo || NK.tong >= NK_MAX) return;
@@ -43811,6 +44078,7 @@ function ghi(s){
     if (++NK.demGiay > 20) return;   /* chống bơm: ≤ 20 dòng / giây */
     const line = gio(new Date(t)) + " " + String(s).replace(/\s+/g, " ").slice(0, 150);
     NK.cho.push({ t, s: line }); NK.tong++;
+    if (/^⚠️/.test(String(s))) NK.coLoi = true;   /* [GTT3] dòng lỗi ⇒ gửi sớm */
     if (NK.tong === NK_MAX) NK.cho.push({ t, s: gio(new Date(t)) + " … quá " + NK_MAX + " dòng — ngưng ghi nhật ký phiên này" });
     if (NK.cho.length > 600) NK.cho.splice(0, NK.cho.length - 600);
     try { if (GH.dang) su({ k: "l", s: line }); } catch (e) {}
@@ -43820,13 +44088,17 @@ function ghi(s){
 API.ghi = s => ghi(cat(s, 150));
 function henGui(){
   if (!NK.uid || NK.dung) return;
-  if (NK.cho.length >= 60) return guiNK("du");
-  if (!NK.hen) NK.hen = setTimeout(() => { NK.hen = 0; guiNK("gio"); }, 5 * 60 * 1000);
+  if (NK.cho.length >= NK_DU) return guiNK("du");
+  if (NK.coLoi && !NK.henLoi) NK.henLoi = setTimeout(() => { NK.henLoi = 0; guiNK("loi"); }, 10 * 1000);   /* [GTT3] có lỗi ⇒ gom 10 giây rồi gửi */
+  let gap = false; try { gap = !!GH.dang; } catch (e) {}
+  if (!NK.hen) NK.hen = setTimeout(() => { NK.hen = 0; guiNK("gio"); }, gap ? 5 * 60 * 1000 : NK_GOM);   /* [GTT3] 2 giờ · đang ghi màn hình: 5 phút như cũ */
 }
 function guiNK(lyDo){
   try {
     if (NK.hen) { clearTimeout(NK.hen); NK.hen = 0; }
+    if (NK.henLoi) { clearTimeout(NK.henLoi); NK.henLoi = 0; }   /* [GTT3] */
     if (!NK.uid || !NK.db || NK.dung || !NK.cho.length) return;
+    NK.coLoi = false;   /* [GTT3] */
     while (NK.cho.length) {
       let i = 0, len = 0; while (i < NK.cho.length && i < 300 && len + NK.cho[i].s.length < 50000) { len += NK.cho[i].s.length + 1; i++; }
       if (!i) i = 1;
@@ -44213,7 +44485,7 @@ try {
       if (document.visibilityState === "hidden") {
         anLuc = Date.now(); ghi("💤 ẩn app");
         if (GH.dang) { su({ k: "h", h: 1 }); guiGH("an"); }
-        guiNK("an");
+        if (GH.dang || NK.coLoi || NK.cho.length >= NK_DU) guiNK("an"); else luuNgay();   /* [GTT3] ẩn app: chỉ CẤT vào máy (tắt ngang ⇒ lần mở sau gửi bù) — đủ 2 giờ / 200 dòng / có lỗi / đang ghi màn hình mới gửi */
       } else {
         const p = anLuc ? Math.round((Date.now() - anLuc) / 60000) : 0; anLuc = 0;
         ghi("👀 mở lại app" + (p >= 1 ? " (sau " + p + " phút)" : ""));
