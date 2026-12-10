@@ -758,7 +758,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-10-SN41"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-10-SN42"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -2731,7 +2731,7 @@ window.remindCustomer=async(id)=>{
   let token=c.shareToken;
   if(!token){token=skRandTok(22);
     try{updateDoc(doc(db,'users',UID,'customers',id),{shareToken:token}).catch(function(e){toast('⚠️ CHƯA lưu được mã link vào khách: '+((e&&(e.code||e.message))||e));});}catch(e){}c.shareToken=token;}
-  syncShare(token,c.id,c.name,c.phone,c.debt||0).catch(()=>{});
+  syncShare(token,c.id,c.name,c.phone,c.debt||0,{kieu:'giu'}).catch(()=>{});   /* [SN42] */
   const url=window.location.href.split('?')[0]+'?view='+token;
   const text='Kính gửi '+c.name+', hiện bạn còn nợ '+fmt(c.debt||0)+'. Vui lòng sắp xếp thanh toán giúp. Xem chi tiết & QR thanh toán: '+url;
   let shared=false;
@@ -3566,7 +3566,7 @@ window.delTx=async(txId)=>{
   batch.commit().then(()=>{if(_delP)stgDel(_delP).catch(()=>{});})
     .catch(err=>{toast('⚠️ Lỗi xoá giao dịch: '+(err&&err.message?err.message:err));});
   applyDebtLocal(currentCustomerId,newDebt);
-  if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,newDebt).catch(()=>{});}
+  if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,newDebt,{kieu:'xoa',id:txId}).catch(()=>{});}   /* [SN42] */
   loadTx(currentCustomerId);
   markDirty();
 };
@@ -3802,7 +3802,7 @@ window.saveTx=async()=>{
   const c=customers.find(x=>x.id===currentCustomerId);
   const custRef=doc(db,'users',UID,'customers',currentCustomerId);
   const batch=writeBatch(db);
-  let attWarn=false,_savedAttP=null;
+  let attWarn=false,_savedAttP=null,_snGd=null;   /* [SN42] _snGd = dòng vừa ghi / sửa ⇒ link chỉ sửa đúng dòng đó */
   if(editingTxId){
     /* ── SỬA GIAO DỊCH NỢ: cửa sổ 15 phút + nhật ký ────────────────────────────
        Sửa nhầm số tiền vừa ghi là chuyện thường ⇒ trong 15 phút đầu cho sửa im lặng.
@@ -3829,6 +3829,7 @@ window.saveTx=async()=>{
     if(upd.att){try{if(JSON.stringify(upd).length>900*1024){upd.att=null;attWarn=true;}}catch(e){upd.att=null;attWarn=true;}}
     _savedAttP=(upd.att&&upd.att.p)||null;
     batch.update(doc(db,'users',UID,'customers',currentCustomerId,'transactions',editingTxId),upd);
+    _snGd={kieu:'sua',id:editingTxId,tx:upd};   /* [SN42] */
     if(_quaHan&&(_doiTien||_doiLoai)){
       try{ghiNhatKy(skBranch,'sua_giao_dich_no',{
         txId:editingTxId, customerId:currentCustomerId, customerName:(c&&c.name)||'',
@@ -3851,6 +3852,7 @@ window.saveTx=async()=>{
     _savedAttP=(txData.att&&txData.att.p)||null;
     const nref=doc(collection(db,'users',UID,'customers',currentCustomerId,'transactions'));
     batch.set(nref,txData);
+    _snGd={kieu:'them',id:nref.id,tx:txData};   /* [SN42] */
     _curTxs=[{id:nref.id,type:currentTxType,amount,note,memo,date,createdAtMs:nowMs}].concat(_curTxs||[]);
   }
   /* [SN1] Nợ khách cộng/trừ ĐÚNG PHẦN CHÊNH của giao dịch này (increment — y như màn Bán hàng vẫn làm),
@@ -3867,7 +3869,7 @@ window.saveTx=async()=>{
   batch.commit().then(()=>{if(_oldP)stgDel(_oldP).catch(()=>{});if(_savedAttP)dqXong('u:'+_savedAttP);})
     .catch(err=>{toast('⚠️ Lỗi lưu giao dịch: '+(err&&err.message?err.message:err));});
   applyDebtLocal(currentCustomerId,newDebt);
-  if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,newDebt).catch(()=>{});}
+  if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,newDebt,_snGd).catch(()=>{});}   /* [SN42] */
   if(attWarn)alert('⚠️ Đã lưu giao dịch nhưng KHÔNG kèm được tệp (tệp lỗi/quá lớn). Bạn có thể đính kèm lại bằng ảnh nhỏ hơn.');
   /* Đã ghi vào sổ ⇒ file không còn "treo" */
   _attUp=null;_attOld=null;
@@ -3878,10 +3880,105 @@ window.saveTx=async()=>{
 };
 
 // ── SHARE ──
-async function syncShare(token,custId,name,phone,debt){
+/* ═══════════ [SN42] LINK CÔNG NỢ CẬP NHẬT NHANH ═══════════
+   Trước: mỗi lần ghi / sửa / xoá 1 lần mua – trả (hoặc bán / trả / xoá đơn GHI NỢ) cho khách ĐÃ CÓ LINK, app đọc lại TOÀN BỘ lịch sử
+   của khách để chép lại vào link (khách 200 lần mua = 200 lượt đọc mỗi lần ghi; bán ghi nợ còn đọc 2 lần: tính lại nợ + chép link).
+   Nay: đọc đúng BẢN CHÉP của link (1 lượt) + cài đặt ngân hàng (1 lượt) rồi thêm / sửa / xoá đúng 1 dòng. Khách vẫn xem ĐỦ như cũ.
+   Chỉ làm nhanh khi chắc chắn ra kết quả Y HỆT dựng lại từ đầu; còn lại ⇒ dựng lại từ đầu như cũ (syncShareDung):
+   link đời cũ chưa có mã dòng · link đã cắt bớt vì quá lớn · dòng đang là ảnh cho khách xem · tổng các dòng ≠ số nợ ·
+   hợp đồng trên link khác hợp đồng của khách · quá trần 980KB · mất mạng / chỉ đọc được bộ đệm · lỗi · quá 7 ngày chưa dựng lại trọn.
+   Mỗi link 1 hàng đợi: lần cập nhật sau chờ lần trước xong ⇒ ghi 2 lần liền tay không đè mất nhau. */
+const SH_DUNG_LAI=7*864e5;   /* quá 7 ngày chưa dựng lại trọn ⇒ dựng lại 1 lần cho chắc (lưới an toàn) */
+const _shCho={};
+function snMs(v){ try{ if(v instanceof Date){ const n=v.getTime(); return isFinite(n)?n:null; } if(v&&typeof v.toMillis==='function') return v.toMillis(); }catch(e){} return null; }
+function snOn(v){   /* JSON xếp khoá ⇒ so 2 bản hợp đồng không lệ thuộc thứ tự khoá */
+  if(v===undefined||v===null||typeof v!=='object') return JSON.stringify(v===undefined?null:v);
+  if(Array.isArray(v)) return '['+v.map(snOn).join(',')+']';
+  return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+snOn(v[k])).join(',')+'}';
+}
+/* thay: {kieu:'them'|'sua'|'xoa'|'giu', id: mã giao dịch, tx: {type,amount,note,memo,date}, pos: 1 = bán / trả / xoá đơn ghi nợ}
+   không có thay ⇒ dựng lại từ đầu y như cũ */
+function syncShare(token,custId,name,phone,debt,thay){
+  const p=(_shCho[token]||Promise.resolve()).then(()=>syncShare1(token,custId,name,phone,debt,thay));
+  _shCho[token]=p.catch(()=>{});
+  return p;
+}
+async function syncShare1(token,custId,name,phone,debt,thay){
+  if(thay){
+    let no=debt;
+    if(thay.pos) no=thay.kieu?await snNoMayChu(custId):null;   /* bán / trả / xoá đơn ghi nợ: lấy số nợ trên máy chủ (đã cộng / trừ đơn vừa ghi) */
+    if(no!=null&&await syncShareNhanh(token,custId,name,phone,no,thay)) return;
+    if(thay.pos){   /* không làm nhanh được ⇒ y như bản cũ: đọc lại toàn bộ giao dịch tính lại nợ, ghi số nợ đúng, rồi chép lại link */
+      let nd;
+      try{ nd=await recomputeDebtOnline(custId); await updateDoc(doc(db,'users',UID,'customers',custId),{debt:nd}); }catch(e){ return; }
+      return syncShareDung(token,custId,name,phone,nd);
+    }
+  }
+  return syncShareDung(token,custId,name,phone,debt);
+}
+async function snNoMayChu(custId){
+  try{
+    const s=await getDoc(doc(db,'users',UID,'customers',custId));
+    if(!s.exists()||(s.metadata&&s.metadata.fromCache)) return null;
+    const v=Number((s.data()||{}).debt);
+    return isFinite(v)?v:null;
+  }catch(e){ return null; }
+}
+async function syncShareNhanh(token,custId,name,phone,debt,thay){
+  try{
+    if(!token||!thay||navigator.onLine===false) return false;
+    const no=Number(debt); if(!isFinite(no)) return false;
+    const c=(customers||[]).find(x=>x.id===custId); if(!c) return false;
+    if(c.proofTxId&&thay.id&&thay.id===c.proofTxId) return false;              /* dòng đang là ảnh cho khách xem ⇒ dựng lại */
+    const ref=doc(db,'shares',token);
+    const ss=await getDoc(ref);
+    if(!ss.exists()||(ss.metadata&&ss.metadata.fromCache)) return false;       /* chưa có link / chỉ đọc được bộ đệm */
+    const d=ss.data()||{};
+    if(d.ownerUid!==UID||d.kind||d.truncated) return false;
+    const luc=Number(d.dungLuc);
+    if(!(luc>0)||Date.now()-luc>SH_DUNG_LAI||luc>Date.now()+864e5) return false;
+    if(!!c.proofTxId!==!!d.proof) return false;
+    const _h=c.hopDong, can=(_h&&_h.id&&_h.bat!==false)?hdgChoLink(_h):null;
+    if(snOn(can)!==snOn(d.hopDong||null)) return false;
+    if(!Array.isArray(d.transactions)) return false;
+    const arr=d.transactions.slice();
+    for(const t of arr){ if(!t||typeof t.i!=='string'||!t.i||typeof t.m!=='number'||!isFinite(t.m)) return false; }   /* link đời cũ chưa có mã dòng */
+    const k=thay.id?arr.findIndex(t=>t.i===thay.id):-1;
+    if(thay.kieu==='xoa'){ if(!thay.id) return false; if(k>=0) arr.splice(k,1); }
+    else if(thay.kieu==='them'||thay.kieu==='sua'){
+      const x=thay.tx||{}, ms=snMs(x.date);
+      if(!thay.id||ms==null) return false;
+      if(thay.kieu==='sua'&&k<0) return false;
+      if(k>=0) arr.splice(k,1);
+      const e={type:x.type,amount:x.amount,note:x.note||'',memo:x.memo||'',date:fmtDate(x.date),i:thay.id,m:ms};
+      let p=0; while(p<arr.length&&(arr[p].m>ms||(arr[p].m===ms&&arr[p].i>thay.id))) p++;   /* đúng thứ tự máy chủ: date mới → cũ, trùng giờ thì mã lớn trước */
+      arr.splice(p,0,e);
+    }
+    else if(thay.kieu!=='giu') return false;
+    let tong=0; for(const t of arr){ const v=Number(t.amount)||0; tong+=(t.type==='mua')?v:-v; }
+    if(Math.round(tong)!==Math.round(no)) return false;                          /* tổng các dòng ≠ số nợ ⇒ dựng lại từ đầu */
+    const now=new Date();
+    const updatedAt=`${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')} ngày ${now.toLocaleDateString('vi-VN')}`;
+    let shop=null;
+    try{const s2=await getDoc(doc(db,'users',UID,'meta','shopSettings'));if(s2.exists()){const x=s2.data();shop={bankBin:x.bankBin||'',bankName:x.bankName||'',account:x.account||'',accName:x.accName||''};}}catch(e){}
+    const docData={name,phone:phone||'',debt,updatedAt,ownerUid:UID,transactions:[],dungLuc:luc};
+    if(shop) docData.shop=shop;
+    if(d.proof) docData.proof=d.proof;
+    if(can) docData.hopDong=can;
+    const MAX_SHARE=980*1024, byteLen=o=>new TextEncoder().encode(JSON.stringify(o)).length;   /* tính y như syncShareDung */
+    let used=byteLen(docData); if(used>MAX_SHARE) return false;
+    for(const t of arr){ used+=byteLen(t)+1; if(used>MAX_SHARE) return false; }
+    docData.transactions=arr;
+    await setDoc(ref,docData);
+    toast('🔗 Đã cập nhật trang khách: '+fmt(debt));
+    return true;
+  }catch(e){ return false; }
+}
+/* dựng lại TRỌN bản chép link từ toàn bộ giao dịch — y như bản cũ, chỉ thêm [SN42] i (mã dòng) · m (giờ của trường date) · dungLuc */
+async function syncShareDung(token,custId,name,phone,debt){
   try{
     const snap=await getDocs(query(collection(db,'users',UID,'customers',custId,'transactions'),orderBy('date','desc')));
-    const transactions=snap.docs.map(d=>{const t=d.data();return{type:t.type,amount:t.amount,note:t.note||'',memo:t.memo||'',date:fmtDate(t.date)};});
+    const transactions=snap.docs.map(d=>{const t=d.data();return{type:t.type,amount:t.amount,note:t.note||'',memo:t.memo||'',date:fmtDate(t.date),i:d.id,m:snMs(t.date)};});
     let proof=null,_hdgCho=null;   /* [SN25] */
     try{
       const cdoc=await getDoc(doc(db,'users',UID,'customers',custId));
@@ -3901,7 +3998,7 @@ async function syncShare(token,custId,name,phone,debt){
     // CHỈ áp cho BẢN SAO ở link chia sẻ. Sổ gốc (subcollection transactions) KHÔNG bị xoá.
     const MAX_SHARE=980*1024;                 // ngân sách an toàn dưới trần Firestore (1.048.576 byte)
     const byteLen=o=>new TextEncoder().encode(JSON.stringify(o)).length;
-    const docData={name,phone:phone||'',debt,updatedAt,ownerUid:UID,transactions:[]};
+    const docData={name,phone:phone||'',debt,updatedAt,ownerUid:UID,transactions:[],dungLuc:Date.now()};   /* [SN42] dungLuc = lúc dựng lại trọn */
     if(shop)docData.shop=shop;
     if(proof)docData.proof=proof;
     if(_hdgCho)docData.hopDong=_hdgCho;   /* [SN25] 📝 chỉ khi chủ shop để "Hiện trên link" */
@@ -4070,7 +4167,7 @@ window.saveEditCust=function(){
   markDirty();
   closeModal('modal-edit-cust');
   toast('✅ Đã sửa tên khách: '+name);
-  if(c.shareToken){ try{ syncShare(c.shareToken,id,name,phone,c.debt||0).catch(function(){}); }catch(e){} }
+  if(c.shareToken){ try{ syncShare(c.shareToken,id,name,phone,c.debt||0,{kieu:'giu'}).catch(function(){}); }catch(e){} }   /* [SN42] */
 };
 /* ═══════════════ [SN25] 📝 HỢP ĐỒNG KÈM LINK CÔNG NỢ (namespace hdg) ═══════════════
    Chủ shop lập hợp đồng cho TỪNG khách (🤝 mua bán – mua chịu trả chậm · 🧾 giấy xác nhận nợ & cam kết trả · ✍️ tự soạn).
@@ -6144,7 +6241,7 @@ async function skDeleteOrder1(){
   if(muaRef&&_muaP)dqAdd({key:'f:'+_muaP,k:'f',p:_muaP,cid:o.customerId,tid:muaRef.id});
   batch.commit().then(function(){ if(o.hdToken)purgeShare(o.hdToken,UID).catch(function(){}); if(muaRef&&_muaP)stgDel(_muaP).catch(function(){}); })
     .catch(e=>skErr(e,'Xóa đơn'));   /* xoá cả chuky + file chữ ký, không để mồ côi */
-  if(o.method==='debt'&&o.customerId&&navigator.onLine&&cust&&cust.shareToken){(async()=>{try{const nd=await recomputeDebtOnline(o.customerId);await updateDoc(doc(db,'users',UID,'customers',o.customerId),{debt:nd});await syncShare(cust.shareToken,cust.id,cust.name,cust.phone,nd);}catch(e){}})();}
+  if(o.method==='debt'&&o.customerId&&navigator.onLine&&cust&&cust.shareToken){syncShare(cust.shareToken,cust.id,cust.name,cust.phone,null,muaRef?{pos:1,kieu:'xoa',id:muaRef.id}:{pos:1}).catch(()=>{});}   /* [SN42] link sửa đúng dòng; không được thì y như cũ (tính lại nợ + chép lại link) */
   skCloseModal('#sk-od');toast('🗑 Đã xóa đơn '+so+' · hàng đã trả về kho');markDirty();skOdId=null;
   if(skOrdOld.find(x=>x.id===id)){skOrdOld=skOrdOld.filter(x=>x.id!==id);try{skRenderOrders();}catch(_){}}   /* [SN1] đơn cũ không có bộ lắng nghe ⇒ tự gỡ khỏi danh sách đang xem */
 }
@@ -6215,6 +6312,7 @@ async function skDoReturn(){ try{ if(window.caChoPhepBan && window.caChoPhepBan(
   var _nvR=''; try{_nvR=(typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ shop';}catch(_){}
   batch.set(doc(bcol('returns')),{orderId:o.id,items:lines,refund:refund,method:o.method,customerId:o.customerId||null,customerName:o.customerName||null,shiftId:(_caR?_caR.id:''),staffName:(_nvR||null),at:serverTimestamp()});
   lines.forEach(l=>{if(_spMat.indexOf(l)>=0)return;batch.update(bdoc('products',l.id),{stock:increment(l.baseQty)});batch.set(doc(bcol('stock_moves')),{productId:l.id,productName:l.name,delta:+l.baseQty,reason:'return',orderId:o.id,at:serverTimestamp()});}); // trả hàng -> cộng lại tồn (increment dương) · [SN1] món đã xoá khỏi Kho thì bỏ qua
+  let _snGdTra=null;   /* [SN42] dòng của khách vừa xoá / giảm / thêm ⇒ link sửa đúng dòng đó */
   if(_coKhach){   /* [SN1] như cũ: đơn GHI NỢ có khách. Khách đã bị xoá khỏi Sổ Nợ thì không còn sổ để trừ */
     const custRef=doc(db,'users',UID,'customers',o.customerId);
     batch.update(custRef,{debt:increment(-refund)});
@@ -6231,19 +6329,20 @@ async function skDoReturn(){ try{ if(window.caChoPhepBan && window.caChoPhepBan(
       const cur=Math.round(Number(mua.data().amount)||0);
       const rem=cur-Math.round(refund);
       const mref=doc(db,'users',UID,'customers',o.customerId,'transactions',mua.id);
-      if(rem<=0){batch.delete(mref);var _retDelP=((mua.data()||{}).att||{}).p||null;if(_retDelP)dqAdd({key:'f:'+_retDelP,k:'f',p:_retDelP,cid:o.customerId,tid:mua.id});} // trả hết phần còn lại → XÓA hẳn GD mua (sổ khách sạch) · [TỰ DỌN] kèm ảnh của GD đó
-      else{const nt=mua.data().note||'';const suf=' · trả bớt hàng';batch.update(mref,{amount:rem,orderId:o.id,note:(nt.indexOf(suf)>=0?nt:nt+suf)});} // trả 1 phần → GIẢM số tiền GD mua (vẫn 1 dòng, không thêm dòng trả)
+      if(rem<=0){batch.delete(mref);_snGdTra={kieu:'xoa',id:mua.id};var _retDelP=((mua.data()||{}).att||{}).p||null;if(_retDelP)dqAdd({key:'f:'+_retDelP,k:'f',p:_retDelP,cid:o.customerId,tid:mua.id});} // trả hết phần còn lại → XÓA hẳn GD mua (sổ khách sạch) · [TỰ DỌN] kèm ảnh của GD đó
+      else{const nt=mua.data().note||'';const suf=' · trả bớt hàng';batch.update(mref,{amount:rem,orderId:o.id,note:(nt.indexOf(suf)>=0?nt:nt+suf)});_snGdTra={kieu:'sua',id:mua.id,tx:{type:'mua',amount:rem,note:(nt.indexOf(suf)>=0?nt:nt+suf),memo:(mua.data().memo||''),date:mua.data().date}};} // trả 1 phần → GIẢM số tiền GD mua (vẫn 1 dòng, không thêm dòng trả)
     }else{
       // Không tìm thấy GD mua gốc (đơn quá cũ đã bị sửa/xóa GD, hoặc offline thiếu cache) → buộc ghi 1 dòng giảm nợ để nợ vẫn ĐÚNG
-      const txRef=doc(collection(db,'users',UID,'customers',o.customerId,'transactions'));
-      batch.set(txRef,{type:'tra',amount:refund,note:'Hoàn trả hàng',memo:'',date:new Date(),createdAt:serverTimestamp(),createdAtMs:Date.now()});
+      const txRef=doc(collection(db,'users',UID,'customers',o.customerId,'transactions'));const _dTra=new Date();
+      batch.set(txRef,{type:'tra',amount:refund,note:'Hoàn trả hàng',memo:'',date:_dTra,createdAt:serverTimestamp(),createdAtMs:Date.now()});
+      _snGdTra={kieu:'them',id:txRef.id,tx:{type:'tra',amount:refund,note:'Hoàn trả hàng',memo:'',date:_dTra}};   /* [SN42] */
     }
   }
   batch.commit().then(()=>{if(typeof _retDelP!=='undefined'&&_retDelP)stgDel(_retDelP).catch(()=>{});}).catch(e=>{skErr(e,'Trả hàng');
     /* [SN1] máy chủ TỪ CHỐI phiếu trả ⇒ báo RÕ bằng hộp thoại (trước chỉ hiện dòng chữ vài giây, trong khi màn hình đã báo "Đã trả hàng") */
     try{alert('⚠️ PHIẾU TRẢ HÀNG CHƯA LƯU ĐƯỢC — đơn #'+String(o.id||'').slice(-6).toUpperCase()+'\n\nMáy chủ từ chối (mã lỗi: '+((e&&(e.code||e.message))||e)+').\nPhiếu trả CHƯA được ghi, kho CHƯA nhận lại hàng.\nHãy mở lại đơn và bấm trả lại.');}catch(_){}});
   // Đồng bộ trang chia sẻ cho khách: CHỈ khi đang có mạng. Offline thì số nợ đã đúng nhờ increment; healDebt sẽ soát lại khi mở lại sổ nợ lúc có mạng.
-  if(o.method==='debt'&&o.customerId&&navigator.onLine){const c=(customers||[]).find(x=>x.id===o.customerId);if(c&&c.shareToken){(async()=>{try{const nd=await recomputeDebtOnline(c.id);await updateDoc(doc(db,'users',UID,'customers',c.id),{debt:nd});await syncShare(c.shareToken,c.id,c.name,c.phone,nd);}catch(e){}})();}}
+  if(o.method==='debt'&&o.customerId&&navigator.onLine){const c=(customers||[]).find(x=>x.id===o.customerId);if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,null,Object.assign({pos:1},_snGdTra||{})).catch(()=>{});}}   /* [SN42] */
   skCloseModal('#sk-ret');toast(_coKhach?('Đã trả hàng · giảm nợ '+fmt(refund)):('Đã trả hàng · hoàn '+fmt(refund)));markDirty();skRetOrder=null;
 }
 
@@ -6324,12 +6423,13 @@ async function skFinalize(method,extra){
   try{ if(typeof skStaff!=='undefined'&&skStaff){_nvTen=skStaff.name||'';_nvId=skStaff.id||'';} else {_nvTen='Chủ shop';} }catch(_){}
   batch.set(orderRef,{items:items,subtotal:sub,discount:disc,total:total,method:method,staffName:(_nvTen||null),staffId:_nvId,shiftId:(_caMe?_caMe.id:''),paid:extra.paid||null,change:(extra.change!=null?extra.change:null),note:skOrderNote||'',customerId:(customer&&customer.id)||(isNew?custRef.id:null),customerName:(customer&&customer.name)||null,hdToken:hdToken,createdAt:serverTimestamp(),createdAtMs:Date.now()});
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(-need[id])});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:-need[id],reason:'sale',orderId:orderRef.id,at:serverTimestamp()});}); // bán -> trừ tồn (increment âm) offline-safe
-  if(custRef){const noteStr=items.map(i=>i.name+' '+skN(i.qty)+i.unit).join(', ');if(isNew)batch.set(custRef,{name:customer.name,phone:'',address:'',debt:total,createdAt:serverTimestamp()});else batch.update(custRef,{debt:increment(total)});const txRef=doc(collection(db,'users',UID,'customers',custRef.id,'transactions'));batch.set(txRef,{type:'mua',amount:total,note:noteStr,memo:'',orderId:orderRef.id,date:new Date(),createdAt:serverTimestamp(),createdAtMs:Date.now()});}
+  let _snGdBan=null;   /* [SN42] dòng Mua vừa ghi cho khách ⇒ link thêm đúng dòng đó */
+  if(custRef){const noteStr=items.map(i=>i.name+' '+skN(i.qty)+i.unit).join(', ');if(isNew)batch.set(custRef,{name:customer.name,phone:'',address:'',debt:total,createdAt:serverTimestamp()});else batch.update(custRef,{debt:increment(total)});const txRef=doc(collection(db,'users',UID,'customers',custRef.id,'transactions'));const _dBan=new Date();batch.set(txRef,{type:'mua',amount:total,note:noteStr,memo:'',orderId:orderRef.id,date:_dBan,createdAt:serverTimestamp(),createdAtMs:Date.now()});_snGdBan={kieu:'them',id:txRef.id,tx:{type:'mua',amount:total,note:noteStr,memo:'',date:_dBan}};}
   try{ window.caGhiDonMoi&&window.caGhiDonMoi(); }catch(_){}   /* [v9] đếm đơn bán lúc mất mạng */
   const _bakCart=skCart.slice(),_bakDisc=skDiscount,_bakNote=skOrderNote; // giữ bản sao: máy chủ TỪ CHỐI ghi thì trả lại giỏ (offline vẫn xếp hàng bình thường)
   batch.commit().then(function(){try{window.caDaGui&&window.caDaGui();}catch(_){}}).catch(e=>{skErr(e,'Tạo đơn');try{if(!skCart.length){skCart=_bakCart;skDiscount=_bakDisc;skOrderNote=_bakNote;const _n=skq('#sk-note');if(_n)_n.value=_bakNote||'';skRenderCart();skRenderGrid();toast('⚠️ Đơn CHƯA lưu được — đã trả lại giỏ hàng');}}catch(_){}});
   // Đồng bộ trang chia sẻ: CHỈ khi có mạng (offline thì số nợ vẫn đúng nhờ increment; healDebt soát lại khi mở sổ nợ có mạng).
-  if(method==='debt'&&customer&&customer.id&&navigator.onLine){const c=(customers||[]).find(x=>x.id===customer.id);if(c&&c.shareToken){(async()=>{try{const nd=await recomputeDebtOnline(c.id);await updateDoc(doc(db,'users',UID,'customers',c.id),{debt:nd});await syncShare(c.shareToken,c.id,c.name,c.phone,nd);}catch(e){}})();}}
+  if(method==='debt'&&customer&&customer.id&&navigator.onLine){const c=(customers||[]).find(x=>x.id===customer.id);if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,null,Object.assign({pos:1},_snGdBan||{})).catch(()=>{});}}   /* [SN42] */
   const receipt={id:orderRef.id,hdToken:hdToken,items:items,subtotal:sub,discount:disc,total:total,method:method,paid:extra.paid,change:extra.change,customerName:(customer&&customer.name)||null,note:skOrderNote||'',when:new Date()};
   skCart=[];skDiscount=0;skOrderNote='';const n=skq('#sk-note');if(n)n.value='';skRenderCart();skRenderGrid();skCloseCart();skScrim(false);skShowReceipt(receipt);markDirty();
 }
@@ -26924,7 +27024,7 @@ if (window.__RMT_READY__) return; window.__RMT_READY__ = true;
 try{
 
 /* ĐỔI CHUỖI NÀY CHO TRÙNG APP_BUILD MỖI LẦN DEPLOY (chỉ để hiện ở bảng quản trị) */
-var BUILD = '2026-12-10-SN41';
+var BUILD = '2026-12-10-SN42';
 var NHIP   = 6*3600*1000;          /* báo về tối đa 6 giờ 1 lần — khỏi tốn lượt ghi */
 var KEY_HB = 'rmt_hb_v2';          /* [QT7] nhịp báo về tính RIÊNG từng tài khoản (bản v1 tính chung cả máy) */
 var KEY_XEM= 'rmt_xem_v1';
@@ -43998,7 +44098,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-10-SN41", ver:"GTT3" };
+const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-10-SN42", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
