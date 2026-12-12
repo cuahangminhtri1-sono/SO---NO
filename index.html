@@ -758,7 +758,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-10-SN43"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-12-SN44"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -3689,7 +3689,9 @@ window.delTx=async(txId)=>{
   batch.update(custRef,{debt:(c&&!Number.isFinite(c.debt))?newDebt:increment(_delta)});   /* như saveTx: số nợ đang lưu không phải kiểu số ⇒ ghi thẳng số mới */
   if(_delP)dqAdd({key:'f:'+_delP,k:'f',p:_delP,cid:currentCustomerId,tid:txId});   /* [TỰ DỌN] rớt mạng thì lần mở sau làm nốt */
   const _cidXoa=currentCustomerId;   /* [SN43] */
-  batch.commit().then(()=>{if(_delP)stgDel(_delP).catch(()=>{});soatSauGhi(_cidXoa);})
+  const _tenXoa=(c&&c.name)||'';   /* [SN44] */
+  batch.commit().then(()=>{if(_delP)stgDel(_delP).catch(()=>{});soatSauGhi(_cidXoa);
+      try{if(window.snQuySauXoa)window.snQuySauXoa(txId,_dp,_tenXoa);}catch(_){}})   /* [SN44] máy chủ đã xoá thật ⇒ mới trừ sổ quỹ ca (nhân viên bị chặn xoá ⇒ không trừ) */
     .catch(err=>{toast('⚠️ Lỗi xoá giao dịch: '+(err&&err.message?err.message:err));});
   applyDebtLocal(currentCustomerId,newDebt);
   if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,newDebt,{kieu:'xoa',id:txId}).catch(()=>{});}   /* [SN42] */
@@ -3994,8 +3996,9 @@ window.saveTx=async()=>{
   batch.update(custRef,{debt:(c&&!Number.isFinite(c.debt))?newDebt:increment(_delta)});   /* số nợ đang lưu KHÔNG phải kiểu số (dữ liệu rất cũ) ⇒ ghi thẳng số mới, vì increment của máy chủ coi chữ là 0 */
   const _oldP=(_attOld&&_attOld!==_savedAttP)?_attOld:null;   /* ảnh cũ bị thay/gỡ */
   if(_oldP&&editingTxId)dqAdd({key:'f:'+_oldP,k:'f',p:_oldP,cid:currentCustomerId,tid:editingTxId});   /* [TỰ DỌN] */
-  const _cidGhi=currentCustomerId,_laSua=!!editingTxId;   /* [SN43] */
-  batch.commit().then(()=>{if(_oldP)stgDel(_oldP).catch(()=>{});if(_savedAttP)dqXong('u:'+_savedAttP);if(_laSua)soatSauGhi(_cidGhi);})
+  const _cidGhi=currentCustomerId,_laSua=!!editingTxId,_idGhi=editingTxId,_loaiGhi=currentTxType,_tenGhi=(c&&c.name)||'';   /* [SN43] · [SN44] */
+  batch.commit().then(()=>{if(_oldP)stgDel(_oldP).catch(()=>{});if(_savedAttP)dqXong('u:'+_savedAttP);if(_laSua)soatSauGhi(_cidGhi);
+      if(_laSua)try{if(window.snQuySauGhi)window.snQuySauGhi(_idGhi,_cuLoai,_cuTien,_loaiGhi,amount,_tenGhi);}catch(_){}})   /* [SN44] máy chủ đã nhận lệnh sửa ⇒ mới chỉnh sổ quỹ ca */
     .catch(err=>{toast('⚠️ Lỗi lưu giao dịch: '+(err&&err.message?err.message:err));});
   applyDebtLocal(currentCustomerId,newDebt);
   if(c&&c.shareToken){syncShare(c.shareToken,c.id,c.name,c.phone,newDebt,_snGd).catch(()=>{});}   /* [SN42] */
@@ -6340,11 +6343,13 @@ async function skDeleteOrder1(){
   const _tenKh=(o.customerName||(cust&&cust.name)||'');
   if(o.method==='debt'&&o.customerId){
     toast('⏳ Đang đọc sổ nợ của khách…');
-    try{const tsnap=await getDocs(collection(db,'users',UID,'customers',o.customerId,'transactions'));const muas=tsnap.docs.filter(d=>d.data().type==='mua');
-      let md=muas.find(d=>d.data().orderId===id)||null;
+    try{const _tcol=collection(db,'users',UID,'customers',o.customerId,'transactions');
+      let md=null;try{const _q1=await getDocs(query(_tcol,where('orderId','==',id)));md=_q1.docs.find(d=>d.data().type==='mua')||null;}catch(_){md=null;}   /* [SN44] tìm theo mã đơn trước: 1 lượt đọc thay vì đọc hết sổ khách */
+      if(!md){const tsnap=await getDocs(_tcol);const muas=tsnap.docs.filter(d=>d.data().type==='mua');
+      md=muas.find(d=>d.data().orderId===id)||null;
       if(!md){md=skMuaDonCu(o,muas);if(md&&rets.length){md=null;_muaTT='cutra';}}   /* đơn kiểu cũ đã từng trả hàng (bản cũ ghi dòng "Hoàn trả hàng" riêng) ⇒ không tự trừ được */
+      if(!md&&!_muaTT)_muaTT=(tsnap.metadata&&tsnap.metadata.fromCache)?'may':'khong';}
       if(md){muaAmount=Math.round(Number(md.data().amount)||0);muaRef=doc(db,'users',UID,'customers',o.customerId,'transactions',md.id);_muaP=((md.data()||{}).att||{}).p||null;}
-      else if(!_muaTT)_muaTT=(tsnap.metadata&&tsnap.metadata.fromCache)?'may':'khong';
     }catch(e){_muaTT='loi';}
     if(skOdId!==id||_brXoa!==skBranch)return;   /* trong lúc đọc sổ đã mở đơn khác / đổi cửa hàng ⇒ thôi */
     if(_muaTT==='may'||_muaTT==='loi'){toast('📡 Chưa đọc được sổ nợ của khách "'+_tenKh+'" (thường do mất mạng) nên chưa xoá đơn. Bật mạng rồi bấm Xóa lại.');return;}
@@ -6449,10 +6454,14 @@ async function skDoReturn(){ try{ if(window.caChoPhepBan && window.caChoPhepBan(
     // Thay vào đó: tìm ĐÚNG giao dịch MUA gốc của đơn này rồi XÓA (trả hết) hoặc GIẢM số tiền (trả 1 phần).
     let mua=null;
     try{
-      const tsnap=await getDocs(collection(db,'users',UID,'customers',o.customerId,'transactions'));
+      const _tcol=collection(db,'users',UID,'customers',o.customerId,'transactions');
+      try{const _q1=await getDocs(query(_tcol,where('orderId','==',o.id)));mua=_q1.docs.find(d=>d.data().type==='mua')||null;}catch(_){mua=null;}   /* [SN44] tìm theo mã đơn trước: 1 lượt đọc thay vì đọc hết sổ khách */
+      if(!mua){
+      const tsnap=await getDocs(_tcol);
       const muas=tsnap.docs.filter(d=>d.data().type==='mua');
       mua=muas.find(d=>d.data().orderId===o.id)||null;                                  // 1) đơn bán qua POS (đã gắn orderId)
-      if(!mua){const want=Math.round(Number(o.total)||0);mua=muas.find(d=>!d.data().orderId&&Math.round(Number(d.data().amount)||0)===want)||null;} // 2) đơn CŨ chưa có orderId: khớp đúng số tiền đơn, chưa bị đơn khác "nhận"
+      if(!mua)mua=skMuaDonCu(o,muas);   /* [SN44] 2) đơn CŨ chưa có orderId: khớp số tiền + (cùng lúc bán ±10 phút hoặc cùng ngày & cùng nội dung) — trước chỉ khớp số tiền nên trừ nhầm dòng Mua ghi tay khác ngày */
+      }
     }catch(e){mua=null;}
     if(mua){
       const cur=Math.round(Number(mua.data().amount)||0);
@@ -6516,20 +6525,26 @@ async function skDelSupplier(){if(!skSupEditId)return;try{deleteDoc(doc(db,'user
   /* [TỰ DỌN] phiếu trả nợ của NCC này xoá theo — không để nằm lại vô chủ */
   try{var _sidX=skSupEditId;getDocs(query(collection(db,'users',UID,'supplier_payments'),where('supplierId','==',_sidX))).then(function(s){if(!s||s.empty)return;for(let i=0;i<s.docs.length;i+=400){const _b=writeBatch(db);s.docs.slice(i,i+400).forEach(function(d){_b.delete(d.ref);});_b.commit().catch(function(){});}}).catch(function(){});}catch(_){}
   skCloseModal('#sk-sup-form');toast('Đã xóa NCC');markDirty();}catch(e){toast(e.message);}}
-function skPaySupplier(id){const s=skSuppliers.find(x=>x.id===id);if(!s)return;skNum('Trả nợ NCC: '+s.name+' (còn '+fmt(s.debt||0)+')',s.debt||0,v=>{if(v<=0)return;const batch=writeBatch(db);batch.update(doc(db,'users',UID,'suppliers',id),{debt:increment(-v)});batch.set(doc(collection(db,'users',UID,'supplier_payments')),{supplierId:id,amount:v,at:serverTimestamp()});batch.commit().catch(e=>skErr(e,'Trả NCC'));toast('Đã trả NCC '+fmt(v));markDirty();});}
+function skPaySupplier(id){const s=skSuppliers.find(x=>x.id===id);if(!s)return;skNum('Trả nợ NCC: '+s.name+' (còn '+fmt(s.debt||0)+')',s.debt||0,v=>{if(v<=0)return;if(v>(Number(s.debt)||0)&&!confirm('Số trả '+fmt(v)+' LỚN HƠN số đang nợ NCC '+fmt(Number(s.debt)||0)+'.\nGhi vào thì nợ NCC thành ÂM '+fmt(v-(Number(s.debt)||0))+' (NCC nợ lại mình).\n\nVẫn ghi?'))return;   /* [SN44] */const batch=writeBatch(db);batch.update(doc(db,'users',UID,'suppliers',id),{debt:increment(-v)});batch.set(doc(collection(db,'users',UID,'supplier_payments')),{supplierId:id,amount:v,at:serverTimestamp()});batch.commit().catch(e=>skErr(e,'Trả NCC'));toast('Đã trả NCC '+fmt(v));markDirty();});}
 
 /* ---- THANH TOÁN ---- */
 function skQRUrl(total){if(!skShopBank||!skShopBank.bin||!skShopBank.account)return null;return 'https://img.vietqr.io/image/'+skShopBank.bin+'-'+skShopBank.account+'-compact2.png?amount='+Math.round(total)+'&addInfo='+encodeURIComponent('chuyen tien')+'&accountName='+encodeURIComponent(skShopBank.accName||'');}
 function skPayCash(){if(!skCart.length)return;const t=skCartTotals();skq('#sk-cash-total').textContent=fmt(t.total);skq('#sk-cash-given').value='';skq('#sk-cash-change').textContent='—';skModalOpen('#sk-pay-cash');setTimeout(()=>skq('#sk-cash-given').focus(),60);}
 function skCashInput(){const t=skCartTotals();const g=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;const ch=g-t.total;const el=skq('#sk-cash-change');el.textContent=g?(ch>=0?'Thối lại '+fmt(ch):'Còn thiếu '+fmt(-ch)):'—';el.className='sk-change '+(g&&ch<0?'neg':'pos');}
-function skCashConfirm(){const t=skCartTotals();const g=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||t.total;skCloseModal('#sk-pay-cash');skFinalize('cash',{paid:g,change:g-t.total});}
+function skCashConfirm(){const t=skCartTotals();const _g0=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;if(_g0>0&&_g0<t.total){toast('⚠️ Khách đưa '+fmt(_g0)+' — còn thiếu '+fmt(t.total-_g0)+'. Gõ lại số tiền khách đưa (đưa vừa đủ thì để trống).');return;}const g=_g0||t.total;skCloseModal('#sk-pay-cash');   /* [SN44] khách đưa THIẾU ⇒ không chốt đơn (trước vẫn lưu như đã thu đủ, tới chốt ca mới lộ) */skFinalize('cash',{paid:g,change:g-t.total});}
 function skPayQR(){if(!skCart.length)return;const t=skCartTotals();const url=skQRUrl(t.total);const img=skq('#sk-qr-img');if(url){img.src=url;img.style.display='';skq('#sk-qr-msg').textContent='';}else{img.style.display='none';skq('#sk-qr-msg').innerHTML='Chưa cấu hình ngân hàng. Vào ⚙️ → “Cấu hình nhận tiền”.';}skq('#sk-qr-total').textContent=fmt(t.total);skModalOpen('#sk-pay-qr');}
 function skQRConfirm(){skCloseModal('#sk-pay-qr');skFinalize('qr',{});}
 function skPayDebt(){if(!skCart.length)return;const el=skq('#sk-cust');if(el&&!el._sbound){const si=skq('#sk-cust-search');if(si){si.addEventListener('input',skRenderCustChips);el._sbound=true;}}const sc=skq('#sk-cust-search');if(sc)sc.value='';skRenderCustChips();skq('#sk-cust-name').value='';skModalOpen('#sk-cust');}
 function skKD(s){s=(s||'').toString().toLowerCase().normalize('NFD');var o='';for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);if(c>=768&&c<=879)continue;o+=s[i];}return o.replace(/đ/g,'d').trim();}
 function skRenderCustChips(){const box=skq('#sk-cust-list');if(!box)return;const cs=(typeof customers!=='undefined'&&customers)?customers:[];const si=skq('#sk-cust-search');const qx=si?skKD(si.value||''):'';const list=(qx?cs.filter(c=>skKD(c.name||'').includes(qx)):cs).slice(0,60);box.innerHTML=cs.length?(list.length?list.map(c=>'<button class="sk-chip" data-act="cust-pick" data-id="'+c.id+'" data-name="'+escHtml(c.name||'')+'">'+escHtml(c.name||'')+'</button>').join(''):'<div class="sk-mut">Không thấy khách phù hợp — nhập tên bên dưới để tạo mới.</div>'):'<div class="sk-mut">Chưa có khách quen — nhập tên bên dưới.</div>';}
 function skCustPick(id,name){skCloseModal('#sk-cust');skFinalize('debt',{customer:{id:id,name:name}});}
-function skCustConfirm(){const name=skq('#sk-cust-name').value.trim();if(!name){toast('Nhập tên khách');return;}skCloseModal('#sk-cust');skFinalize('debt',{customer:{id:null,name:name}});}
+function skCustConfirm(){const name=skq('#sk-cust-name').value.trim();if(!name){toast('Nhập tên khách');return;}
+  /* [SN44] tên gõ TRÙNG khách đã có ⇒ hỏi trước (trước luôn tạo khách mới ⇒ nợ 1 người bị tách 2 sổ) */
+  const _trung=((typeof customers!=='undefined'&&customers)?customers:[]).filter(c=>skKD(c.name||'')===skKD(name));
+  if(_trung.length&&confirm('Đã có '+(_trung.length>1?(_trung.length+' khách'):'khách')+' tên "'+(_trung[0].name||name)+'" trong sổ.\n\nOK = ghi nợ vào khách CÓ SẴN\nHủy = vẫn tạo khách MỚI cùng tên')){
+    if(_trung.length===1){skCustPick(_trung[0].id,_trung[0].name||name);return;}
+    const _si=skq('#sk-cust-search');if(_si){_si.value=name;skRenderCustChips();}toast('Có '+_trung.length+' khách cùng tên — chạm đúng khách trong danh sách bên trên.');return;}
+  skCloseModal('#sk-cust');skFinalize('debt',{customer:{id:null,name:name}});}
 
 async function skFinalize(method,extra){
   try{ if(window.caChoPhepBan && window.caChoPhepBan()===false) return; }catch(_){} /* [CA] chỉ NGƯỜI TRỰC CA mới được bán */
@@ -10446,7 +10461,7 @@ try { window.__skBusy = function(){
       h+='<div class="ca-row"><span class="ca-tag '+(nonCash?'k':T[1])+'">'+T[0]+'</span>'
         +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||(l.custName||'—'))+(nonCash?' <small style="color:#3a49b8">(CK)</small>':'')+'</div>'
         +'<div class="ca-rs">'+esc(l.who||'')+' · '+TM(l.atMs)+'</div></div>'
-        +'<div class="ca-rv" style="color:'+(nonCash?'#3a49b8':(neg?'#c0392b':'#0a5f4a'))+'">'+(neg?'−':'+')+money(l.amount)+'</div>'
+        +'<div class="ca-rv" style="color:'+(nonCash?'#3a49b8':(neg?'#c0392b':'#0a5f4a'))+'">'+(neg?'−':(R(l.amount)<0?'−':'+'))+money(neg?l.amount:Math.abs(R(l.amount)))+'</div>'   /* [SN44] dòng chỉnh sổ quỹ số âm hiện "−" thay vì "+-" */
         +(l.type==='debtpay'?'<button class="ca-ck" data-act="ca-toggle" data-id="'+l.id+'">'+(nonCash?'→ Tiền mặt':'→ CK')+'</button>':'')
         +(CAN()&&l.type!=='debtpay'?'<button class="ca-x" data-act="ca-dellog" data-id="'+l.id+'">Xóa</button>':'')
         +'</div>';
@@ -10516,7 +10531,7 @@ try { window.__skBusy = function(){
         h+='<div class="ca-row"><span class="ca-tag '+(neg?'o':'i')+'">'+T+'</span>'
           +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||l.custName||'—')+'</div>'
           +'<div class="ca-rs">'+esc(l.who||'')+' · '+TM(l.atMs)+'</div></div>'
-          +'<div class="ca-rv">'+(neg?'−':'+')+money(l.amount)+'</div></div>';
+          +'<div class="ca-rv">'+(neg?'−':(R(l.amount)<0?'−':'+'))+money(neg?l.amount:Math.abs(R(l.amount)))+'</div></div>';   /* [SN44] */
       });
       h+='</div>';
     }
@@ -11042,7 +11057,34 @@ try { window.__skBusy = function(){
         return r;
       };
     }
+    /* [SN44] SỬA / XOÁ phiếu thu nợ ⇒ sổ quỹ ca chỉnh theo phần chênh — CHỈ gọi sau khi máy chủ đã nhận (saveTx / delTx gọi trong .then).
+       Gọi ngay lúc bấm thì lệnh xoá bị máy chủ chặn (nhân viên không được xoá) mà sổ quỹ vẫn bị trừ ⇒ két hụt mà chốt ca vẫn khớp. */
+    window.snQuySauGhi=function(txId,loaiCu,tienCu,loaiMoi,tienMoi,cname){
+      if(loaiCu===loaiMoi&&R(tienCu)===R(tienMoi))return;
+      quyTheoGD(txId,(loaiMoi==='tra')?R(tienMoi):0,cname,'Sửa');
+    };
+    window.snQuySauXoa=function(txId,t,cname){
+      if(t&&t.type==='tra')quyTheoGD(txId,0,cname,'Xoá');
+    };
   }catch(_){}
+  /* [SN44] Phiếu thu nợ đã chép vào sổ quỹ ca mà bị SỬA / XOÁ ⇒ ghi thêm 1 dòng chênh lệch vào ĐÚNG ca đã nhận phiếu đó.
+     Trước đây sổ quỹ giữ số cũ ⇒ sửa 50k thành 500k thì chốt ca vẫn khớp dù két thiếu 450k (hoặc báo thiếu oan khi sửa số gõ nhầm).
+     Ca đó đã chốt ⇒ không ghi vào ca khác (tránh lệch oan ca đang mở), chỉ nhắc. Phiếu chưa từng vào sổ quỹ ⇒ không đụng. */
+  function quyTheoGD(txId,moi,cname,viec){
+    var L=(LOGS||[]).filter(function(l){return l&&l.txId===txId&&l.type==='debtpay';});
+    if(!L.length)return;
+    var goc=L[L.length-1];   /* LOGS xếp mới → cũ ⇒ phần tử cuối là dòng ghi đầu tiên */
+    var sh=SH(goc.shiftId);
+    if(!sh||sh.status!=='open'){say('⚠️ Phiếu thu nợ này thuộc ca đã chốt — sổ quỹ của ca đó KHÔNG tự đổi. Chủ shop kiểm lại két của ca đó.');return;}
+    var da=0;L.forEach(function(l){if(l.shiftId===sh.id)da+=R(l.amount);});
+    var lech=R(moi)-da;if(!lech)return;
+    var m=ME(),b=goc.branch||BR();
+    var d={type:'debtpay',amount:lech,note:viec+' phiếu thu nợ: '+(cname||goc.custName||'khách')+' ('+money(da)+' → '+money(R(moi))+')',
+      who:m.name,whoId:m.id,shiftId:sh.id,branch:b,cash:(goc.cash!==false),atMs:Date.now(),at:serverTimestamp(),
+      custName:cname||goc.custName||'',custId:goc.custId||'',txId:txId,chinh:true};
+    try{addDoc(brCol(b,'cashlog'),d).catch(function(e){say('Lỗi ghi sổ quỹ: '+ec(e));});}catch(e){say('Lỗi ghi sổ quỹ: '+ec(e));}
+    try{markDirty();}catch(_){}
+  }
 
   /* ---------- thẻ báo cáo theo nhân viên ---------- */
   function staffCard(box){
@@ -27159,7 +27201,7 @@ if (window.__RMT_READY__) return; window.__RMT_READY__ = true;
 try{
 
 /* ĐỔI CHUỖI NÀY CHO TRÙNG APP_BUILD MỖI LẦN DEPLOY (chỉ để hiện ở bảng quản trị) */
-var BUILD = '2026-12-10-SN43';
+var BUILD = '2026-12-12-SN44';
 var NHIP   = 6*3600*1000;          /* báo về tối đa 6 giờ 1 lần — khỏi tốn lượt ghi */
 var KEY_HB = 'rmt_hb_v2';          /* [QT7] nhịp báo về tính RIÊNG từng tài khoản (bản v1 tính chung cả máy) */
 var KEY_XEM= 'rmt_xem_v1';
@@ -44237,7 +44279,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-10-SN43", ver:"GTT3" };
+const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-12-SN44", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
