@@ -753,12 +753,12 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, signInAnonymously }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, CACHE_SIZE_UNLIMITED, collection, doc, addDoc, updateDoc, deleteDoc,
-  getDocs, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, getDoc, runTransaction, limit, writeBatch, increment, collectionGroup, startAfter, getAggregateFromServer as fsAgg, sum as fsSum }
+  getDocs, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, getDoc, runTransaction, limit, writeBatch, increment, collectionGroup, startAfter, getAggregateFromServer as fsAgg, sum as fsSum, count as fsCount }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-12-SN47"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-13-SN48"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6867,7 +6867,110 @@ function skRpRange(){
   if(skPeriod!=='today'){const days=parseInt(skPeriod,10)||7;from.setDate(from.getDate()-(days-1));}
   return {from:from,to:to};
 }
-async function skRenderReport(){
+/* [SN48] BỚT LƯỢT ĐỌC FIREBASE — báo cáo đang mở KHÔNG đọc lại cả kỳ mỗi lần có đơn mới / đổi kho.
+   Trước: mỗi lần 3 bộ lắng nghe (kho · đơn · phiếu trả) đổi ⇒ đọc lại TOÀN BỘ đơn của kỳ (≥7 ngày) 2 lượt + phiếu trả.
+   Nay: nạp đầy đủ 1 lần y như cũ ⇒ giữ trong bộ nhớ (skRpCache) ⇒ 2 bộ lắng nghe đơn / phiếu trả cập nhật bộ nhớ (skRpHook).
+   Trước MỖI lần vẽ từ bộ nhớ: hỏi máy chủ ĐẾM số đơn / phiếu trả của kỳ (3 lượt đếm ≈ 3 lượt đọc / 1000 đơn).
+   Khớp đúng từng con số mới vẽ · lệch (máy khác xoá / thêm mà máy này không thấy) ⇒ đợi 1,5 giây đếm lại ⇒ vẫn lệch
+   ⇒ nạp lại đầy đủ y như cũ. Lỗi / mất mạng / đổi cửa hàng / quá 30 phút / ngoài khoảng đã nạp ⇒ nạp đầy đủ y như cũ.
+   Danh sách đưa vào vẽ dựng y hệt kết quả 3 truy vấn cũ (cùng điều kiện, cùng thứ tự) ⇒ tiền, nợ, số liệu báo cáo KHÔNG đổi. */
+let skRpCache=null,skRpLive={o:null,r:null},skRpFail=0,skRpOffUntil=0;
+const SK_RP_MAXAGE=30*60000;
+function skRpTs(v){return !!(v&&typeof v==='object'&&typeof v.seconds==='number'&&typeof v.nanoseconds==='number'&&typeof v.toMillis==='function');}
+function skRpCmpTs(a,b){return a.seconds!==b.seconds?(a.seconds<b.seconds?-1:1):(a.nanoseconds!==b.nanoseconds?(a.nanoseconds<b.nanoseconds?-1:1):0);}
+function skRpTsOf(dt){const ms=dt.getTime();const s=Math.floor(ms/1000);return {seconds:s,nanoseconds:(ms-s*1000)*1000000};}
+function skRpCmpId(a,b){return a<b?-1:(a>b?1:0);}
+function skRpHook(s,k){   /* k: 'o' đơn (createdAt) · 'r' phiếu trả (at) — gọi từ 2 bộ lắng nghe limit(300) của skBranchSubs */
+  try{
+    const f=(k==='o')?'createdAt':'at';
+    const m=new Map();
+    s.docs.forEach(d=>{m.set(d.id,{d:Object.assign({id:d.id},d.data()),p:!!(d.metadata&&d.metadata.hasPendingWrites)});});
+    skRpLive[k]=m;
+    const c=skRpCache;if(!c)return;
+    const mp=c[k];
+    const last=s.docs.length?s.docs[s.docs.length-1]:null,lv=last?(last.data()||{})[f]:null;
+    let add=0;
+    s.docChanges().forEach(x=>{
+      if(x.type==='added')add++;
+      if(x.type!=='removed')return;
+      const v=(x.doc.data()||{})[f];
+      /* đơn CŨ rớt khỏi cửa sổ 300 đơn mới nhất (không phải bị xoá) ⇒ giữ; còn lại coi là bị xoá. Đoán sai chiều nào thì lượt đếm cũng bắt được ⇒ nạp lại. */
+      const fell=(s.size>=300&&last&&skRpTs(v)&&skRpTs(lv)&&(skRpCmpTs(v,lv)<0||(skRpCmpTs(v,lv)===0&&skRpCmpId(x.doc.id,last.id)<0)));
+      if(!fell)mp.delete(x.doc.id);
+    });
+    m.forEach((e,id)=>{const old=mp.get(id);mp.set(id,{d:e.d,sv:(!e.p)||!!(old&&old.sv)});});
+    if(s.size>=300&&add>=s.size)c.bad=1;   /* cả cửa sổ 300 bị thay mới 1 lượt (vd nhập / phục hồi hàng loạt) ⇒ có thể sót đơn ⇒ lần vẽ sau nạp đầy đủ */
+    c.ver++;
+  }catch(e){if(skRpCache)skRpCache.bad=1;}
+}
+function skRpUse(fFrom,fTo){
+  const c=skRpCache;if(!c||c.bad)return null;
+  if(Date.now()<skRpOffUntil||Date.now()-c.t0>SK_RP_MAXAGE)return null;
+  if(c.b!==skBranch||!skUnsubBO||!skUnsubBR||c.uo!==skUnsubBO||c.ur!==skUnsubBR||!skRpLive.o||!skRpLive.r)return null;
+  if(fFrom.getTime()<c.fFrom.getTime())return null;
+  if(!c.open&&fTo.getTime()>c.fTo.getTime())return null;
+  return c;
+}
+function skRpBuild(fFrom,fTo,open,sa,sb,sr){
+  if(!skUnsubBO||!skUnsubBR||!skRpLive.o||!skRpLive.r)return null;
+  if(skRpLive.o.size>=300){   /* cửa sổ 300 đơn mới nhất phải phủ tới mốc cuối lúc nạp — không thì đơn mới hơn mốc đó có thể bị sót */
+    let lo=null;skRpLive.o.forEach(e=>{lo=e;});const v=lo&&lo.d.createdAt;
+    if(!skRpTs(v)||skRpCmpTs(v,skRpTsOf(fTo))>0)return null;
+  }
+  const c={b:skBranch,uo:skUnsubBO,ur:skUnsubBR,t0:Date.now(),fFrom:new Date(fFrom.getTime()),fTo:new Date(fTo.getTime()),open:!!open,o:new Map(),r:new Map(),ver:0,bad:0,vp:null,vv:-1};
+  const put=(mp,d)=>{mp.set(d.id,{d:Object.assign({id:d.id},d.data()),sv:!(d.metadata&&d.metadata.hasPendingWrites)});};
+  sa.docs.forEach(d=>put(c.o,d));sb.docs.forEach(d=>put(c.o,d));sr.docs.forEach(d=>put(c.r,d));
+  ['o','r'].forEach(k=>{skRpLive[k].forEach((e,id)=>{const old=c[k].get(id);c[k].set(id,{d:e.d,sv:(!e.p)||!!(old&&old.sv)});});});
+  return c;
+}
+function skRpCount(c){   /* số trong bộ nhớ (chỉ bản đã lên máy chủ) — cùng điều kiện với 3 lượt đếm */
+  const a0=skRpTsOf(c.fFrom),aT=skRpTsOf(c.fTo),m0=c.fFrom.getTime(),m1=c.fTo.getTime();let na=0,nb=0,nc=0;
+  c.o.forEach(e=>{if(!e.sv)return;const d=e.d,v=d.createdAt,ms=d.createdAtMs;
+    if(skRpTs(v)&&skRpCmpTs(v,a0)>=0&&(c.open||skRpCmpTs(v,aT)<=0))na++;
+    if(typeof ms==='number'&&ms>=m0&&(c.open||ms<=m1))nb++;});
+  c.r.forEach(e=>{if(!e.sv)return;const v=e.d.at;if(skRpTs(v)&&skRpCmpTs(v,a0)>=0)nc++;});
+  return [na,nb,nc];
+}
+async function skRpServer(c){
+  const tm=new Promise((_,rj)=>setTimeout(()=>rj(new Error('skRp-timeout')),12000));
+  const cnt=q=>Promise.race([fsAgg(q,{n:fsCount()}).then(r=>r.data().n),tm]);
+  const qa=c.open?query(bcol('orders'),where('createdAt','>=',c.fFrom)):query(bcol('orders'),where('createdAt','>=',c.fFrom),where('createdAt','<=',c.fTo));
+  const qb=c.open?query(bcol('orders'),where('createdAtMs','>=',c.fFrom.getTime())):query(bcol('orders'),where('createdAtMs','>=',c.fFrom.getTime()),where('createdAtMs','<=',c.fTo.getTime()));
+  const qc=query(bcol('returns'),where('at','>=',c.fFrom));
+  return await Promise.all([cnt(qa),cnt(qb),cnt(qc)]);
+}
+function skRpVerify(c){   /* true = bộ nhớ khớp máy chủ · false = phải nạp lại đầy đủ */
+  if(c.vp&&c.vv===c.ver)return c.vp;
+  const v0=c.ver;
+  const p=(async()=>{
+    for(let lan=0;lan<2;lan++){
+      if(lan)await new Promise(r=>setTimeout(r,1500));
+      if(c!==skRpCache||c.bad||c.b!==skBranch)return false;
+      let sv;try{sv=await skRpServer(c);}catch(e){if(c===skRpCache)skRpCache=null;return false;}
+      if(c!==skRpCache||c.bad||c.b!==skBranch)return false;
+      const me=skRpCount(c);
+      if(me[0]===sv[0]&&me[1]===sv[1]&&me[2]===sv[2]){skRpFail=0;return true;}
+    }
+    if(c===skRpCache)skRpCache=null;
+    if(++skRpFail>=2){skRpOffUntil=Date.now()+SK_RP_MAXAGE;skRpFail=0;}
+    return false;
+  })();
+  c.vp=p;c.vv=v0;
+  p.then(()=>{if(c.vp===p)c.vp=null;},()=>{if(c.vp===p)c.vp=null;});   /* chỉ gộp các lần vẽ đang CHỜ cùng lúc — xong là lần vẽ sau đếm lại */
+  return p;
+}
+function skRpLists(c,fFrom,fTo){   /* dựng lại y hệt kết quả 3 truy vấn cũ: cùng điều kiện, cùng thứ tự (mốc thời gian rồi mã) */
+  const a0=skRpTsOf(fFrom),aT=skRpTsOf(fTo),m0=fFrom.getTime(),m1=fTo.getTime();const l1=[],l2=[],lr=[];
+  c.o.forEach(e=>{const d=e.d,v=d.createdAt,ms=d.createdAtMs;
+    if(skRpTs(v)&&skRpCmpTs(v,a0)>=0&&skRpCmpTs(v,aT)<=0)l1.push(d);
+    if(typeof ms==='number'&&ms>=m0&&ms<=m1)l2.push(d);});
+  c.r.forEach(e=>{const v=e.d.at;if(skRpTs(v)&&skRpCmpTs(v,a0)>=0)lr.push(e.d);});
+  l1.sort((x,y)=>skRpCmpTs(x.createdAt,y.createdAt)||skRpCmpId(x.id,y.id));
+  l2.sort((x,y)=>(x.createdAtMs<y.createdAtMs?-1:(x.createdAtMs>y.createdAtMs?1:0))||skRpCmpId(x.id,y.id));
+  lr.sort((x,y)=>skRpCmpTs(x.at,y.at)||skRpCmpId(x.id,y.id));
+  return {fo:l1.concat(l2).map(d=>Object.assign({},d)),fr:lr.map(d=>Object.assign({},d))};
+}
+async function skRenderReport(live){   /* [SN48] live=1: gọi từ bộ lắng nghe (kho · đơn · phiếu trả · NCC) */
   const box=skq('#sk-report');if(!box)return;
   skqa('#sk-period button').forEach(b=>b.classList.toggle('sk-on',b.dataset.p===skPeriod));
   const cr=skq('#sk-rp-range');if(cr)cr.style.display=(skPeriod==='custom')?'':'none';
@@ -6880,19 +6983,27 @@ async function skRenderReport(){
   const fTo=cardR.to;
   const myId=++skRpReqId;
   if(!skRpOrders.length)box.innerHTML='<div class="sk-rp-hint">⏳ Đang tải báo cáo…</div>';
+  if(live){await new Promise(r=>setTimeout(r,400));if(myId!==skRpReqId)return;}   /* [SN48] gom các lần đổi sát nhau (1 đơn = đổi kho + đổi đơn) thành 1 lần vẽ */
   let fo=null,fr=null;
+  /* [SN48] có bộ nhớ đúng kỳ ⇒ đếm kiểm tra (3 lượt) rồi vẽ từ bộ nhớ; không thì nạp đầy đủ y như cũ */
+  const _rpOpen=(skPeriod!=='custom'),_rpBr=skBranch,_rpUo=skUnsubBO,_rpUr=skUnsubBR;let _rc=skRpUse(fFrom,fTo),_sa=null,_sb=null,_sr=null;
+  if(_rc){const _ok=await skRpVerify(_rc);if(myId!==skRpReqId)return;if(_ok&&_rc===skRpCache&&skRpUse(fFrom,fTo)===_rc){const _l=skRpLists(_rc,fFrom,fTo);fo=_l.fo;fr=_l.fr;}else _rc=null;}
+  if(!_rc){
   try{
-    const os=await getDocs(query(bcol('orders'),where('createdAt','>=',fFrom),where('createdAt','<=',fTo),orderBy('createdAt','asc')));
+    const os=await getDocs(query(bcol('orders'),where('createdAt','>=',fFrom),where('createdAt','<=',fTo),orderBy('createdAt','asc')));_sa=os;
     fo=os.docs.map(d=>Object.assign({id:d.id},d.data()));
     // Quét lần 2 theo GIỜ BÁN THẬT (createdAtMs): bắt đơn bán offline, sync trễ nên createdAt (giờ server) rơi ngoài kỳ.
     // BẮT BUỘC có bước này — nếu thiếu, đơn bán 23h50 mà 0h10 mới sync sẽ biến mất khỏi báo cáo ngày hôm đó.
     // try/catch riêng: lỗi ở đây KHÔNG được set fo=null (tránh báo nhầm "offline"). Trùng đơn sẽ bị khử theo id ở oById bên dưới.
-    try{const osB=await getDocs(query(bcol('orders'),where('createdAtMs','>=',fFrom.getTime()),where('createdAtMs','<=',fTo.getTime()),orderBy('createdAtMs','asc')));
+    try{const osB=await getDocs(query(bcol('orders'),where('createdAtMs','>=',fFrom.getTime()),where('createdAtMs','<=',fTo.getTime()),orderBy('createdAtMs','asc')));_sb=osB;
       osB.docs.forEach(d=>{fo.push(Object.assign({id:d.id},d.data()));});}catch(_){}
     // Phiếu trả: chỉ cần at >= đầu kỳ (phiếu trả luôn xảy ra SAU khi bán → mọi phiếu trả của đơn trong kỳ đều có at >= fFrom). Mở trên để bắt cả đơn trả ở kỳ sau.
-    const rs=await getDocs(query(bcol('returns'),where('at','>=',fFrom),orderBy('at','asc')));
+    const rs=await getDocs(query(bcol('returns'),where('at','>=',fFrom),orderBy('at','asc')));_sr=rs;
     fr=rs.docs.map(d=>Object.assign({id:d.id},d.data()));
   }catch(e){fo=null;fr=null;}
+  /* [SN48] nạp xong từ MÁY CHỦ (không phải bản tạm trong máy) ⇒ giữ làm bộ nhớ cho các lần vẽ sau */
+  if(myId===skRpReqId){skRpCache=null;try{if(fo!==null&&_sa&&_sb&&_sr&&!_sa.metadata.fromCache&&!_sb.metadata.fromCache&&!_sr.metadata.fromCache&&skBranch===_rpBr&&skUnsubBO===_rpUo&&skUnsubBR===_rpUr)skRpCache=skRpBuild(fFrom,fTo,_rpOpen,_sa,_sb,_sr);}catch(_){skRpCache=null;}}
+  }
   if(myId!==skRpReqId)return; // đã có lần dựng mới hơn → bỏ kết quả cũ (chống chớp số khi bấm nhanh)
   // Gộp với dữ liệu realtime trong máy (đơn/phiếu trả vừa tạo, kể cả offline chưa có createdAt server) — ưu tiên bản đã fetch.
   const oById={};(fo||[]).forEach(o=>{oById[o.id]=o;});(skOrders||[]).forEach(o=>{if(!oById[o.id])oById[o.id]=o;});
@@ -7316,7 +7427,7 @@ function skInit4(){
   if(!skBound4){skBind4();skBound4=true;}
   if(skInit4Done){skAfterReady();return;}
   skInit4Done=true;skLoadBank();
-  try{onSnapshot(collection(db,'users',UID,'suppliers'),s=>{skSuppliers=s.docs.map(d=>Object.assign({id:d.id},d.data()));skRenderSuppliers();if(skView==='report')skRenderReport();},()=>{});}catch(e){}
+  try{onSnapshot(collection(db,'users',UID,'suppliers'),s=>{skSuppliers=s.docs.map(d=>Object.assign({id:d.id},d.data()));skRenderSuppliers();if(skView==='report')skRenderReport(1);},()=>{});}catch(e){}
   try{onSnapshot(collection(db,'users',UID,'staff'),s=>{skStaffList=s.docs.map(d=>Object.assign({id:d.id},d.data()));skRenderStaffMgmt();skApplyRole();},()=>{});}catch(e){}
   try{onSnapshot(doc(db,'users',UID,'meta','permissions'),d=>{skPermMerge(d.exists()?d.data():{});skApplyRole();},()=>{});}catch(e){}
   try{onSnapshot(collection(db,'users',UID,'branches'),s=>{skBranches=s.docs.map(d=>Object.assign({id:d.id},d.data()));skRenderBranchSel();skRenderBranches();},()=>{});}catch(e){}
@@ -7361,15 +7472,15 @@ function skAfterReady(){skLoadCn();skRenderBranchSel();skBranchSubs();if(skStaff
   skRole=_nvm?'cashier':'owner';skStaff=null;skApplyRole();skGo('sell');}}
 function skBranchSubs(){
   if(skUnsubBP){try{skUnsubBP();}catch(e){}skUnsubBP=null;}if(skUnsubBO){try{skUnsubBO();}catch(e){}skUnsubBO=null;}if(skUnsubBR){try{skUnsubBR();}catch(e){}skUnsubBR=null;}
-  skProducts=[];skOrders=[];skReturns=[];
+  skProducts=[];skOrders=[];skReturns=[];skRpCache=null;skRpLive={o:null,r:null};   /* [SN48] bộ nhớ báo cáo là của cửa hàng trước ⇒ bỏ */
   skOrdOld=[];skRetOld=[];skRetOk={};skOrdDay='';skOrdDayTT='';skOrdDayReq++;   /* [SN1] đơn cũ đã tải theo ngày là của cửa hàng trước ⇒ bỏ */
   /* [VÁ] Xoá luôn LƯỚI cũ trên màn hình. Trước chỉ xoá biến mà không vẽ lại:
      cửa hàng mới đọc kho lỗi / chưa về là màn hình còn nguyên hàng của cửa
      hàng trước ⇒ nhìn y như hai cửa hàng chung kho. */
   try{skRenderGrid();}catch(e){} try{skRenderKho();}catch(e){}
-  try{const _brSP=skBranch;skUnsubBP=onSnapshot(bcol('products'),s=>{skProducts=s.docs.map(d=>Object.assign({id:d.id},d.data()));skSpMayChu(_brSP,s);skRenderGrid();skRenderKho();skRenderNpPick();if(skView==='report')skRenderReport();skDetailLive();},(e)=>skErr(e,'Đọc kho'));}catch(e){}
-  try{skUnsubBO=onSnapshot(query(bcol('orders'),orderBy('createdAt','desc'),limit(300)),s=>{skOrders=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(skView==='report')skRenderReport();skOrdersLive(1);},(e)=>skErr(e,'Đọc đơn hàng'));}catch(e){}
-  try{skUnsubBR=onSnapshot(query(bcol('returns'),orderBy('at','desc'),limit(300)),s=>{skReturns=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(skView==='report')skRenderReport();skOrdersLive(2);},()=>{});}catch(e){}
+  try{const _brSP=skBranch;skUnsubBP=onSnapshot(bcol('products'),s=>{skProducts=s.docs.map(d=>Object.assign({id:d.id},d.data()));skSpMayChu(_brSP,s);skRenderGrid();skRenderKho();skRenderNpPick();if(skView==='report')skRenderReport(1);skDetailLive();},(e)=>skErr(e,'Đọc kho'));}catch(e){}
+  try{skUnsubBO=onSnapshot(query(bcol('orders'),orderBy('createdAt','desc'),limit(300)),s=>{skOrders=s.docs.map(d=>Object.assign({id:d.id},d.data()));skRpHook(s,'o');if(skView==='report')skRenderReport(1);skOrdersLive(1);},(e)=>{skRpLive.o=null;skRpCache=null;skErr(e,'Đọc đơn hàng');});}catch(e){}
+  try{skUnsubBR=onSnapshot(query(bcol('returns'),orderBy('at','desc'),limit(300)),s=>{skReturns=s.docs.map(d=>Object.assign({id:d.id},d.data()));skRpHook(s,'r');if(skView==='report')skRenderReport(1);skOrdersLive(2);},()=>{skRpLive.r=null;skRpCache=null;});}catch(e){}
 }
 /* ── [SN5] CẬP NHẬT LIỀN hai bảng ĐANG MỞ: 📦 chi tiết sản phẩm + 📋 Đơn hàng & trả hàng ────────────────────────
    Trước đây 3 bộ lắng nghe ngay trên nhận số mới xong chỉ vẽ lại lưới bán / danh sách kho / báo cáo; hai bảng này
@@ -25338,6 +25449,69 @@ try{
     };
   }
 }catch(e){}
+/* ═════════════ 5x) [SN48] CẬP NHẬT TRỢ LÝ CHO SN48 — 1 bài mới (báo cáo tự cập nhật, ít tốn lượt đọc) + mẹo trong 3 bài Báo cáo + "Có gì mới" + gợi ý màn Báo cáo + tìm đúng bài ═════════════
+   SN48: báo cáo bán hàng đang mở KHÔNG đọc lại cả kỳ mỗi lần có đơn / đổi kho — nạp đầy đủ 1 lần, sau đó đếm kiểm tra (~3 lượt đọc) rồi vẽ từ bộ nhớ. Số liệu y như cũ.
+   Y cách SN47: bài mới đặt CUỐI KB · bài cũ chỉ đổi chữ HIỂN THỊ (x.a) — KHÔNG đổi chỉ mục tìm kiếm (x._a) · tìm kiếm tạm vắng bài mới ⇒ kết quả cũ y hệt; câu nói rõ đúng việc ⇒ đặt bài mới lên đầu. */
+try{
+  var w8Moi=[];
+  var w8Them=function(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); w8Moi.push(e); return e; };
+  var w8Rp=w8Them({c:'bc',t:'📊 Báo cáo bán hàng đang mở — tự cập nhật mà ít tốn lượt đọc',
+  k:'luot doc ton luot doc het luot doc doc nhieu firebase quota han muc doc gioi han doc bao cao doc lai bao cao tai lai bao cao tu cap nhat bao cao cap nhat lien bao cao dem kiem tra tiet kiem luot doc bao cao nap lai',
+  a:'<b class="snai-h">📊 Báo cáo bán hàng — tự cập nhật, ít tốn lượt đọc</b>'
+   +'<b>👉 Chuyện gì đổi:</b> mở <span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Báo cáo</b> rồi để đó, có đơn mới, trả hàng hay đổi kho thì số liệu vẫn <b>tự cập nhật</b> như trước. Khác ở chỗ:<ul>'
+   +'<li><b>Trước đây:</b> mỗi lần có đổi, app <b>đọc lại toàn bộ đơn của kỳ</b> (ít nhất 7 ngày, mỗi đơn 2 lượt) từ máy chủ. Bán 1 đơn là đọc lại vài lần ⇒ shop bán đông tốn cả nghìn lượt đọc mỗi đơn.</li>'
+   +'<li><b>Nay:</b> app <b>nạp đầy đủ 1 lần</b>, giữ trong máy. Những lần sau chỉ <b>hỏi máy chủ đếm số đơn, số phiếu trả</b> của kỳ (khoảng 3 lượt đọc), khớp đúng mới vẽ.</li></ul>'
+   +'<div class="snai-ok">✅ <b>Số liệu không đổi:</b> tiền bán, tiền trả hàng, lời, số đơn y như cách cũ. Số đếm lệch (vd máy khác vừa xoá một đơn cũ) thì app đợi 1–2 giây đếm lại, vẫn lệch thì <b>tự nạp lại đầy đủ</b> như cũ.</div>'
+   +'<b>📖 Khi nào app vẫn nạp đầy đủ (như cũ):</b><ul>'
+   +'<li>Lần đầu mở Báo cáo, hoặc chọn kỳ <b>dài hơn</b> kỳ đã nạp (vd từ 7 ngày sang 30 ngày, Tháng trước, Năm nay).</li>'
+   +'<li>Đổi chi nhánh, hoặc đóng rồi mở lại màn Bán hàng.</li>'
+   +'<li>Báo cáo đã mở liền <b>quá 30 phút</b> — app nạp lại cho chắc.</li>'
+   +'<li>Mất mạng hoặc máy chủ trả lỗi — app làm y như bản cũ.</li></ul>'
+   +'<div class="snai-tip">💡 Hỏi <b>AI làm giúp</b> “hôm nay bán được bao nhiêu” thì AI tính trên các đơn đã có trong máy, không đọc thêm từ máy chủ.</div>'
+   +'<div class="snai-tip">💾 Bấm <b>Lưu ngay</b> (sao lưu ra file) là app đọc <b>toàn bộ</b> khách, giao dịch, đơn, kho để ghi vào file. Sao lưu 1 lần mỗi ngày như app nhắc là đủ, bấm thêm nhiều lần chỉ tốn lượt đọc.</div>'
+  });
+  var w8Sua=function(t,f){ var x=byTitle(t); if(!x) return; var a=f(x.a); if(a&&a!==x.a) x.a=a; };
+  var nRp='<button type="button" class="snai-sg" data-snaiq="'+w8Rp.t+'">📊 Báo cáo tự cập nhật, ít tốn lượt đọc</button>';
+  var w8Meo=function(t,h){ w8Sua(t,function(a){ return a+'<div class="snai-tip">🆕 <b>Mới:</b> '+h+'</div>'+nRp; }); };
+  w8Meo('Xem báo cáo doanh thu — lãi lỗ','để Báo cáo mở mà có đơn mới thì số tự cập nhật, app không còn đọc lại cả kỳ mỗi lần — chỉ đếm kiểm tra rồi vẽ, số liệu y như cũ.');
+  w8Meo('Chọn khoảng ngày tùy ý cho báo cáo','chọn khoảng <b>dài hơn</b> khoảng đang xem thì app nạp đầy đủ 1 lần; quay lại khoảng ngắn hơn nằm trong đó thì chỉ đếm kiểm tra, không đọc lại hết.');
+  w8Meo('Nút bấm nhanh Tháng này · Tháng trước · Năm nay trong Báo cáo','bấm qua lại giữa các kỳ đã nạp thì app chỉ đếm kiểm tra rồi vẽ, không đọc lại toàn bộ đơn.');
+  w8Sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){
+    a=a.replace('<ul>\n<li>','<ul>\n<li><b>📊 Báo cáo tự cập nhật, ít tốn lượt đọc</b> — để Báo cáo mở mà có đơn mới thì app không đọc lại cả kỳ nữa: nạp đầy đủ 1 lần, sau đó chỉ đếm kiểm tra rồi vẽ. Số liệu y như cũ.</li>\n<li>');
+    var i=a.indexOf('<button type="button" class="snai-sg"');
+    if(i>0) a=a.slice(0,i)+nRp+'\n'+a.slice(i);
+    return a;
+  });
+  if(CTX&&CTX.report&&CTX.report.q&&CTX.report.q.indexOf(w8Rp.t)<0) CTX.report.q.push(w8Rp.t);
+}catch(e){}
+try{
+  /* tìm kiếm: luôn tìm trong KB tạm vắng bài mới (kết quả y như SN47) · câu nói rõ đúng việc ⇒ ĐẶT THÊM bài đó lên đầu */
+  if(typeof w8Moi==='object'&&w8Moi&&w8Moi.length===1){
+    var W8_LUAT=/(^| )(luot doc|luong doc|so lan doc|doc nhieu|doc lai ca ky|doc lai bao cao|firebase|quota|han muc doc|gioi han doc|ton luot|het luot|tiet kiem luot|bao cao doc lai|bao cao tai lai|bao cao nap lai|bao cao tu cap nhat|bao cao cap nhat lien)( |$)/;
+    var w8Vang=function(f){
+      var giu=[],i,j;
+      for(i=0;i<w8Moi.length;i++){ j=KB.indexOf(w8Moi[i]); if(j>=0) giu.push([j,w8Moi[i]]); }
+      giu.sort(function(x,y){ return y[0]-x[0]; });
+      for(i=0;i<giu.length;i++) KB.splice(giu[i][0],1);
+      try{ return f(); }finally{ for(i=giu.length-1;i>=0;i--) KB.splice(giu[i][0],0,giu[i][1]); }
+    };
+    if(typeof _algSearch==='function'){ var _w8Goc=_algSearch; _algSearch=function(q){ return w8Vang(function(){ return _w8Goc(q); }); }; }
+    var _w8Search=search;
+    search=function(q){
+      var r0=w8Vang(function(){ return _w8Search(q); });
+      try{
+        var s=String(q==null?'':q), x=byTitle(s.trim()), e=null;
+        if(x&&w8Moi.indexOf(x)<0) return r0;                               /* bấm đúng tên một bài cũ ⇒ y như bản cũ */
+        if(x) e=x;
+        else if(W8_LUAT.test(nrm(s))) e=w8Moi[0];
+        if(!e) return r0;
+        r0=r0||[];
+        var top=r0[0]?r0[0].s:10;
+        return [{e:e,s:top+1,h:1}].concat(r0.filter(function(r){ return r.e!==e; })).slice(0,6);
+      }catch(_){ return r0; }
+    };
+  }
+}catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
@@ -27457,7 +27631,7 @@ if (window.__RMT_READY__) return; window.__RMT_READY__ = true;
 try{
 
 /* ĐỔI CHUỖI NÀY CHO TRÙNG APP_BUILD MỖI LẦN DEPLOY (chỉ để hiện ở bảng quản trị) */
-var BUILD = '2026-12-12-SN47';
+var BUILD = '2026-12-13-SN48';
 var NHIP   = 6*3600*1000;          /* báo về tối đa 6 giờ 1 lần — khỏi tốn lượt ghi */
 var KEY_HB = 'rmt_hb_v2';          /* [QT7] nhịp báo về tính RIÊNG từng tài khoản (bản v1 tính chung cả máy) */
 var KEY_XEM= 'rmt_xem_v1';
@@ -42405,6 +42579,19 @@ function veGiup(){
     + nhom.map(function(g){ return '<div style="font-weight:800;margin:8px 0 2px">' + g[0] + '</div><div class="alg-ch">' + g[1].map(function(t){ return '<button type="button" data-alg="dien" data-t="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'; }).join('')
     + '<div class="alg-n" style="margin-top:8px">💡 Câu mẫu bấm vào sẽ <b>điền vào ô gõ</b> để bạn sửa tên / số rồi mới gửi.</div></div>';
 }
+/* [SN48] câu hỏi về LƯỢT ĐỌC / Firebase (AI trong máy chưa hiểu) ⇒ trả lời luôn bằng thông tin SN48, không gửi AI online */
+function luotDocHoi(t){
+  try{
+    var s = ' ' + kd(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    if(/ ai online | luot ai /.test(s)) return false;
+    if(!/ (luot doc|luong doc|so lan doc|firebase|quota|han muc doc|gioi han doc|doc nhieu qua|doc lai ca ky|bao cao doc lai|bao cao tai lai|bao cao nap lai) /.test(s)) return false;
+    themAI('<div class="alg-c"><div class="alg-h">📊 Lượt đọc của Báo cáo bán hàng</div>'
+      + '<div>Từ bản <b>SN48</b>, Báo cáo đang mở <b>không đọc lại cả kỳ</b> mỗi lần có đơn mới hay đổi kho nữa: app nạp đầy đủ 1 lần, sau đó chỉ <b>đếm kiểm tra</b> (khoảng 3 lượt đọc) rồi vẽ. Số liệu y như cũ.</div>'
+      + '<div class="alg-n" style="margin-top:6px">💡 Hỏi AI “hôm nay bán được bao nhiêu” thì AI tính trên đơn đã có trong máy, không đọc thêm. Bấm 💾 <b>Lưu ngay</b> (sao lưu) là app đọc toàn bộ dữ liệu để ghi file — 1 lần mỗi ngày là đủ.</div>'
+      + '<div class="alg-ac"><button type="button" class="g" data-alg="snai" data-t="📊 Báo cáo bán hàng đang mở — tự cập nhật mà ít tốn lượt đọc">🆘 Hỏi Trợ lý: Báo cáo ít tốn lượt đọc</button></div></div>');
+    return true;
+  }catch(e){ return false; }
+}
 function chuaHieu(t){
   var g = viDu().slice(0, 4);
   themAI('<div class="alg-c"><div class="alg-h">🤔 Mình chưa hiểu câu này</div><div>Bạn nói rõ <b>việc</b> + <b>tên khách / tên hàng</b> + <b>số tiền / số lượng</b> giúp mình nhé. Ví dụ:</div><div class="alg-ch">'
@@ -42434,6 +42621,7 @@ async function gui(chu, imMe, opt){
   }
   if(!cau.length){
     if(opt.tuOnline){ themAI('<div class="alg-c">⚠️ AI online đề nghị «<b>' + esc(soDepOnl(t)) + '</b>» nhưng AI trong máy chưa làm được câu này. Bạn sửa lại rồi gửi nhé.<div class="alg-ch"><button type="button" data-alg="dien" data-t="' + esc(t) + '">✏️ Sửa câu này</button></div></div>'); return; }
+    if(luotDocHoi(t)) return;   /* [SN48] hỏi lượt đọc / Firebase ⇒ trả lời luôn */
     if(!(await thuOnline(t))) chuaHieu(t);
     return;
   }
@@ -44543,7 +44731,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-12-SN47", ver:"GTT3" };
+const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-13-SN48", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
