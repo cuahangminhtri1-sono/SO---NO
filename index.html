@@ -758,7 +758,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-16-SN51"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-16-SN52"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -5935,15 +5935,236 @@ function skFillCatList(){skq('#sk-catlist').innerHTML=skCats().map(c=>'<option v
 function skCats(){const m={};skProducts.forEach(p=>{if(p.category)m[p.category]=1;});return Object.keys(m).sort();}
 
 /* ============ LƯỚI BÁN ============ */
-function skRenderGrid(){
-  const box=skq('#sk-grid');if(!box)return;const qx=skKD(skq('#sk-search').value||'');
-  const list=skProducts.filter(p=>!qx||skKD(p.name).includes(qx)||String(p.barcode||'').includes(qx)||skKD(p.sku).includes(qx));
-  if(!list.length){box.innerHTML='<div class="sk-empty">'+(skProducts.length?'Không tìm thấy.':'Chưa có sản phẩm. Vào tab <b>Nhập hàng</b> hoặc <b>Kho</b> để thêm.')+'</div>';return;}
-  list.sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
-  box.innerHTML=list.map(p=>{const o=(p.stock||0)<=0,lo=!o&&(p.stock||0)<=(p.minStock||0);const multi=(p.units||[]).length>0;
-    return '<button class="sk-tile'+(o?' out':'')+'" data-act="cart-add" data-id="'+p.id+'"'+((o&&!SK_ALLOW_NEGATIVE_STOCK)?' disabled':'')+'>'+(p.image?'<img class="sk-tile-img" src="'+escHtml(p.image)+'" loading="lazy">':'')+'<div class="sk-tile-name">'+escHtml(p.name)+'</div><div class="sk-tile-price">'+fmt(p.price||0)+(multi?'<span class="sk-tile-u">+đv</span>':'')+'</div><div class="sk-tile-stock'+(lo?' warn':'')+(o?' danger':'')+'">Tồn '+skN(p.stock||0)+' '+escHtml(p.baseUnit||'')+'</div></button>';
-  }).join('');
+/* ============ [SN52] LƯỚI BÁN THEO NHÓM HÀNG + TÌM NHANH ============
+   • Hàng nút tròn dưới ô tìm (dính trên cùng khi cuộn): ⭐ Hay bán · Tất cả · từng nhóm · Chưa xếp nhóm · ⚙️ Sắp nhóm (người có quyền sửa kho).
+   • "Tất cả" mà shop đã chia nhóm ⇒ lưới chia KHÚC theo nhóm (A→Z, "Chưa xếp nhóm" cuối). Shop chưa chia nhóm ⇒ lưới phẳng y như cũ.
+   • ⭐ Hay bán = món có mặt trong nhiều đơn nhất của 300 đơn gần nhất ĐÃ CÓ SẴN trong máy (skOrders) — không tốn thêm lượt đọc nào.
+   • Ô tìm: không dấu, nhiều chữ không cần đúng thứ tự ("hao mi" ra "Mì Hảo Hảo"), tìm cả tên nhóm / SKU / mã vạch; luôn tìm trong TẤT CẢ nhóm.
+   • Nhóm = trường category có sẵn của sản phẩm (ô "Nhóm hàng" ở form SP) — KHÔNG thêm trường / kho mới, không đổi luật Firestore.
+   • Nút chọn nhóm nhớ theo từng chi nhánh (localStorage) — giữ khi tắt mở app.
+   • Ô hàng (.sk-tile data-act="cart-add" data-id) giữ y như cũ ⇒ module Phòng (ẩn ô phòng), Cân ký (nhãn ⚖️), trợ lý, AI làm giúp chạy y như cũ. */
+const SK_NHOM_HAY='::hay::',SK_NHOM_KHAC='::khac::',SK_HAY_MAX=30;
+let skSellCat='',skSellCatK=null,skHayMemo={src:null,ids:[]};
+function skSellCatKey(){return 'sk_nhom_ban_v1_'+((typeof skBranch!=='undefined'&&skBranch)?skBranch:'main');}
+function skSellCatGet(){const k=skSellCatKey();if(k!==skSellCatK){skSellCatK=k;try{skSellCat=localStorage.getItem(k)||'';}catch(e){skSellCat='';}}return skSellCat;}
+function skSellCatSet(c){skSellCat=c||'';skSellCatK=skSellCatKey();try{localStorage.setItem(skSellCatK,skSellCat);}catch(e){}}
+function skHayBan(){   /* id hàng xếp theo số đơn có món đó (nhiều → ít) */
+  const src=skOrders;if(skHayMemo.src===src)return skHayMemo.ids;
+  const cnt={};(src||[]).forEach(function(o){if(!o)return;const seen={};(o.items||[]).forEach(function(i){const id=i&&i.id;if(id&&!seen[id]){seen[id]=1;cnt[id]=(cnt[id]||0)+1;}});});
+  const ids=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a];});skHayMemo={src:src,ids:ids};return ids;
 }
+function skSellToks(q){return skKD(q).split(/\s+/).filter(Boolean);}
+function skSellScore(p,toks){   /* 0 = không khớp · càng cao càng giống */
+  const nm=skKD(p.name),hay=nm+' '+skKD(p.category)+' '+skKD(p.sku)+' '+String(p.barcode||'').toLowerCase();
+  for(let i=0;i<toks.length;i++){if(hay.indexOf(toks[i])<0)return 0;}
+  const q=toks.join(' ');
+  if(nm.indexOf(q)===0)return 5;
+  if((' '+nm).indexOf(' '+q)>=0)return 4;
+  if(nm.indexOf(q)>=0)return 3;
+  if(toks.every(function(t){return (' '+nm).indexOf(' '+t)>=0;}))return 2;
+  return 1;
+}
+function skByName(a,b){return (a.name||'').localeCompare(b.name||'','vi');}
+function skCatsVi(){return skCats().sort(function(a,b){return a.localeCompare(b,'vi');});}   /* nhóm xếp A→Z kiểu tiếng Việt ("Bánh kẹo" trước "Bia") */
+function skTileHtml(p,grp){const o=(p.stock||0)<=0,lo=!o&&(p.stock||0)<=(p.minStock||0);const multi=(p.units||[]).length>0;
+  return '<button class="sk-tile'+(o?' out':'')+'" data-act="cart-add" data-id="'+p.id+'"'+((o&&!SK_ALLOW_NEGATIVE_STOCK)?' disabled':'')+'>'+(p.image?'<img class="sk-tile-img" src="'+escHtml(p.image)+'" loading="lazy">':'')+'<div class="sk-tile-name">'+escHtml(p.name)+'</div>'+((grp&&p.category)?'<div class="sk-tile-grp">🗂️ '+escHtml(p.category)+'</div>':'')+'<div class="sk-tile-price">'+fmt(p.price||0)+(multi?'<span class="sk-tile-u">+đv</span>':'')+'</div><div class="sk-tile-stock'+(lo?' warn':'')+(o?' danger':'')+'">Tồn '+skN(p.stock||0)+' '+escHtml(p.baseUnit||'')+'</div></button>';
+}
+function skRenderSellCats(cats,cnt,nKhac,nHay,cat){
+  const el=skq('#sk-sellcats');if(!el)return;
+  const canEdit=skRoleCan('invedit');
+  if(!cats.length&&!nHay&&!canEdit){el.innerHTML='';return;}
+  const chip=function(c,txt,n,cls){return '<button class="sk-catchip'+(cls?' '+cls:'')+(cat===c?' on':'')+'" data-act="sell-cat" data-cat="'+escHtml(c)+'">'+txt+(n!=null?'<b>'+n+'</b>':'')+'</button>';};
+  let h='';
+  if(nHay)h+=chip(SK_NHOM_HAY,'⭐ Hay bán',null,'hay');
+  h+=chip('','Tất cả',skProducts.length);
+  cats.forEach(function(c){h+=chip(c,escHtml(c),cnt[c]||0);});
+  if(cats.length&&nKhac)h+=chip(SK_NHOM_KHAC,'Chưa xếp nhóm',nKhac);
+  if(canEdit)h+='<button class="sk-catchip tool" data-act="grp-mgr">'+(cats.length?'⚙️ Sắp nhóm':'🗂️ Chia nhóm hàng')+'</button>';
+  const sl=el.scrollLeft;el.innerHTML=h;el.scrollLeft=sl;
+}
+function skRenderGrid(){
+  try{if(skGm.v==='list'&&skq('#sk-grpm.on'))skGrpRender();}catch(e){}   /* bảng ⚙️ Sắp nhóm đang mở ⇒ số món từng nhóm theo kho mới nhất */
+  const box=skq('#sk-grid');if(!box)return;
+  const toks=skSellToks((skq('#sk-search')||{}).value||'');
+  const cats=skCatsVi(),cnt={};let nKhac=0;
+  skProducts.forEach(function(p){if(p.category)cnt[p.category]=(cnt[p.category]||0)+1;else nKhac++;});
+  const byId={};skProducts.forEach(function(p){byId[p.id]=p;});
+  const hay=skHayBan().filter(function(id){return !!byId[id];}).slice(0,SK_HAY_MAX);
+  let cat=skSellCatGet();
+  if(cat===SK_NHOM_HAY?!hay.length:(cat===SK_NHOM_KHAC?(!nKhac||!cats.length):(cat&&!cnt[cat])))cat='';   /* nhóm đã nhớ nay không còn ⇒ về Tất cả */
+  skRenderSellCats(cats,cnt,nKhac,hay.length,cat);
+  box.classList.remove('sk-grouped');
+  if(!skProducts.length){box.innerHTML='<div class="sk-empty">Chưa có sản phẩm. Vào tab <b>Nhập hàng</b> hoặc <b>Kho</b> để thêm.</div>';return;}
+  if(toks.length){   /* đang gõ tìm ⇒ tìm trong TẤT CẢ nhóm, giống nhất đứng đầu */
+    const list=[];skProducts.forEach(function(p){const sc=skSellScore(p,toks);if(sc)list.push([sc,p]);});
+    if(!list.length){box.innerHTML='<div class="sk-empty">Không tìm thấy.<br><span style="font-size:13px">Thử gõ ít chữ hơn, hoặc gõ không dấu — VD <b>hao hao</b>, <b>coca</b>.</span></div>';return;}
+    list.sort(function(a,b){return b[0]-a[0]||skByName(a[1],b[1]);});
+    box.innerHTML=(cat?'<div class="sk-grp-note">🔎 Đang tìm trong <b>tất cả nhóm</b> — xoá chữ trong ô tìm để quay lại nhóm đang chọn.</div>':'')+list.map(function(x){return skTileHtml(x[1],cats.length>0);}).join('');
+    return;
+  }
+  if(cat===SK_NHOM_HAY){box.innerHTML='<div class="sk-grp-note">⭐ Món có trong nhiều đơn nhất (300 đơn gần nhất)</div>'+hay.map(function(id){return skTileHtml(byId[id],true);}).join('');return;}
+  if(cat===SK_NHOM_KHAC){box.innerHTML=skProducts.filter(function(p){return !p.category;}).sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
+  if(cat){box.innerHTML=skProducts.filter(function(p){return p.category===cat;}).sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
+  if(!cats.length){box.innerHTML=skProducts.slice().sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}   /* chưa chia nhóm ⇒ y như cũ */
+  const sec=function(c,ten,arr){return '<div class="sk-grp"><button class="sk-grp-h" data-act="sell-cat" data-cat="'+escHtml(c)+'">'+ten+' <span>· '+arr.length+' món</span><i>Xem riêng ›</i></button><div class="sk-grid">'+arr.sort(skByName).map(function(p){return skTileHtml(p,false);}).join('')+'</div></div>';};
+  let h='';
+  cats.forEach(function(c){h+=sec(c,'🗂️ '+escHtml(c),skProducts.filter(function(p){return p.category===c;}));});
+  if(nKhac)h+=sec(SK_NHOM_KHAC,'Chưa xếp nhóm',skProducts.filter(function(p){return !p.category;}));
+  box.classList.add('sk-grouped');box.innerHTML=h;
+  /* module khác ẩn ô (vd phòng karaoke) sau khi vẽ ⇒ khúc nhóm nào không còn ô nào hiện thì ẩn luôn tiêu đề */
+  Promise.resolve().then(function(){try{box.querySelectorAll('.sk-grp').forEach(function(g){const vis=[].some.call(g.querySelectorAll('.sk-tile'),function(t){return t.style.display!=='none';});g.style.display=vis?'':'none';});}catch(e){}});
+}
+function skSellCatPick(c){
+  skSellCatSet(c);
+  const s=skq('#sk-search');if(s&&s.value){s.value='';}
+  skRenderGrid();
+  try{const b=skq('#pos-screen .sk-body');if(b)b.scrollTop=0;}catch(e){}
+}
+
+/* ============ [SN52] ⚙️ SẮP NHÓM HÀNG — đổi tên · bỏ nhóm · xếp nhiều món một lần · ✨ gợi ý nhóm theo tên hàng ============
+   Ghi đúng 1 trường category của từng sản phẩm (writeBatch ≤400 món/lượt, không await — mất mạng vẫn xếp hàng chờ gửi như lưu SP).
+   Không đọc thêm gì từ máy chủ: danh sách hàng lấy từ skProducts có sẵn. Mỗi món đổi nhóm = 1 lượt đọc khi bộ nghe kho nhận lại (như sửa 1 SP). */
+let skGm={v:'list',q:'',ten:'',chuaNhom:true,pick:{},gy:null};
+const SK_GOIY=[   /* [tên nhóm, các chữ khớp NGUYÊN TỪ trong tên hàng (không dấu)] — cụm khớp DÀI NHẤT thắng ("sua tam" thắng "sua"), bằng nhau thì nhóm đứng trước thắng; chủ shop bỏ tick món đoán sai */
+  ['Bia',['bia','tiger','heineken','sabeco','saigon special','bia sai gon','333','larue','sapporo','budweiser','huda','halida','hanoi beer','bia ha noi','strongbow']],
+  ['Nước suối',['nuoc suoi','nuoc khoang','aquafina','lavie','dasani','vinh hao','satori','ion life']],
+  ['Nước ngọt',['nuoc ngot','coca','cocacola','coca cola','pepsi','7up','sprite','fanta','mirinda','sting','redbull','red bull','bo huc','revive','tra xanh','c2','tea plus','olong','o long','nuoc tang luc','warrior','number 1','nuoc ep','twister','sarsi','schweppes','soda','nuoc yen','nuoc dua']],
+  ['Rượu',['ruou','vodka','whisky','soju','nep moi','chivas']],
+  ['Cà phê - Trà',['ca phe','cafe','coffee','nescafe','g7','trung nguyen','vinacafe','tra','lipton','cozy','tra tui loc']],
+  ['Sữa',['sua','vinamilk','th true','milo','ovaltine','dutch lady','co gai ha lan','nutifood','yakult','sua chua','ong tho','lif','kun','fami','vinasoy']],
+  ['Mì - Phở - Cháo',['mi','mi goi','mi tom','hao hao','omachi','kokomi','3 mien','ba mien','gau do','cung dinh','pho','chao','hu tieu','bun','mien','mien phu huong','udon']],
+  ['Bánh kẹo',['banh','keo','snack','oishi','poca','socola','chocolate','chocopie','choco pie','custas','oreo','cosy','afc','solite','lays','swing','kitkat','mentos','singum','sing gum','alpenliebe','hura','bim bim','banh trung thu','huong duong','hat dua']],
+  ['Gia vị',['nuoc mam','nuoc tuong','xi dau','bot ngot','mi chinh','hat nem','muoi','duong','tieu','bot canh','tuong ot','tuong ca','dau hao','sa te','knorr','ajinomoto','chin su','chinsu','nam ngu','maggi','giam','bot nghe','ot bot','sot']],
+  ['Dầu ăn',['dau an','neptune','simply','tuong an','meizan','dau me','dau hat cai','dau dau nanh']],
+  ['Gạo - Bột - Ngũ cốc',['gao','st25','nep','bot mi','bot nep','bot gao','ngu coc','yen mach','bot chien']],
+  ['Đồ hộp - Đông lạnh',['ca hop','thit hop','pate','xuc xich','lap xuong','cha lua','ca moi','heo hop','bo hop','dong lanh','ha cao','sui cao','vissan']],
+  ['Trứng - Thực phẩm tươi',['trung','trung ga','trung vit','trung cut','thit','rau','dau hu','dau phu','dua leo','ca chua']],
+  ['Thuốc lá',['thuoc la','jet','craven','marlboro','555','hero','vinataba','thang long','esse','white horse','bastos']],
+  ['Giặt - Rửa - Tẩy',['bot giat','nuoc giat','omo','ariel','tide','aba','surf','nuoc rua chen','sunlight','nuoc lau san','lau san','vim','comfort','downy','nuoc xa','xa vai','lix','javel','tay rua','gift','mr muscle']],
+  ['Chăm sóc cá nhân',['dau goi','dau xa','sua tam','kem danh rang','ban chai','clear','sunsilk','head shoulders','pantene','dove','lifebuoy','colgate','p s','closeup','close up','dao cao','bang ve sinh','diana','kotex','lan khu mui','sua rua mat','romano','x men','rejoice','tham my']],
+  ['Giấy - Tã - Khăn',['giay ve sinh','khan giay','giay an','giay rut','ta dan','ta quan','bim','huggies','bobby','pampers','khan uot','merries','moony']],
+  ['Đồ dùng - Gia dụng',['pin','bat lua','hop quet','nhang','den cay','bong den','tui rac','tui ni long','ly nhua','oc vit','bang keo']]
+];
+function skGoiYNhom(p){const t=' '+skKD(p.name).replace(/[^a-z0-9]+/g,' ').trim()+' ';let best='',bl=0;
+  for(let i=0;i<SK_GOIY.length;i++){const ks=SK_GOIY[i][1];for(let j=0;j<ks.length;j++){if(ks[j].length>bl&&t.indexOf(' '+ks[j]+' ')>=0){best=SK_GOIY[i][0];bl=ks[j].length;}}}return best;}
+function skGrpOpen(){
+  if(!skRoleCan('invedit')){toast('🔒 Cần quyền: '+(SK_CAP_LABEL.invedit||'Sửa kho'));return;}
+  skGm={v:'list',q:'',ten:'',chuaNhom:true,pick:{},gy:null};
+  skGrpRender();skModalOpen('#sk-grpm');
+}
+function skGrpCounts(){const cnt={};let nK=0;skProducts.forEach(function(p){if(p.category)cnt[p.category]=(cnt[p.category]||0)+1;else nK++;});return {cnt:cnt,nK:nK};}
+function skGrpRender(){
+  const body=skq('#sk-grpm-body');if(!body)return;
+  const cats=skCatsVi(),c=skGrpCounts();
+  if(skGm.v==='gan'){
+    body.innerHTML='<p class="sk-gm-tip">Gõ <b>tên nhóm</b> (nhóm mới hay nhóm có sẵn đều được), tick các món thuộc nhóm đó rồi bấm <b>Lưu</b>. Món đang ở nhóm khác sẽ <b>chuyển sang</b> nhóm này.</p>'
+      +'<label class="sk-gm-lb">Tên nhóm</label><input id="sk-gm-ten" class="sk-inp" list="sk-catlist" placeholder="VD: Nước ngọt, Bánh kẹo, Bia…" autocomplete="off" value="'+escHtml(skGm.ten)+'">'
+      +'<label class="sk-gm-lb">Chọn món</label><input id="sk-gm-q" class="sk-inp" placeholder="🔎 Lọc theo tên (không cần dấu)…" autocomplete="off" value="'+escHtml(skGm.q)+'">'
+      +'<div class="sk-gm-bar"><label><input type="checkbox" id="sk-gm-chua"'+(skGm.chuaNhom?' checked':'')+'> Chỉ món chưa có nhóm</label><button type="button" data-act="gm-all">☑️ Chọn hết đang hiện</button><button type="button" data-act="gm-none">Bỏ chọn hết</button></div>'
+      +'<div id="sk-gm-list" class="sk-gm-list"></div>'
+      +'<div class="sk-gm-acts"><button class="sk-btn" data-act="gm-view" data-v="list">‹ Quay lại</button><button class="sk-btn green" id="sk-gm-savebtn" data-act="gm-save">Lưu</button></div>';
+    try{skFillCatList();}catch(e){}
+    skGrpRenderPick();return;
+  }
+  if(skGm.v==='goiy'){
+    const gy=skGm.gy||{};const ks=SK_GOIY.map(function(x){return x[0];}).filter(function(k){return gy[k]&&gy[k].length;});
+    let n=0;ks.forEach(function(k){n+=gy[k].length;});
+    if(!n){body.innerHTML='<p class="sk-gm-tip">Mình <b>chưa đoán được</b> nhóm cho món nào từ tên hàng. Bạn dùng <b>➕ Xếp hàng vào nhóm</b> để tự chọn nhé.</p><div class="sk-gm-acts"><button class="sk-btn" data-act="gm-view" data-v="list">‹ Quay lại</button><button class="sk-btn green" data-act="gm-view" data-v="gan">➕ Xếp hàng vào nhóm</button></div>';return;}
+    body.innerHTML='<p class="sk-gm-tip">Mình đoán nhóm cho <b>'+n+' món chưa có nhóm</b> dựa vào tên hàng. <b>Bỏ tick món đoán sai</b> rồi bấm <b>Lưu</b>. Tên nhóm đổi lại sau được (⚙️ Sắp nhóm → ✏️ Đổi tên).</p><div class="sk-gm-list">'
+      +ks.map(function(k){return '<div class="sk-gm-sec">🗂️ '+escHtml(k)+' <span>· '+gy[k].length+' món</span></div>'+gy[k].map(function(p){return '<label class="sk-gm-p"><input type="checkbox" data-gyid="'+p.id+'" data-gyc="'+escHtml(k)+'" checked><span>'+escHtml(p.name)+'</span></label>';}).join('');}).join('')
+      +'</div><div class="sk-gm-acts"><button class="sk-btn" data-act="gm-view" data-v="list">‹ Quay lại</button><button class="sk-btn green" data-act="gm-gy-save">Lưu nhóm đã tick</button></div>';
+    return;
+  }
+  let h='<p class="sk-gm-tip">Chia hàng thành <b>5–15 nhóm</b> (VD Nước ngọt, Bia, Bánh kẹo, Gia vị…) để ở màn Bán bấm 1 nút là chỉ hiện đúng nhóm đó. Đổi nhóm <b>không</b> đụng giá, tồn kho, đơn đã bán.</p>';
+  if(!cats.length)h+='<p class="sk-gm-tip">Shop chưa có nhóm nào.</p>';
+  cats.forEach(function(k){h+='<div class="sk-gm-row"><div class="n">🗂️ '+escHtml(k)+' <span>· '+(c.cnt[k]||0)+' món</span></div><button data-act="gm-view" data-v="gan" data-cat="'+escHtml(k)+'">➕ Thêm món</button><button data-act="gm-ren" data-cat="'+escHtml(k)+'">✏️ Đổi tên</button><button class="del" data-act="gm-del" data-cat="'+escHtml(k)+'">Bỏ nhóm</button></div>';});
+  if(c.nK)h+='<div class="sk-gm-row"><div class="n">Chưa xếp nhóm <span>· '+c.nK+' món</span></div></div>';
+  h+='<button class="sk-gm-big" data-act="gm-view" data-v="gan">➕ Xếp hàng vào nhóm (chọn nhiều món một lần)</button>';
+  if(c.nK)h+='<button class="sk-gm-big" data-act="gm-view" data-v="goiy">✨ Gợi ý nhóm theo tên hàng ('+c.nK+' món chưa có nhóm)</button>';
+  body.innerHTML=h;
+}
+function skGrpRenderPick(){
+  const box=skq('#sk-gm-list');if(!box)return;
+  const toks=skSellToks(skGm.q),ten=String(skGm.ten||'').trim();
+  const list=skProducts.filter(function(p){
+    if(ten&&p.category===ten&&!skGm.pick[p.id])return false;   /* đã ở sẵn nhóm này */
+    if(skGm.chuaNhom&&p.category&&!skGm.pick[p.id])return false;
+    if(!toks.length)return true;const nm=skKD(p.name+' '+(p.sku||''));return toks.every(function(t){return nm.indexOf(t)>=0;});
+  }).sort(skByName);
+  box.innerHTML=list.length?list.slice(0,600).map(function(p){const da=!!skGm.pick[p.id];
+    return '<label class="sk-gm-p"><input type="checkbox" data-gmid="'+p.id+'"'+(da?' checked':'')+'><span>'+escHtml(p.name)+'</span>'+(p.category?'<em>'+escHtml(p.category)+'</em>':'')+'</label>';}).join('')+(list.length>600?'<div class="sk-gm-tip">… còn '+(list.length-600)+' món — gõ chữ để lọc bớt.</div>':'')
+    :'<div class="sk-gm-tip" style="padding:10px 2px">'+(skGm.chuaNhom&&!toks.length?'✅ Món nào cũng đã có nhóm. Bỏ tick <b>Chỉ món chưa có nhóm</b> để xem hết.':'Không có món khớp chữ đang lọc.')+'</div>';
+  skGrpSaveLbl();
+}
+function skGrpSaveLbl(){const b=skq('#sk-gm-savebtn');if(!b)return;const n=Object.keys(skGm.pick).length;b.textContent=n?('Lưu ('+n+' món)'):'Lưu';}
+function skGrpWrite(ids,catOf){   /* ids: mảng id SP · catOf(id) ⇒ tên nhóm mới ('' = bỏ nhóm) */
+  ids=ids.filter(function(id){return skProducts.some(function(p){return p.id===id;});});
+  if(!ids.length)return 0;
+  for(let i=0;i<ids.length;i+=400){
+    const b=writeBatch(db);ids.slice(i,i+400).forEach(function(id){b.update(bdoc('products',id),{category:catOf(id)});});
+    b.commit().catch(function(e){skErr(e,'Lưu nhóm hàng');});
+  }
+  try{markDirty();}catch(e){}
+  return ids.length;
+}
+function skGrpAct(a,el){
+  const d=el.dataset||{};
+  if(a==='gm-view'){skGm.v=d.v||'list';if(skGm.v==='gan'){skGm.pick={};skGm.q='';skGm.ten=d.cat||'';skGm.chuaNhom=skProducts.some(function(p){return !p.category;});}
+    if(skGm.v==='goiy'){const gy={};skProducts.forEach(function(p){if(p.category)return;const k=skGoiYNhom(p);if(k)(gy[k]=gy[k]||[]).push(p);});Object.keys(gy).forEach(function(k){gy[k].sort(skByName);});skGm.gy=gy;}
+    skGrpRender();try{el.closest('.sk-card').scrollTop=0;}catch(e){}return;}
+  if(a==='gm-all'){skqa('#sk-gm-list [data-gmid]').forEach(function(x){x.checked=true;skGm.pick[x.dataset.gmid]=1;});skGrpSaveLbl();return;}
+  if(a==='gm-none'){skGm.pick={};skqa('#sk-gm-list [data-gmid]').forEach(function(x){x.checked=false;});skGrpSaveLbl();return;}
+  if(a==='gm-save'){
+    const ten=String(((skq('#sk-gm-ten')||{}).value)||'').trim().replace(/\s+/g,' ');
+    const ids=Object.keys(skGm.pick);
+    if(!ten){toast('⚠️ Gõ tên nhóm trước');try{skq('#sk-gm-ten').focus();}catch(e){}return;}
+    if(ten.length>40){toast('⚠️ Tên nhóm dài quá (tối đa 40 chữ)');return;}
+    if(!ids.length){toast('⚠️ Tick ít nhất 1 món');return;}
+    const n=skGrpWrite(ids,function(){return ten;});
+    toast('✅ Đã xếp '+n+' món vào nhóm “'+ten+'”');skGm.v='list';skGm.pick={};skGrpRender();return;
+  }
+  if(a==='gm-gy-save'){
+    const m={};skqa('#sk-grpm [data-gyid]').forEach(function(x){if(x.checked)m[x.dataset.gyid]=x.dataset.gyc;});
+    const ids=Object.keys(m);if(!ids.length){toast('⚠️ Chưa tick món nào');return;}
+    const n=skGrpWrite(ids,function(id){return m[id];});
+    toast('✅ Đã xếp nhóm cho '+n+' món');skGm.v='list';skGm.gy=null;skGrpRender();return;
+  }
+  const cat=d.cat||'';if(!cat)return;
+  const ids=skProducts.filter(function(p){return p.category===cat;}).map(function(p){return p.id;});
+  if(a==='gm-ren'){
+    skNum('Đổi tên nhóm “'+cat+'”',cat,null,{text:true,onText:function(raw){
+      const ten=String(raw||'').trim().replace(/\s+/g,' ');
+      if(!ten||ten===cat)return;
+      if(ten.length>40){toast('⚠️ Tên nhóm dài quá (tối đa 40 chữ)');return;}
+      if(skCats().indexOf(ten)>=0&&!confirm('Đã có nhóm “'+ten+'”. Gộp '+ids.length+' món của “'+cat+'” vào nhóm đó?'))return;
+      const n=skGrpWrite(ids,function(){return ten;});
+      if(skSellCatGet()===cat)skSellCatSet(ten);
+      toast('✅ Đã đổi tên nhóm cho '+n+' món');skGrpRender();
+    }});
+    return;
+  }
+  if(a==='gm-del'){
+    if(!confirm('Bỏ nhóm “'+cat+'”?\n'+ids.length+' món trong nhóm sẽ về “Chưa xếp nhóm”.\nHàng, giá, tồn kho KHÔNG bị xoá.'))return;
+    const n=skGrpWrite(ids,function(){return '';});
+    toast('✅ Đã bỏ nhóm “'+cat+'” ('+n+' món)');skGrpRender();return;
+  }
+}
+document.addEventListener('input',function(e){const t=e.target;if(!t||!t.id)return;
+  if(t.id==='sk-gm-q'){skGm.q=t.value;skGrpRenderPick();}
+  else if(t.id==='sk-gm-ten'){skGm.ten=t.value;skGrpRenderPick();}});
+document.addEventListener('change',function(e){const t=e.target;if(!t)return;
+  if(t.id==='sk-gm-chua'){skGm.chuaNhom=!!t.checked;skGrpRenderPick();}
+  else if(t.dataset&&t.dataset.gmid){if(t.checked)skGm.pick[t.dataset.gmid]=1;else delete skGm.pick[t.dataset.gmid];skGrpSaveLbl();}});
+try{window.SKNHOM={   /* cho 🤖 AI làm giúp / trợ lý: chọn nhóm ở màn Bán theo lời nói */
+  ds:function(){return skCatsVi();},
+  chon:function(ten){const nk=function(x){return skKD(x).replace(/[^a-z0-9]+/g,' ').trim();};const q=nk(ten||'');if(!q){skSellCatPick('');return '';}
+    const cs=skCatsVi();let hit=cs.find(function(c){return nk(c)===q;})||cs.find(function(c){return nk(c).indexOf(q)===0;})||cs.find(function(c){return (' '+nk(c)+' ').indexOf(' '+q+' ')>=0;})||cs.find(function(c){return nk(c).indexOf(q)>=0;});
+    if(!hit&&/^(tat ca|het|hang)$/.test(q)){skSellCatPick('');return '';}
+    if(!hit&&/^(hay ban|ban chay|ban nhieu)/.test(q)){skSellCatPick(SK_NHOM_HAY);return '⭐ Hay bán';}
+    if(!hit&&/^(chua (xep|co)( nhom)?|khac)$/.test(q)){skSellCatPick(SK_NHOM_KHAC);return 'Chưa xếp nhóm';}
+    if(!hit)return null;skSellCatPick(hit);return hit;},
+  sapNhom:function(){skGrpOpen();}
+};}catch(e){}
 
 /* ============ [HSD] NGÀY HẾT HẠN SẢN PHẨM ============
    Cất ngay trong doc sản phẩm: hsd = 'YYYY-MM-DD' ('' = không theo dõi hạn) · hsdBao = báo trước mấy ngày (0 / trống = 30).
@@ -6005,6 +6226,7 @@ function skRenderKho(){
   const _hc=skHsdDem();try{stat.insertAdjacentHTML('beforeend',skHsdBar(_hc));}catch(e){}   /* [HSD] dải ⏰ báo hàng sắp hết hạn / hết hạn (chỉ hiện khi có) — bấm để lọc */
   const cats=skCats();skq('#sk-cats').innerHTML='<button class="sk-catchip'+(skKhoCat===''?' on':'')+'" data-act="cat-pick" data-cat="">Tất cả</button>'+cats.map(c=>'<button class="sk-catchip'+(skKhoCat===c?' on':'')+'" data-act="cat-pick" data-cat="'+escHtml(c)+'">'+escHtml(c)+'</button>').join('');
   try{const _hp=skHsdChip(_hc),_tc=skq('#sk-cats').firstElementChild;if(_hp&&_tc)_tc.insertAdjacentHTML('afterend',_hp);}catch(e){}   /* [HSD] nút lọc "⏰ Sắp hết hạn" ngay cạnh "Tất cả" */
+  try{if(skRoleCan('invedit'))skq('#sk-cats').insertAdjacentHTML('beforeend','<button class="sk-catchip tool" data-act="grp-mgr">⚙️ Sắp nhóm</button>');}catch(e){}   /* [SN52] đổi tên / bỏ nhóm / xếp nhiều món vào nhóm */
   const qx=skKD(skq('#sk-ksearch').value||'');
   let list=skProducts.filter(p=>(!skKhoCat||(skKhoCat===SK_HSD_LOC?skHsdCan(p):p.category===skKhoCat))&&(!qx||skKD(p.name).includes(qx)||String(p.barcode||'').includes(qx)||skKD(p.sku).includes(qx)));
   list.sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
@@ -7350,6 +7572,8 @@ function skBind(){
       case 'quick-in':skQuickIn(id);break; case 'quick-out':skQuickOut(id);break;
       case 'history':skOpenHistory();break;
       case 'cat-pick':skKhoCat=el.dataset.cat||'';skRenderKho();break;
+      case 'sell-cat':skSellCatPick(el.dataset.cat||'');break; case 'grp-mgr':skGrpOpen();break;   /* [SN52] nhóm hàng ở màn Bán */
+      case 'gm-view':case 'gm-ren':case 'gm-del':case 'gm-save':case 'gm-gy-save':case 'gm-all':case 'gm-none':skGrpAct(a,el);break;
       case 'period':skPeriod=el.dataset.p;skRenderReport();break;
       case 'rp-preset':skRpPreset(el.dataset.preset);break;
       case 'rc-share':skReceiptShare();break; case 'hd-share':skShareInvoice();break; case 'rc-copy':skReceiptCopy();break; case 'rc-print':skPrintMenu();break;
@@ -8420,7 +8644,8 @@ const SK_ACT_CAP={
   'transfer-open':'transfer','transfer-do':'transfer',
   'branch-new':'branch','branch-edit':'branch','branch-save':'branch','branch-del':'branch',
   'staff-mgmt':'staff','staff-new':'staff','staff-edit':'staff','staff-save':'staff','staff-del':'staff','nvacc-open':'staff','nvacc-save':'staff','nvacc-del':'staff','nvacc-khoa':'staff','pin-toggle':'staff','perm-open':'staff','perm-save':'staff',
-  'diag-run':'report','diag-rerun':'report'
+  'diag-run':'report','diag-rerun':'report',
+  'grp-mgr':'invedit','gm-view':'invedit','gm-ren':'invedit','gm-del':'invedit','gm-save':'invedit','gm-gy-save':'invedit'   /* [SN52] sắp nhóm hàng = quyền sửa kho */
 };
 const SK_TAB_CAP={kho:'invview',nhap:'purchase',report:'report'};
 function skApplyPerm(){var el=skq('#pos-screen');if(!el)return;SK_CAPS.forEach(function(x){el.classList.toggle('no-'+x[0],!skRoleCan(x[0]));});}
@@ -13284,6 +13509,43 @@ M.on('boot',function(){
 #pos-screen .sk-hsdbar i{flex:none;font-style:normal;font-size:12px;opacity:.85;white-space:nowrap}
 #pos-screen .sk-catchip.hsd{border-color:#f1c27d;background:#fff7e8;color:#8a5a00}
 #pos-screen .sk-catchip.hsd.on{background:#d98a12;border-color:#d98a12;color:#fff}
+/* [SN52] nhóm hàng ở màn Bán */
+#pos-screen #sk-v-sell .sk-searchrow{flex-wrap:wrap}
+#pos-screen .sk-sellcats{flex:1 1 100%;display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-top:1px}
+#pos-screen .sk-sellcats::-webkit-scrollbar{display:none}
+#pos-screen .sk-sellcats:empty{display:none}
+#pos-screen .sk-sellcats .sk-catchip{white-space:nowrap;padding:7px 13px;font-size:13px}
+#pos-screen .sk-catchip b{font-weight:700;opacity:.65;margin-left:3px}
+#pos-screen .sk-catchip.hay{border-color:#f1c27d;background:#fff7e8;color:#8a5a00}
+#pos-screen .sk-catchip.hay.on{background:#d98a12;border-color:#d98a12;color:#fff}
+#pos-screen .sk-catchip.tool{border-style:dashed;border-color:#9cc7b7;color:#0a5f4a;background:#f4faf7}
+#pos-screen #sk-grid.sk-grouped{display:block}
+#pos-screen .sk-grp{margin-bottom:14px}
+#pos-screen .sk-grp-h{display:flex;align-items:baseline;gap:6px;width:100%;background:none;border:0;border-bottom:1px solid #dfe6e2;padding:2px 2px 7px;margin-bottom:9px;font-size:15px;font-weight:800;color:#14211d;text-align:left}
+#pos-screen .sk-grp-h span{font-weight:600;color:#7a8781;font-size:12px}
+#pos-screen .sk-grp-h i{margin-left:auto;font-style:normal;font-size:12px;color:#0d7a5f;font-weight:700;white-space:nowrap}
+#pos-screen .sk-grp-note{grid-column:1/-1;font-size:12.5px;color:#5f6c66;margin:-2px 2px 2px}
+#pos-screen .sk-tile-grp{font-size:11px;color:#7a8781;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pos-screen .sk-gm-tip{font-size:13px;color:#5f6c66;line-height:1.55;margin:0 0 10px}
+#pos-screen .sk-gm-row{display:flex;align-items:center;gap:6px;padding:9px 2px;border-bottom:1px solid #eef1ef}
+#pos-screen .sk-gm-row .n{flex:1;min-width:0;font-weight:700;color:#14211d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pos-screen .sk-gm-row .n span{font-weight:500;color:#7a8781;font-size:12.5px}
+#pos-screen .sk-gm-row button{flex:none;border:1px solid #cfe0d9;background:#fff;color:#0a5f4a;border-radius:9px;padding:6px 9px;font-size:12.5px;font-weight:700}
+#pos-screen .sk-gm-row button.del{color:#b42318;border-color:#f3c7c2}
+#pos-screen .sk-gm-big{display:block;width:100%;margin:8px 0 0;border:1px solid #0d7a5f;background:#e9f6f1;color:#0a5f4a;border-radius:11px;padding:11px;font-weight:800;font-size:14px;text-align:left}
+#pos-screen .sk-gm-lb{display:block;font-size:12.5px;font-weight:700;color:#5f6c66;margin:10px 0 4px}
+#pos-screen .sk-gm-bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+#pos-screen .sk-gm-bar button,#pos-screen .sk-gm-bar label{border:1px solid #e3e8e5;background:#fff;border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:700;color:#3d4a44;display:inline-flex;align-items:center;gap:5px}
+#pos-screen .sk-gm-list{max-height:46dvh;overflow-y:auto;border:1px solid #eef1ef;border-radius:11px;padding:2px 8px}
+#pos-screen .sk-gm-p{display:flex;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid #f1f4f2;font-size:14px;color:#14211d}
+#pos-screen .sk-gm-p:last-child{border-bottom:0}
+#pos-screen .sk-gm-p input{width:20px;height:20px;flex:none;accent-color:#0d7a5f}
+#pos-screen .sk-gm-p span{flex:1;min-width:0}
+#pos-screen .sk-gm-p em{font-style:normal;font-size:11.5px;color:#7a8781;white-space:nowrap}
+#pos-screen .sk-gm-sec{font-weight:800;color:#0a5f4a;padding:10px 2px 2px;font-size:14px}
+#pos-screen .sk-gm-sec span{font-weight:600;color:#7a8781;font-size:12px}
+#pos-screen .sk-gm-acts{display:flex;gap:8px;margin-top:12px}
+#pos-screen .sk-gm-acts .sk-btn{flex:1}
 #pos-screen .sk-hsd-x{flex:none;background:#f1f4f2;color:#5f6c66;border:1px solid #e3e8e5;border-radius:10px;padding:0 12px;font-size:15px;font-weight:700}
 #pos-screen input.sk-inp[type=date]{font:-webkit-small-control;font-size:15px;font-weight:500}
 #pos-screen input.sk-inp[type=date]::-webkit-datetime-edit,#pos-screen input.sk-inp[type=date]::-webkit-datetime-edit-fields-wrapper{padding:0}
@@ -13713,7 +13975,7 @@ M.on('boot',function(){
   <div class="sk-body">
     <!-- BÁN -->
     <section id="sk-v-sell" class="sk-view sk-on">
-      <div class="sk-searchrow"><input id="sk-search" class="sk-search" placeholder="Tìm tên / mã vạch / SKU…" inputmode="search" autocomplete="off"><button class="sk-scan" data-act="scan-sell">📷 Quét</button></div>
+      <div class="sk-searchrow"><input id="sk-search" class="sk-search" placeholder="Tìm tên hàng / nhóm / mã vạch…" inputmode="search" autocomplete="off"><button class="sk-scan" data-act="scan-sell">📷 Quét</button><div id="sk-sellcats" class="sk-sellcats"></div></div>
       <div class="sk-actbar"><button id="sk-askqty-btn" data-act="toggle-askqty">🔢 Hỏi SL khi thêm</button><button id="sk-askprice-btn" data-act="toggle-askprice">💲 Hỏi giá khi thêm</button><button id="sk-staffbtn" data-act="regate" style="display:none">👤 Đổi người</button><button data-act="held-list">🗂️ Đơn giữ</button><button data-act="orders">↩️ Đơn & trả hàng</button></div>
       <div id="sk-grid" class="sk-grid"></div>
     </section>
@@ -13820,6 +14082,7 @@ M.on('boot',function(){
 
   <!-- HELD ORDERS -->
   <div id="sk-held" class="sk-modal"><div class="sk-card"><h3>Đơn đang giữ</h3><div id="sk-held-list"></div><div class="sk-card-acts"><span style="flex:1"></span><button class="sk-btn green" data-act="modal-close" data-target="#sk-held">Đóng</button></div></div></div>
+  <div id="sk-grpm" class="sk-modal"><div class="sk-card"><h3>🗂️ Sắp nhóm hàng</h3><div id="sk-grpm-body"></div><div class="sk-card-acts"><span style="flex:1"></span><button class="sk-btn green" data-act="modal-close" data-target="#sk-grpm">Đóng</button></div></div></div>   <!-- [SN52] -->
 
   <!-- ORDERS (for return) -->
   <div id="sk-orders" class="sk-modal"><div class="sk-card"><h3>📋 Đơn hàng &amp; trả hàng</h3><input id="sk-ord-search" class="sk-inp" placeholder="🔍 Tìm theo tên khách / mã đơn / hình thức…" style="margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#5f6c66;margin:0 0 4px">📅 Đơn bán đã lâu — chọn ngày bán:</div><div class="sk-rp-dates" style="margin-bottom:10px"><label><input type="date" id="sk-ord-day" aria-label="Ngày bán" style="flex:1;min-height:40px"></label><button class="sk-btn outline" data-act="ord-day-go" style="white-space:nowrap">Xem đơn ngày này</button></div><div id="sk-orders-list" style="max-height:calc(60vh - 70px);overflow-y:auto"></div><div class="sk-card-acts"><span style="flex:1"></span><button class="sk-btn green" data-act="modal-close" data-target="#sk-orders">Đóng</button></div></div></div>
@@ -25516,6 +25779,115 @@ try{
     };
   }
 }catch(e){}
+/* ═════════════ 5y) [SN52] CẬP NHẬT TRỢ LÝ CHO SN52 — 🗂️ NHÓM HÀNG Ở MÀN BÁN · ⭐ HAY BÁN · TÌM NHANH · ⚙️ SẮP NHÓM ═════════════
+   SN52: màn Bán có hàng nút nhóm ngay dưới ô tìm (⭐ Hay bán · Tất cả · từng nhóm · Chưa xếp nhóm · ⚙️ Sắp nhóm), "Tất cả" chia khúc theo nhóm,
+   ô tìm nhiều chữ không dấu + tìm cả tên nhóm; bảng ⚙️ Sắp nhóm: đổi tên · bỏ nhóm · xếp nhiều món một lần · ✨ gợi ý nhóm theo tên hàng.
+   Y cách SN48: 2 bài mới đặt CUỐI KB · bài cũ chỉ đổi chữ HIỂN THỊ (x.a) · tìm kiếm tạm vắng bài mới ⇒ kết quả cũ y hệt; câu nói rõ đúng việc ⇒ đặt bài mới lên đầu.
+   👆 Chỉ tận tay thêm 2 bài: chọn nhóm khi bán · xếp hàng vào nhóm. Gợi ý "đang ở màn nào": tab Bán + tab Kho. */
+try{
+  var w9Moi=[];
+  var w9Them=function(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); w9Moi.push(e); return e; };
+  var w9Ban=w9Them({c:'bh',t:'🗂️ Tìm hàng nhanh khi bán — nút nhóm hàng, ⭐ Hay bán, gõ không dấu',
+  k:'tim hang nhanh kho tim hang roi rac lon xon nhieu hang qua khong thay hang nhom hang khi ban loc theo nhom chon nhom hay ban ban chay mon hay ban tim khong dau go khong dau chua xep nhom tat ca nhom nut tron duoi o tim sap xep hang ban',
+  a:'<b class="snai-h">🗂️ Tìm hàng nhanh ở màn Bán</b>'
+   +'<b>👉 Ở đâu:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Bán</b>. Ngay <b>dưới ô tìm</b> có một hàng <b>nút tròn</b> — kéo ngang để xem hết. Hàng nút này <b>luôn dính trên cùng</b> khi bạn cuộn xuống.'
+   +'<ul>'
+   +'<li><b>⭐ Hay bán</b> — các món có trong nhiều đơn nhất (300 đơn gần nhất). Khách quen mua món gì thường có ngay ở đây.</li>'
+   +'<li><b>Tất cả</b> — hiện hết hàng, <b>chia thành từng khúc theo nhóm</b> (Bia, Bánh kẹo, Gia vị…). Bấm vào <b>tên khúc</b> là chỉ xem riêng nhóm đó.</li>'
+   +'<li><b>Tên một nhóm</b> — chỉ hiện hàng của nhóm đó. Số nhỏ bên cạnh là số món trong nhóm.</li>'
+   +'<li><b>Chưa xếp nhóm</b> — các món chưa được đặt nhóm.</li>'
+   +'<li><b>⚙️ Sắp nhóm</b> (chỉ Chủ hoặc người có quyền <b>Sửa kho</b>) — đặt nhóm, đổi tên, bỏ nhóm.</li></ul>'
+   +'<b>🔎 Ô tìm thông minh hơn:</b><ul>'
+   +'<li>Gõ <b>không dấu</b> cũng ra: <code>hao hao</code> ra <i>Mì Hảo Hảo</i>.</li>'
+   +'<li>Gõ <b>vài chữ, không cần đúng thứ tự</b>: <code>tiger lon</code> hay <code>lon tiger</code> đều ra <i>Bia Tiger lon</i>.</li>'
+   +'<li>Gõ <b>tên nhóm</b> (<code>gia vi</code>) là ra hết hàng trong nhóm, gõ <b>SKU</b> hay <b>mã vạch</b> cũng được.</li>'
+   +'<li>Đang gõ tìm thì app tìm trong <b>tất cả nhóm</b>. Xoá chữ trong ô tìm là quay về nhóm đang chọn.</li></ul>'
+   +'<div class="snai-ok">✅ Nhóm bạn chọn được <b>nhớ lại</b> cho lần mở sau (mỗi chi nhánh nhớ riêng). Chọn nhóm <b>không</b> đụng giỏ hàng, giá, tồn kho.</div>'
+   +'<div class="snai-tip">💡 Shop <b>chưa chia nhóm</b> thì lưới vẫn xếp A→Z như cũ — bấm <b>🗂️ Chia nhóm hàng</b> ở cuối hàng nút để chia (có nút <b>✨ Gợi ý nhóm</b> đoán sẵn theo tên hàng).</div>'
+   +'<div class="snai-tip">🤖 Bảo <b>AI làm giúp</b>: <i>“mở nhóm bia”</i>, <i>“xem nhóm bánh kẹo”</i>, <i>“nhóm hay bán”</i> — AI mở màn Bán đúng nhóm đó.</div>'
+  });
+  var w9Sap=w9Them({c:'kho',t:'⚙️ Sắp nhóm hàng — xếp nhiều món một lần, ✨ gợi ý nhóm, đổi tên, bỏ nhóm',
+  k:'sap nhom hang chia nhom hang xep hang vao nhom xep nhieu mon mot lan dat nhom hang loat goi y nhom tu dong doan nhom doi ten nhom sua ten nhom gop nhom bo nhom xoa nhom chua xep nhom phan loai hang danh muc',
+  a:'<b class="snai-h">⚙️ Sắp nhóm hàng</b>'
+   +'<b>👉 Mở ở đâu:</b> tab <b>Bán</b> → nút <b>⚙️ Sắp nhóm</b> (shop chưa có nhóm thì nút ghi <b>🗂️ Chia nhóm hàng</b>) ở <b>cuối hàng nút nhóm</b> dưới ô tìm — hoặc tab <b>Kho</b> → nút <b>⚙️ Sắp nhóm</b> cuối hàng nút nhóm. Chỉ Chủ hoặc người có quyền <b>Sửa kho</b> mới thấy.'
+   +'<b>🪜 Xếp nhiều món vào một nhóm:</b><ol>'
+   +'<li>Bấm <b>➕ Xếp hàng vào nhóm</b>.</li>'
+   +'<li>Ô <b>Tên nhóm</b>: gõ tên (VD <code>Nước ngọt</code>). Nhóm có sẵn thì máy gợi ý — chọn đúng tên đó để khỏi tách 2 nhóm.</li>'
+   +'<li>Tick các món thuộc nhóm. Ô <b>🔎 Lọc theo tên</b> giúp tìm nhanh; <b>☑️ Chọn hết đang hiện</b> tick một lần cả danh sách đang lọc.</li>'
+   +'<li>Bấm <b>Lưu (… món)</b>.</li></ol>'
+   +'<div class="snai-tip">💡 Mặc định chỉ hiện <b>món chưa có nhóm</b>. Muốn chuyển món đang ở nhóm khác thì bỏ tick <b>Chỉ món chưa có nhóm</b>.</div>'
+   +'<b>✨ Gợi ý nhóm theo tên hàng:</b> bấm nút này, máy <b>đoán nhóm</b> cho các món chưa có nhóm dựa vào tên (bia, mì, bánh, nước mắm, bột giặt…). <b>Bỏ tick món đoán sai</b> rồi bấm <b>Lưu nhóm đã tick</b>. Máy chỉ đoán, bạn luôn được xem trước.'
+   +'<b>✏️ Đổi tên nhóm:</b> bấm <b>✏️ Đổi tên</b> cạnh nhóm → gõ tên mới → OK. Đổi trùng tên một nhóm đã có thì app hỏi <b>gộp</b> 2 nhóm.'
+   +'<br><b>Bỏ nhóm:</b> bấm <b>Bỏ nhóm</b> → app hỏi lại → các món về <b>Chưa xếp nhóm</b>.'
+   +'<div class="snai-ok">✅ Đổi nhóm <b>chỉ đổi tên nhóm của món</b> — giá, tồn kho, đơn đã bán, báo cáo không đổi. Mất mạng vẫn bấm được, có mạng app tự gửi lên.</div>'
+   +'<div class="snai-tip">💡 <b>5–15 nhóm</b> là vừa. Mỗi món đổi nhóm tốn 1 lượt đọc khi các máy nhận lại (y như sửa 1 sản phẩm) — xếp 1 lần rồi để đó.</div>'
+   +'<div class="snai-tip">✍️ Vẫn đặt nhóm từng món được như cũ: tab <b>Kho</b> → bấm tên hàng → ô <b>Nhóm hàng</b> → <b>Lưu</b>.</div>'
+  });
+  var w9Sua=function(t,f){ var x=byTitle(t); if(!x) return; var a=f(x.a); if(a&&a!==x.a) x.a=a; };
+  var nBan='<button type="button" class="snai-sg" data-snaiq="'+w9Ban.t+'">🗂️ Tìm hàng nhanh khi bán</button>';
+  var nSap='<button type="button" class="snai-sg" data-snaiq="'+w9Sap.t+'">⚙️ Sắp nhóm hàng</button>';
+  var w9Meo=function(t,h,ns){ w9Sua(t,function(a){ return a+'<div class="snai-tip">🆕 <b>Mới:</b> '+h+'</div>'+ns.join(''); }); };
+  w9Meo('Bán hàng cơ bản — từ A đến Z','dưới ô tìm có <b>hàng nút nhóm hàng</b> (⭐ Hay bán · Tất cả · từng nhóm) — bấm một nhóm là chỉ hiện hàng nhóm đó. Ô tìm gõ không dấu, vài chữ không cần đúng thứ tự.',[nBan,nSap]);
+  w9Meo('Nhóm hàng — sắp xếp kho cho dễ tìm','nhóm hàng nay hiện ngay ở <b>màn Bán</b> (hàng nút dưới ô tìm), không chỉ ở tab Kho. Xếp nhiều món một lần, ✨ gợi ý nhóm theo tên, đổi tên, bỏ nhóm: nút <b>⚙️ Sắp nhóm</b>.',[nSap,nBan]);
+  w9Meo('SKU là gì, có bắt buộc điền không?','ô tìm khi bán tìm được cả <b>tên nhóm</b>, và gõ nhiều chữ không cần đúng thứ tự.',[nBan]);
+  w9Sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){
+    a=a.replace('<ul>\n<li>','<ul>\n<li><b>🗂️ Nhóm hàng ở màn Bán</b> — hàng nút dưới ô tìm: <b>⭐ Hay bán</b> · <b>Tất cả</b> (chia khúc theo nhóm) · từng nhóm · Chưa xếp nhóm. Ô tìm gõ không dấu, nhiều chữ không cần đúng thứ tự. <b>⚙️ Sắp nhóm</b>: xếp nhiều món một lần, ✨ gợi ý nhóm theo tên hàng, đổi tên, bỏ nhóm.</li>\n<li>');
+    var i=a.indexOf('<button type="button" class="snai-sg"');
+    if(i>0) a=a.slice(0,i)+nBan+'\n'+nSap+'\n'+a.slice(i);
+    return a;
+  });
+  /* 👆 Chỉ tận tay */
+  TOURS['nhom-ban']={n:'Chọn nhóm hàng khi bán (tìm hàng nhanh)',e:w9Ban.t,g:'pos',st:[S_POS,S_TAB('sell','Bán'),
+    {s:'#sk-sellcats',w:'see',t:'Hàng <b>nút tròn</b> này là các <b>nhóm hàng</b>. Kéo ngang để xem hết, bấm một nhóm là chỉ hiện hàng nhóm đó.',
+     sm:'<b>⭐ Hay bán</b> = món bán nhiều nhất · <b>Tất cả</b> = hiện hết, chia khúc theo nhóm.',
+     miss:'Chưa thấy hàng nút nhóm — shop chưa có hàng hoặc chưa có nhóm. Người có quyền Sửa kho sẽ thấy nút 🗂️ Chia nhóm hàng ở đây.'},
+    {s:'#sk-search',w:'see',t:'Hoặc gõ vào ô tìm — <b>không cần dấu</b>, vài chữ không cần đúng thứ tự, gõ tên nhóm cũng được.'}],
+    done:'Chạm vào món khách mua để cho vào giỏ như thường.'};
+  TOURS['sap-nhom']={n:'Xếp nhiều món vào một nhóm hàng',e:w9Sap.t,g:'pos',st:[S_POS,S_TAB('sell','Bán'),
+    {s:'#sk-sellcats [data-act="grp-mgr"]',t:'Kéo hàng nút nhóm sang trái tới cuối, bấm <b>⚙️ Sắp nhóm</b> (hoặc <b>🗂️ Chia nhóm hàng</b>).',
+     skip:function(){ return openM('#sk-grpm.on'); },
+     miss:'Chưa thấy nút này — chỉ Chủ hoặc người có quyền <b>Sửa kho</b> mới sắp nhóm được.'},
+    {s:'#sk-grpm-body .sk-gm-big[data-v="gan"]',t:'Bấm <b>➕ Xếp hàng vào nhóm</b>.',skip:function(){ return openM('#sk-gm-ten'); }},
+    {s:'#sk-gm-ten',w:'see',t:'Gõ <b>tên nhóm</b>, VD <i>Nước ngọt</i>. Nhóm có sẵn thì chọn đúng tên máy gợi ý.'},
+    {s:'#sk-gm-list',w:'see',t:'Tick các món thuộc nhóm. Gõ vào ô <b>🔎 Lọc theo tên</b> phía trên để tìm nhanh.'},
+    {s:'#sk-gm-savebtn',t:'Bấm <b>Lưu</b>.'}],
+    done:'Nhóm mới hiện ngay ở hàng nút dưới ô tìm. Muốn máy đoán sẵn nhóm theo tên hàng: ⚙️ Sắp nhóm → ✨ Gợi ý nhóm.'};
+  if(!TOURBY[w9Ban.t]) TOURBY[w9Ban.t]='nhom-ban';
+  if(!TOURBY[w9Sap.t]) TOURBY[w9Sap.t]='sap-nhom';
+  if(CTX&&CTX.sell){ ['nhom-ban','sap-nhom'].forEach(function(k){ if(CTX.sell.tr.indexOf(k)<0) CTX.sell.tr.push(k); }); [w9Ban.t,w9Sap.t].forEach(function(t){ if(CTX.sell.q.indexOf(t)<0) CTX.sell.q.push(t); }); }
+  if(CTX&&CTX.kho){ if(CTX.kho.tr.indexOf('sap-nhom')<0) CTX.kho.tr.push('sap-nhom'); if(CTX.kho.q.indexOf(w9Sap.t)<0) CTX.kho.q.push(w9Sap.t); }
+}catch(e){}
+try{
+  /* tìm kiếm: luôn tìm trong KB tạm vắng 2 bài mới (kết quả y như SN51) · câu nói rõ đúng việc ⇒ ĐẶT THÊM bài đó lên đầu */
+  if(typeof w9Moi==='object'&&w9Moi&&w9Moi.length===2){
+    var W9_LUAT=[
+      [w9Moi[1],/(^| )(sap nhom|chia nhom|xep nhom|xep hang vao nhom|dat nhom|doi ten nhom|sua ten nhom|gop nhom|bo nhom|xoa nhom|goi y nhom|doan nhom|nhom tu dong|tao nhom|them nhom|nhom moi)( |$)/],
+      [w9Moi[0],/(^| )(nhom hang|chon nhom|loc nhom|loc theo nhom|hay ban|mon hay ban|kho tim hang|tim hang kho|khong tim thay hang|tim khong ra|roi rac|roi ram|lon xon|kho tim|kho kiem|tim kiem hang|khong tim duoc hang|nhieu hang qua|tim hang nhanh|go khong dau|chua xep nhom)( |$)/]
+    ];
+    var w9Vang=function(f){
+      var giu=[],i,j;
+      for(i=0;i<w9Moi.length;i++){ j=KB.indexOf(w9Moi[i]); if(j>=0) giu.push([j,w9Moi[i]]); }
+      giu.sort(function(x,y){ return y[0]-x[0]; });
+      for(i=0;i<giu.length;i++) KB.splice(giu[i][0],1);
+      try{ return f(); }finally{ for(i=giu.length-1;i>=0;i--) KB.splice(giu[i][0],0,giu[i][1]); }
+    };
+    if(typeof _algSearch==='function'){ var _w9Goc=_algSearch; _algSearch=function(q){ return w9Vang(function(){ return _w9Goc(q); }); }; }
+    var _w9Search=search;
+    search=function(q){
+      var r0=w9Vang(function(){ return _w9Search(q); });
+      try{
+        var s=String(q==null?'':q), x=byTitle(s.trim()), e=null, i, n;
+        if(x&&w9Moi.indexOf(x)<0) return r0;                               /* bấm đúng tên một bài cũ ⇒ y như bản cũ */
+        if(x) e=x;
+        else { n=nrm(s); for(i=0;i<W9_LUAT.length&&!e;i++){ if(W9_LUAT[i][1].test(n)) e=W9_LUAT[i][0]; } }
+        if(!e) return r0;
+        r0=r0||[];
+        var top=r0[0]?r0[0].s:10;
+        return [{e:e,s:top+1,h:1}].concat(r0.filter(function(r){ return r.e!==e; })).slice(0,6);
+      }catch(_){ return r0; }
+    };
+  }
+}catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
@@ -27635,7 +28007,7 @@ if (window.__RMT_READY__) return; window.__RMT_READY__ = true;
 try{
 
 /* ĐỔI CHUỖI NÀY CHO TRÙNG APP_BUILD MỖI LẦN DEPLOY (chỉ để hiện ở bảng quản trị) */
-var BUILD = '2026-12-16-SN51';
+var BUILD = '2026-12-16-SN52';
 var NHIP   = 6*3600*1000;          /* báo về tối đa 6 giờ 1 lần — khỏi tốn lượt ghi */
 var KEY_HB = 'rmt_hb_v2';          /* [QT7] nhịp báo về tính RIÊNG từng tài khoản (bản v1 tính chung cả máy) */
 var KEY_XEM= 'rmt_xem_v1';
@@ -40746,6 +41118,15 @@ function parseClause(T, ctx, prev){
   var used = {};
   var isQ = hoi || QW.test(s);
 
+  /* ── [SN52] mở 1 nhóm hàng ở màn Bán ("mở nhóm bia", "xem nhóm bánh kẹo", "nhóm hay bán") — gõ "nhôm" có dấu thì không phải ── */
+  if(!hoi && !/nhôm/i.test(res.raw)){
+    var s52 = ' ' + strip(res.raw).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+    var mn = /^ (?:(?:mo|vao|xem|loc|chon|hien|qua|chuyen sang|chuyen qua|cho (?:toi|minh|em) xem)(?: (?:man|tab|phan|muc|cac))* )?nhom( hang)?(?: (.+?))?(?: (?:a|nhe|nha|di|oi))? $/.exec(s52);
+    if(mn && !/ (ban chay|chay nhat|ban duoc|bao nhieu|nao|gi|may|doanh thu|doanh so|ton|con lai|loi|lai) /.test(' ' + (mn[2] || '') + ' ')){
+      res.y = 'mo'; res.man = ('nhom ' + (mn[1] ? 'hang ' : '') + (mn[2] || '')).trim(); return res;
+    }
+  }
+
   /* ── câu hỏi ── */
   if(!y){
     if(/ ban (duoc )?(bao nhieu|may)( tien| don| roi| vay| a| ha)* $/.test(s) || / (doanh thu|doanh so|ban duoc (bao nhieu|may|nhieu khong)|thu duoc (bao nhieu|may)|loi (bao nhieu|duoc bao nhieu|may|nhieu khong)|lai (bao nhieu|duoc bao nhieu|may)|lo (bao nhieu|khong)|bao nhieu don|may don|tong tien ban|ban (duoc )?nhieu khong|ban duoc may) /.test(s)){ res.y = 'hoi_dt'; res.ky = periodOf(s); return res; }
@@ -42577,7 +42958,7 @@ function veGiup(){
     ['📦 Kho', ['nhập 10 thùng bia giá 380k', 'kiểm kho bia còn 48 lon', 'xuất hủy 2 hộp sữa bị hỏng', 'đổi giá bia thành 19k', 'thêm sản phẩm nước mắm giá 35k tồn 20 chai']],
     ['💵 Quỹ ca', ['mở ca 500k', 'chi 30k mua đá', 'nộp về chủ 2 triệu', 'chốt ca']],
     ['❓ Hỏi', ['ai nợ nhiều nhất', kt + ' nợ bao nhiêu', 'hôm nay bán được bao nhiêu', 'doanh thu tháng này', 'bia còn bao nhiêu', 'hàng nào sắp hết', 'hàng bán chạy']],
-    ['🧰 Khác', ['sao lưu', 'mở báo cáo', 'mở kho', 'việc hôm nay', 'hoàn tác']]
+    ['🧰 Khác', ['sao lưu', 'mở báo cáo', 'mở kho', 'mở nhóm bia', 'nhóm hay bán', 'việc hôm nay', 'hoàn tác']]
   ];
   return '<div class="alg-c"><div class="alg-h">❓ AI làm được những việc này</div><div class="alg-n">Nói tự nhiên như nói với người làm. Nhiều việc trong 1 câu cũng được: “ghi nợ cô Ba 200k, anh Tư trả 100k”. Bấm câu mẫu để thử:</div>'
     + nhom.map(function(g){ return '<div style="font-weight:800;margin:8px 0 2px">' + g[0] + '</div><div class="alg-ch">' + g[1].map(function(t){ return '<button type="button" data-alg="dien" data-t="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'; }).join('')
@@ -42710,6 +43091,18 @@ async function moMan(man){
     else if(/^chi nhanh/.test(man)){ await moPOS(null, true); bam('branch-list', null, true); nhan = 'Chi nhánh'; }
     else if(/^(nha cung cap|ncc)/.test(man)){ await moTab('nhap', 'purchase', 'Nhập hàng & Nhà cung cấp'); bam('sup-list', null, true); nhan = 'Nhà cung cấp'; }
     else if(/^(tro ly|huong dan)/.test(man)){ dong(); var f = $('snai-fab'); if(f) f.click(); return; }
+    else if(/^nhom( |$)/.test(man)){   /* [SN52] chọn nhóm hàng ở màn Bán */
+      await moPOS('sell', true);
+      var NH = window.SKNHOM; if(!NH || typeof NH.chon !== 'function') throw new Error('Máy chưa lên bản có nhóm hàng — tắt hẳn app rồi mở lại khi có mạng.');
+      var tn = man.replace(/^nhom ?/, '').replace(/^hang$/, ''), kq = NH.chon(tn);
+      if(kq === null && /^hang /.test(tn)) kq = NH.chon(tn.slice(5));
+      if(kq === null){
+        var dsn = []; try{ dsn = NH.ds() || []; }catch(e){}
+        themAI('<div class="alg-c">Shop chưa có nhóm “' + esc(tn) + '”.' + (dsn.length ? ' Các nhóm đang có:<div class="alg-ch">' + dsn.slice(0, 20).map(function(x){ return '<button type="button" data-alg="lenh" data-t="' + esc('mở nhóm ' + x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' : ' Shop chưa chia nhóm hàng — vào tab Bán, bấm <b>🗂️ Chia nhóm hàng</b> ở cuối hàng nút dưới ô tìm.') + '</div>');
+        return;
+      }
+      nhan = kq ? 'nhóm ' + kq : 'tất cả hàng';
+    }
     else if(/^(camera|quet ma)/.test(man)){ await moPOS('sell', true); bam('scan-sell', null, true); nhan = 'Quét mã'; }
     else { themAI('<div class="alg-c">Mình chưa biết mở màn “' + esc(man) + '”.</div>'); return; }
     themAI('<div class="alg-c ok">✅ Đã mở <b>' + esc(nhan) + '</b>.</div>');
@@ -44735,7 +45128,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-16-SN51", ver:"GTT3" };
+const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-16-SN52", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
