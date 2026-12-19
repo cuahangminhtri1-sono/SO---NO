@@ -506,14 +506,20 @@ function bot(k){
   if(q <= 0 || (GIO[j].r && q < gioToiThieu(PMAP[GIO[j].i]))) GIO.splice(j, 1); else GIO[j].q = q;   /* [ĐỢT 2] phòng: dưới mức tối thiểu = bỏ phòng */
   doiGio();
 }
+/* [KHMT1] hỏi số lượng bằng hộp có 🧮 máy tính (khối KHMT1 cuối trang); khối đó lỗi / chưa có ⇒ prompt như cũ */
+function khSo(hoi, q, kieu, cb){
+  if(typeof window.khHoiSo === 'function'){ try{ window.khHoiSo({ hoi: hoi, q: q, kieu: kieu }, cb); return; }catch(e){} }
+  const v = prompt(hoi + ':', String(Math.round((Number(q) || 0) * 1000) / 1000).replace('.', ',')); if(v !== null) cb(v);
+}
 function nhapSL(k){
-  const l = GIO.find(x => x.k === k); if(!l) return;
-  const v = prompt((l.r ? 'Số giờ dự kiến ở ' + l.n : 'Số lượng ' + l.n + (l.v ? ' (' + tenBT(l.v) + ')' : (l.u ? ' (' + l.u + ')' : ''))) + ':', soDep(l.q));   /* [ĐỢT 2] */
-  if(v === null) return;
-  const q = lt(parseFloat(String(v).replace(/\s/g, '').replace(',', '.')));
-  if(!(q > 0)) GIO.splice(GIO.indexOf(l), 1);
-  else l.q = l.r ? Math.min(Math.max(Math.round(q), gioToiThieu(PMAP[l.i])), 24) : Math.min(q, 99999);
-  doiGio();
+  const l0 = GIO.find(x => x.k === k); if(!l0) return;
+  khSo((l0.r ? 'Số giờ dự kiến ở ' + l0.n : 'Số lượng ' + l0.n + (l0.v ? ' (' + tenBT(l0.v) + ')' : (l0.u ? ' (' + l0.u + ')' : ''))), l0.q, l0.r ? 'nguyen' : 'so', v => {   /* [ĐỢT 2] · [KHMT1] máy tính */
+    const l = GIO.find(x => x.k === k); if(!l) return;
+    const q = lt(parseFloat(String(v).replace(/\s/g, '').replace(',', '.')));
+    if(!(q > 0)) GIO.splice(GIO.indexOf(l), 1);
+    else l.q = l.r ? Math.min(Math.max(Math.round(q), gioToiThieu(PMAP[l.i])), 24) : Math.min(q, 99999);
+    doiGio();
+  });
 }
 function doiGio(){ luuGio(); veDS(); veThanh(); if($('#khay').classList.contains('on')) veGio(); }
 
@@ -827,9 +833,11 @@ $('#bt-bot').onclick = () => { if(BT){ BT.q = Math.max(1, lt(BT.q - 1)); veBT();
 $('#bt-cong').onclick = () => { if(BT){ BT.q = Math.min(99999, lt(BT.q + 1)); veBT(); } };
 $('#bt-q').onclick = () => {
   if(!BT) return;
-  const v = prompt('Số lượng:', soDep(BT.q)); if(v === null) return;
-  const q = lt(parseFloat(String(v).replace(/\s/g, '').replace(',', '.')));
-  if(q > 0){ BT.q = Math.min(q, 99999); veBT(); }
+  khSo('Số lượng' + (MAP[BT.i] ? ' ' + MAP[BT.i].n : ''), BT.q, 'so', v => {   /* [KHMT1] máy tính */
+    if(!BT) return;
+    const q = lt(parseFloat(String(v).replace(/\s/g, '').replace(',', '.')));
+    if(q > 0){ BT.q = Math.min(q, 99999); veBT(); }
+  });
 };
 $('#bt-ok').onclick = themBT;
 $('#bt-x').onclick = dongBT;
@@ -2045,5 +2053,1141 @@ try{
 })();
 </script>
 <!-- ═══════════════ HẾT: THANH GIỎ CHỮ TO ═══════════════ -->
+<!-- ═══════════════ BẮT ĐẦU: [KHMT1] 🧮 MÁY TÍNH CHO KHÁCH (chạm số lượng ⇒ máy tính · nút 🧮 trên đầu trang) — drop-in, namespace mtb- / mtk- ═══════════════ -->
+<style id="mtb-css">
+/* [KHMT1] 🧮 máy tính cho khách — bộ tính + bảng chép từ Sổ Nợ [SN39]/[SN40] */
+/* ── bảng máy tính: nằm sát dưới (hoặc sát trên), KHÔNG che cả màn — ô đang tính vẫn thấy & chạm được ── */
+/* Hộp #mtb-ov luôn cao ≥ 51% màn (khối Nút Trở về mới nhận); phần thừa trên thẻ bị CẮT (clip-path) ⇒ không vẽ, chạm xuyên qua tới ô bên dưới */
+#mtb-ov{position:fixed;left:0;right:0;bottom:0;height:52vh;z-index:2147482500;display:none;justify-content:center;align-items:flex-end;
+  background:transparent;touch-action:none;-webkit-tap-highlight-color:transparent;
+  font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;}
+#mtb-ov.on{display:flex;}
+#mtb-ov.tren{top:0;bottom:auto;align-items:flex-start;}
+#mtb-ov *{box-sizing:border-box;}
+#mtb-ov .mtb-p{position:relative;width:100%;max-width:440px;height:100%;flex:none;overflow:hidden;
+  background:#f4f7f5;border-radius:18px 18px 0 0;box-shadow:0 -8px 26px rgba(0,0,0,.28);border-top:1px solid #d5e3db;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));touch-action:manipulation;
+  display:flex;flex-direction:column;gap:6px;animation:mtbLen .16s ease-out;}
+#mtb-ov.tren .mtb-p{border-radius:0 0 18px 18px;box-shadow:0 8px 26px rgba(0,0,0,.28);border-top:none;border-bottom:1px solid #d5e3db;
+  padding-bottom:8px;animation-name:mtbXuong;}
+@keyframes mtbLen{from{transform:translateY(30px)}to{transform:none}}
+@keyframes mtbXuong{from{transform:translateY(-30px)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){#mtb-ov .mtb-p{animation:none;}}
+#mtb-ov button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+#mtb-ov button:focus{outline:none;}
+#mtb-ov button:focus-visible{outline:3px solid #f5b400;outline-offset:1px;}
+/* đầu bảng: hình máy tính · ô đang tính · ⌨️ Bàn phím · ✕ Đóng */
+#mtb-ov .mtb-dau{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;}
+#mtb-ov .mtb-td{flex:none;display:flex;align-items:center;}
+#mtb-ov .mtb-td .mtb-svg{width:26px;height:26px;}
+#mtb-ov .mtb-cho{flex:1;min-width:0;font-size:13px;font-weight:800;color:#7a4b00;background:#fff3cd;border:1px solid #f0c75e;
+  border-radius:999px;padding:5px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#mtb-ov .mtb-cho.trong{visibility:hidden;}
+#mtb-ov .mtb-bp{flex:none;border:1.5px solid #9fb3c4;border-radius:10px;background:#fff;color:#22313f;font-size:13px;font-weight:800;
+  padding:7px 9px;white-space:nowrap;}
+#mtb-ov .mtb-bp[hidden]{display:none;}
+#mtb-ov .mtb-bp:active{background:#eef3f0;}
+#mtb-ov .mtb-dong{flex:none;border:none;border-radius:10px;background:#e3e9e6;color:#24332c;font-size:14px;font-weight:800;padding:8px 11px;white-space:nowrap;}
+#mtb-ov .mtb-dong:active{background:#d2dbd6;}
+/* màn hình */
+#mtb-ov .mtb-man{flex:none;background:#fff;border:1.5px solid #cfe0d6;border-radius:12px;padding:4px 10px 5px;text-align:right;
+  display:flex;flex-direction:column;justify-content:flex-end;min-height:74px;}
+#mtb-ov .mtb-bt{font-size:15px;color:#5b6b63;line-height:1.3;white-space:nowrap;overflow-x:auto;overflow-y:hidden;min-height:20px;}
+#mtb-ov .mtb-kq{font-size:32px;font-weight:800;color:#14261d;line-height:1.12;white-space:nowrap;overflow-x:auto;overflow-y:hidden;letter-spacing:.3px;}
+#mtb-ov .mtb-kq.tam{color:#4f7d63;}
+#mtb-ov .mtb-kq.loi{color:#c0392b;font-size:18px;white-space:normal;line-height:1.3;padding:4px 0;}
+#mtb-ov .mtb-chu{font-size:12px;color:#6b7872;line-height:1.3;min-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* phím: 5 hàng chia đều phần còn lại của bảng */
+#mtb-ov .mtb-phim{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(5,minmax(0,1fr));gap:6px;}
+#mtb-ov .mtb-k{border:1px solid #d7e2dc;border-radius:12px;background:#fff;color:#14261d;font-size:25px;font-weight:700;min-height:0;min-width:0;
+  box-shadow:0 2px 0 #d7e2dc;padding:0;line-height:1;-webkit-user-select:none;user-select:none;touch-action:manipulation;}
+#mtb-ov .mtb-k:active{transform:translateY(2px);box-shadow:none;background:#eef3f0;}
+#mtb-ov .mtb-k.d{background:#e6f4ec;color:#155f36;border-color:#b7dfc9;box-shadow:0 2px 0 #b7dfc9;font-size:28px;}
+#mtb-ov .mtb-k.d:active{background:#d2ecdd;}
+#mtb-ov .mtb-k.eq{background:#1a6b3c;color:#fff;border-color:#155f36;box-shadow:0 2px 0 #0f4a29;font-size:30px;}
+#mtb-ov .mtb-k.eq:active{background:#155f36;}
+#mtb-ov .mtb-k.ac{background:#fdecea;color:#c0392b;border-color:#f3c3bc;box-shadow:0 2px 0 #f3c3bc;font-size:20px;font-weight:800;}
+#mtb-ov .mtb-k.xo{background:#eef1f4;color:#34443f;font-size:23px;}
+#mtb-ov .mtb-k.ng{font-size:20px;}
+/* hàng nút dưới */
+#mtb-ov .mtb-duoi{flex:none;display:flex;gap:6px;}
+#mtb-ov .mtb-n{flex:1;min-width:0;border:1.5px solid #b9c6d2;border-radius:11px;background:#fff;color:#2b3a4a;font-size:14px;font-weight:800;
+  padding:9px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#mtb-ov .mtb-n:active{background:#eef3f0;}
+#mtb-ov .mtb-n.xong{flex:1.7;background:#1a6b3c;border-color:#1a6b3c;color:#fff;}
+#mtb-ov .mtb-n.xong:active{background:#155f36;}
+#mtb-ov .mtb-n[hidden]{display:none;}
+/* "Ô tiếp ›": sang ô số kế tiếp trong cùng bảng (như phím Tiếp của bàn phím điện thoại) — có nút này thì 📋 🔊 chỉ còn hình cho vừa hàng */
+#mtb-ov .mtb-n.sau{flex:1.5;background:#e8f1fb;border-color:#7fa7d1;color:#1d4f86;}
+#mtb-ov .mtb-n.sau:active{background:#d6e6f7;}
+#mtb-ov .mtb-duoi.co-sau .mtb-nl{display:none;}
+/* 📜 băng giấy: lớp phủ bên trong bảng */
+#mtb-ov .mtb-bang{position:absolute;left:8px;right:8px;top:48px;bottom:56px;z-index:3;background:#fffef6;border:1.5px dashed #d9cf9b;border-radius:12px;
+  padding:6px 8px;display:flex;flex-direction:column;gap:4px;box-shadow:0 6px 20px rgba(0,0,0,.18);}
+#mtb-ov .mtb-bang[hidden]{display:none;}
+#mtb-ov .mtb-bh{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#7d7448;}
+#mtb-ov .mtb-bh span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#mtb-ov .mtb-bx{flex:none;border:none;background:transparent;color:#b5402f;font-size:13px;font-weight:800;padding:6px 5px;white-space:nowrap;}
+#mtb-ov .mtb-bl{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;}
+#mtb-ov .mtb-bd{display:flex;align-items:baseline;gap:6px;width:100%;border:none;border-top:1px dotted #e6dfb8;background:transparent;
+  padding:7px 0;font-size:14px;color:#3d3a26;text-align:left;}
+#mtb-ov .mtb-bd:first-child{border-top:none;}
+#mtb-ov .mtb-bd:active{background:#f6f0cf;}
+#mtb-ov .mtb-bd i{font-style:normal;color:#9a916a;font-size:11px;flex:none;}
+#mtb-ov .mtb-bd span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#mtb-ov .mtb-bd b{flex:none;color:#155f36;}
+#mtb-ov .mtb-b0{font-size:13px;color:#8a835c;padding:14px 4px;text-align:center;}
+/* câu báo nhỏ trong bảng */
+#mtb-ov .mtb-tb{position:absolute;left:50%;top:48px;transform:translateX(-50%);width:max-content;max-width:92%;background:#1a1a2e;color:#fff;
+  font-size:14px;font-weight:600;line-height:1.35;padding:8px 14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.3);
+  opacity:0;pointer-events:none;transition:opacity .2s;text-align:center;z-index:4;}
+#mtb-ov .mtb-tb.on{opacity:1;}
+/* màn thấp: chữ nhỏ lại cho vừa */
+@media (max-height:700px){
+  #mtb-ov .mtb-dau{min-height:32px;}
+  #mtb-ov .mtb-man{min-height:64px;}
+  #mtb-ov .mtb-kq{font-size:28px;}
+  #mtb-ov .mtb-bt{font-size:14px;min-height:18px;}
+  #mtb-ov .mtb-k{font-size:22px;}
+  #mtb-ov .mtb-k.d{font-size:25px;}
+  #mtb-ov .mtb-n{padding:7px 4px;}
+}
+/* màn hẹp (≤ 340px, VD iPhone SE đời đầu): chữ hàng nút dưới nhỏ lại, 📋 🔊 chỉ còn hình ⇒ không nút nào bị cắt chữ */
+@media (max-width:340px){
+  #mtb-ov .mtb-n{font-size:13px;padding-left:2px;padding-right:2px;}
+  #mtb-ov .mtb-nl{display:none;}
+  #mtb-ov .mtb-duoi.co-sau .mtb-n.sau{flex:1.3;}
+  #mtb-ov .mtb-duoi.co-sau .mtb-n.xong{flex:1.4;}
+}
+/* máy tính GỌN: chỗ trống quá hẹp ⇒ ẩn hàng nút dưới + dòng chữ để phím vẫn to (tắt bằng ✕ Đóng / chạm chỗ khác) */
+#mtb-ov.gon .mtb-duoi,#mtb-ov.gon .mtb-chu{display:none;}
+#mtb-ov.gon .mtb-p{gap:5px;padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));}
+#mtb-ov.gon .mtb-man{min-height:50px;padding:2px 10px 3px;}
+#mtb-ov.gon .mtb-kq{font-size:26px;}
+#mtb-ov.gon .mtb-bt{font-size:13px;min-height:16px;}
+#mtb-ov.gon .mtb-k{font-size:20px;}
+/* ô đang được máy tính điền */
+.mtb-dang{outline:3px solid #f5b400 !important;outline-offset:1px !important;}
+/* hình máy tính nhỏ trong ô số của hộp Số lượng (máy tính bàn: bấm hình ⇒ mở máy tính) */
+html.mtb-co input.mtk-o:not([readonly]):not(:disabled){
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='4.5' y='2' width='19' height='24' rx='4' fill='%231a6b3c'/%3E%3Crect x='7.5' y='5' width='13' height='5.5' rx='1.4' fill='%23dff3e7'/%3E%3Cg fill='%23ffffff'%3E%3Crect x='7.5' y='13' width='3.4' height='3' rx='.8'/%3E%3Crect x='12.3' y='13' width='3.4' height='3' rx='.8'/%3E%3Crect x='7.5' y='18.5' width='3.4' height='3' rx='.8'/%3E%3Crect x='12.3' y='18.5' width='3.4' height='3' rx='.8'/%3E%3C/g%3E%3Crect x='17.1' y='13' width='3.4' height='8.5' rx='.8' fill='%23ffd166'/%3E%3C/svg%3E") !important;
+  background-repeat:no-repeat !important;
+  background-position:right 10px center !important;
+  background-size:28px 28px !important;
+  padding-right:48px !important;
+}
+/* [KHMT1] hộp "Số lượng" — nằm sát TRÊN để máy tính (sát dưới) không che ô số */
+#mtk-hop{position:fixed;inset:0;z-index:2147482400;display:none;align-items:flex-start;justify-content:center;
+  background:rgba(8,26,20,.5);padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0;
+  font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent;}
+#mtk-hop.on{display:flex;}
+#mtk-hop *{box-sizing:border-box;}
+#mtk-hop .mtk-the{width:100%;max-width:440px;background:#fff;border-radius:16px;padding:12px 12px 10px;box-shadow:0 10px 30px rgba(0,0,0,.3);}
+#mtk-hop .mtk-td{font-size:15px;font-weight:800;color:#15302a;line-height:1.35;margin-bottom:8px;word-break:break-word;}
+#mtk-hop .mtk-o{width:100%;border:2px solid #0d7a5f;border-radius:12px;padding:10px 12px;font-size:24px;font-weight:800;color:#15302a;
+  background-color:#f5faf8;font-family:inherit;text-align:right;outline:none;}
+#mtk-hop .mtk-goi{font-size:12.5px;color:#5b6f68;margin:7px 2px 0;line-height:1.4;}
+#mtk-hop .mtk-goi.nhac{color:#b42318;font-weight:700;}
+#mtk-hop .mtk-nut{display:flex;gap:8px;margin-top:10px;}
+#mtk-hop .mtk-nut button{flex:1;border:none;border-radius:12px;padding:12px 10px;font-size:15.5px;font-weight:800;font-family:inherit;
+  background:#e8eeec;color:#33453f;cursor:pointer;}
+#mtk-hop .mtk-nut button.ok{background:#0d7a5f;color:#fff;}
+/* nút 🧮 Máy tính trên đầu trang */
+#mtk-nut{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;display:flex;align-items:center;gap:5px;
+  border:none;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-family:inherit;font-size:12.5px;font-weight:800;
+  padding:5px 10px 5px 6px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+#mtk-nut .mtb-svg{width:22px;height:22px;flex:none;}
+html.mtk-co-nut #quan{padding-right:104px;}
+/* số lượng chạm được (gọi món tại bàn trước chỉ có − +) */
+html.mtk-co-nut .dem b{cursor:pointer;border-bottom:1px dashed #9fc3b6;}
+
+@media print{#mtb-ov{display:none !important;}}
+</style>
+<script>
+/* ═══════════════ [KHMT1] 🧮 MÁY TÍNH CHO KHÁCH — trang bán online (cuahang.html / shop.html) + gọi món tại bàn (menu.html) ═══════════════
+   MINH TRÍ (19/12/2026): "thêm máy tính vào tất cả link bán online, link bàn. Nói chung là tất cả chỗ bán".
+   Bộ tính chép y từ Sổ Nợ [SN39]/[SN40] (qua bản Trại Gà Pro [TGP9]): nhân chia trước cộng trừ sau, %, 📜 băng giấy, 📋 chép, 🔊 đọc số.
+   • Khách chạm vào SỐ LƯỢNG của món (trong danh sách, trong giỏ, trong bảng chọn size/màu) ⇒ hộp "Số lượng" + máy tính hiện ra
+     (trước đây là hộp prompt gõ tay). Bấm tới đâu số vào ô tới đó · ✅ Xong hoặc ✓ Đồng ý ⇒ đổi số lượng · Huỷ ⇒ để như cũ.
+     Chạm ô số lần nữa (hoặc ⌨️ Bàn phím) ⇒ gõ bàn phím điện thoại, chạm nữa ⇒ máy tính (đổi qua lại).
+   • Nút 🧮 trên đầu trang ⇒ máy tính bỏ túi (không gắn ô) để khách tự tính tiền.
+   • Hàng bán theo kg: tối đa 3 số lẻ · phòng (số giờ) và món gọi tại bàn: số tròn.
+   • Không đụng Firestore, không đổi Rules. Khối này lỗi ⇒ trang tự quay về hộp prompt như cũ. */
+(function(){
+"use strict";
+try{
+  if(window.__KH_MTB__) return;
+  window.__KH_MTB__ = true;
+
+  var D = document;
+  function $(id){ return D.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  /* ═════════════ 1) BỘ TÍNH ═════════════
+     T = phép đang gõ: {n:'1234.5', p:false} là SỐ (chuỗi, dấu chấm thập phân, '-' đầu = số âm; p = có dấu %) · {o:'+'} là DẤU (+ - * /).
+     Số và dấu luôn xen kẽ: số, dấu, số, dấu, số… */
+  var MAX_NG = 15, MAX_LE = 6, TRAN = 1e15;
+  var T = [];            /* phép đang gõ */
+  var KQ = null;         /* kết quả của lần bấm = gần nhất */
+  var XONG = false;      /* màn đang hiện kết quả vừa bấm = */
+  var BT_XONG = '';      /* chữ của phép vừa bấm = (để hiện ở dòng trên) */
+  var LOI = '';          /* câu báo lỗi đang hiện ở dòng kết quả */
+
+  function laSo(t){ return !!(t && typeof t.n === 'string'); }
+  function cuoi(){ return T.length ? T[T.length - 1] : null; }
+  function soNguyen(x){                                  /* số chữ số phần nguyên (|x| < 1 ⇒ 0) */
+    var a = Math.abs(x);
+    return a >= 1e21 ? 22 : (a >= 1 ? String(Math.floor(a)).length : 0);
+  }
+  function soLe(x, toiDa){                               /* số lẻ được giữ: tối đa toiDa, và CẢ SỐ không quá 15 chữ số
+                                                            (số thực trong máy chỉ giữ đúng ~15 chữ số ⇒ 123.456.789.012,34 không hiện thành ,339996) */
+    return Math.max(0, Math.min(toiDa, 15 - soNguyen(x)));
+  }
+  function lamTron(x){                                   /* bỏ "rác" số thực, giữ đủ 15 chữ số: 0,1 × 3 = 0,3 · 10 ÷ 3 × 3 = 10 · số rất nhỏ thật (0,0000000003) vẫn giữ */
+    if(!isFinite(x)) return x;
+    x = parseFloat(x.toFixed(soLe(x, 15)));
+    var r = Math.round(x);
+    if(r !== 0 && Math.abs(x - r) < 1e-9) x = r;
+    return x === 0 ? 0 : x;                              /* −0 ⇒ 0 */
+  }
+  function tronChuoi(s, d){                              /* làm tròn CHUỖI số tới d số lẻ, 5 thì lên (như tính tay) — số thực có lúc làm 0,0359375 thành 0,035937 */
+    s = String(s); var am = s.charAt(0) === '-'; if(am) s = s.slice(1);
+    var i = s.indexOf('.'), ng = i < 0 ? s : s.slice(0, i), le = i < 0 ? '' : s.slice(i + 1);
+    if(le.length > d){
+      var g = (ng + le.slice(0, d)).split('');
+      if(le.charAt(d) >= '5'){                           /* cộng 1 vào chữ số cuối, có nhớ */
+        var k = g.length - 1;
+        while(k >= 0 && g[k] === '9'){ g[k] = '0'; k--; }
+        if(k >= 0) g[k] = String(+g[k] + 1); else g.unshift('1');
+      }
+      g = g.join(''); ng = g.slice(0, g.length - d); le = d ? g.slice(g.length - d) : '';
+    }
+    le = le.replace(/0+$/, ''); ng = ng.replace(/^0+(?=\d)/, '') || '0';
+    var o = ng + (le ? '.' + le : '');
+    return (am && o !== '0') ? '-' + o : o;
+  }
+  function chuoiSo(x){                                   /* số ⇒ chuỗi gọn (tối đa 6 số lẻ, cả số ≤ 15 chữ số, 5 thì lên, không bao giờ ra dạng 1e+21) */
+    return tronChuoi(chuoiDu(x), soLe(x, MAX_LE));
+  }
+  function nhom3(s){ return s.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function hienChuoi(s){                                 /* '-1234.5' ⇒ '−1.234,5' · đang gõ dở '12.' ⇒ '12,' */
+    s = String(s); var am = s.charAt(0) === '-'; if(am) s = s.slice(1);
+    var i = s.indexOf('.'), ng = i < 0 ? s : s.slice(0, i), le = i < 0 ? null : s.slice(i + 1);
+    return (am ? '−' : '') + (ng ? nhom3(ng) : '') + (le === null ? '' : ',' + le);
+  }
+  function hienSo(x){ return hienChuoi(chuoiSo(x)); }
+  function chuoiDu(x){                                   /* kết quả ⇒ chuỗi giữ ĐỦ 15 chữ số để tính tiếp không lệch (10 ÷ 3 = rồi × 3 = ra đúng 10) */
+    var s = Number(x).toFixed(soLe(x, 15));
+    if(s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    if(s === '-0') s = '0';
+    return s;
+  }
+  function demLe(x){ var s = chuoiDu(x), i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; }   /* số chữ số lẻ thật của số đã làm gọn */
+  var KY = {'+':'+', '-':'−', '*':'×', '/':'÷'};
+  function catDuoi(ds){                                  /* bỏ dấu treo cuối / số âm chưa gõ xong / dấu phẩy treo */
+    var a = ds.slice();
+    while(a.length && (!laSo(a[a.length - 1]) || a[a.length - 1].n === '-' || a[a.length - 1].n === '')) a.pop();
+    if(a.length){ var l = a[a.length - 1]; if(/\.$/.test(l.n)) a[a.length - 1] = {n:l.n.slice(0, -1), p:l.p, kq:l.kq}; }
+    return a;
+  }
+  function chuPhep(ds){
+    var o = [];
+    for(var i = 0; i < ds.length; i++){ var t = ds[i]; o.push(laSo(t) ? ((t.kq ? hienSo(parseFloat(t.n)) : hienChuoi(t.n)) + (t.p ? '%' : '')) : KY[t.o]); }
+    return o.join(' ');
+  }
+  function coDau(ds){ for(var i = 0; i < ds.length; i++){ if(!laSo(ds[i]) || ds[i].p) return true; } return false; }
+
+  /* Tính: nhân chia trước, cộng trừ sau. % kiểu máy tính điện thoại:
+     a + b% = a + a×b/100 · a − b% = a − a×b/100 · a × b% = a × b/100 · a ÷ b% = a ÷ (b/100) · b% đứng riêng = b/100 */
+  function tinh(ds){
+    var a = catDuoi(ds);
+    if(!a.length) return {ok:false, trong:1};
+    var so = [], dau = [], i;
+    for(i = 0; i < a.length; i++){
+      if(i % 2 === 0){ if(!laSo(a[i])) return {ok:false, loi:'Phép tính chưa đúng'}; so.push(a[i]); }
+      else { if(laSo(a[i])) return {ok:false, loi:'Phép tính chưa đúng'}; dau.push(a[i].o); }
+    }
+    function gt(t){ var v = parseFloat(t.n); return isNaN(v) ? null : v; }
+    var tong = 0, dauHang = 1, k = 0, le = 0;
+    while(k < so.length){
+      var j = k, f = [so[k]], fo = [];
+      while(j < dau.length && (dau[j] === '*' || dau[j] === '/')){ fo.push(dau[j]); f.push(so[j + 1]); j++; }
+      var hv, v0 = gt(f[0]);
+      if(v0 === null) return {ok:false, loi:'Phép tính chưa đúng'};
+      if(f.length === 1 && f[0].p && k > 0) hv = tong * v0 / 100;
+      else{
+        hv = f[0].p ? v0 / 100 : v0;
+        for(var m = 0; m < fo.length; m++){
+          var vm = gt(f[m + 1]);
+          if(vm === null) return {ok:false, loi:'Phép tính chưa đúng'};
+          if(f[m + 1].p) vm = vm / 100;
+          if(fo[m] === '*') hv = hv * vm;
+          else { if(vm === 0) return {ok:false, loi:'Không chia cho 0 được'}; hv = hv / vm; }
+        }
+      }
+      hv = lamTron(hv);                                  /* mỗi hạng gọn: giữ đủ 15 chữ số, bỏ rác số thực */
+      if(!isFinite(hv)) return {ok:false, loi:'Số quá lớn — tối đa 15 chữ số'};
+      le = Math.max(le, demLe(hv));
+      tong = tong + dauHang * hv;
+      if(!isFinite(tong)) return {ok:false, loi:'Số quá lớn — tối đa 15 chữ số'};
+      tong = parseFloat(tong.toFixed(Math.min(le, soLe(tong, 15))));   /* cộng trừ: giữ đúng số chữ số lẻ của các hạng ⇒ hết "rác" (1.000.000,7 − 1.000.000 = 0,7 tròn) */
+      if(j < dau.length) dauHang = (dau[j] === '+') ? 1 : -1;
+      k = j + 1;
+    }
+    tong = lamTron(tong);
+    if(!isFinite(tong) || Math.abs(tong) >= TRAN) return {ok:false, loi:'Số quá lớn — tối đa 15 chữ số'};
+    return {ok:true, v:tong};
+  }
+
+  /* ───── bấm phím ───── */
+  function batDauMoi(){ if(XONG){ T = []; XONG = false; } LOI = ''; }
+  function tuKetQua(){ if(XONG){ T = (KQ === null) ? [] : [{n:chuoiDu(KQ), p:false, kq:true}]; XONG = false; } LOI = ''; }
+  function veSoThuong(c){ if(c && c.kq){ c.n = chuoiSo(parseFloat(c.n)); delete c.kq; } }   /* sửa / gõ thêm vào số lấy từ kết quả ⇒ sửa đúng số đang nhìn thấy (6 số lẻ) */
+  function goSo(d){                                      /* '0'…'9' hoặc '000' */
+    batDauMoi();
+    var c = cuoi();
+    if(laSo(c) && c.p){ bao('Bấm dấu + − × ÷ trước rồi mới gõ số tiếp'); return; }
+    if(!laSo(c)){ T.push({n:(d === '000' ? '0' : d), p:false}); return; }
+    veSoThuong(c);
+    var s = c.n, am = s.charAt(0) === '-', r = am ? s.slice(1) : s, i = r.indexOf('.');
+    var ng = i < 0 ? r : r.slice(0, i), le = i < 0 ? null : r.slice(i + 1);
+    if(le === null){
+      if(ng === '' || ng === '0') ng = (d === '000' || d === '0') ? '0' : d;
+      else { if((ng + d).length > MAX_NG){ bao('Tối đa 15 chữ số'); return; } ng = ng + d; }
+    }else{
+      if((le + d).length > MAX_LE){ bao('Tối đa 6 số lẻ sau dấu phẩy'); return; }
+      if((ng === '' || ng === '0' ? 0 : ng.length) + (le + d).length > MAX_NG){ bao('Tối đa 15 chữ số (tính cả số lẻ)'); return; }
+      le = le + d;
+    }
+    c.n = (am ? '-' : '') + ng + (le === null ? '' : '.' + le);
+  }
+  function goPhay(){
+    batDauMoi();
+    var c = cuoi();
+    if(laSo(c) && c.p){ bao('Bấm dấu + − × ÷ trước rồi mới gõ số tiếp'); return; }
+    if(!laSo(c)){ T.push({n:'0.', p:false}); return; }
+    veSoThuong(c);
+    if(c.n.indexOf('.') >= 0) return;
+    if(c.n === '' || c.n === '-') c.n += '0';
+    c.n += '.';
+  }
+  function goDau(o){                                     /* '+' '-' '*' '/' */
+    tuKetQua();
+    var c = cuoi();
+    if(!c){ if(o === '-') T.push({n:'-', p:false}); return; }        /* bắt đầu bằng dấu trừ = số âm */
+    if(laSo(c)){
+      if(c.n === '-'){                                   /* mới có dấu âm, chưa có số */
+        if(o === '-') return;
+        T.pop(); var tr = cuoi(); if(tr && !laSo(tr)) tr.o = o;
+        return;
+      }
+      if(/\.$/.test(c.n)) c.n = c.n.slice(0, -1);
+      T.push({o:o});
+      return;
+    }
+    if(o === '-' && (c.o === '*' || c.o === '/')){ T.push({n:'-', p:false}); return; }   /* 5 × −2 */
+    c.o = o;                                             /* bấm nhầm dấu ⇒ dấu mới thay dấu cũ */
+  }
+  function goPhanTram(){
+    tuKetQua();
+    var c = cuoi();
+    if(!laSo(c) || c.n === '-' || c.n === '') return;
+    if(/\.$/.test(c.n)) c.n = c.n.slice(0, -1);
+    c.p = true;
+  }
+  function goXoa(){                                      /* ⌫ */
+    if(XONG){ T = (KQ === null) ? [] : [{n:chuoiSo(KQ), p:false}]; XONG = false; }
+    LOI = '';
+    var c = cuoi(); if(!c) return;
+    if(!laSo(c)){ T.pop(); return; }
+    if(c.p){ c.p = false; return; }
+    veSoThuong(c);
+    c.n = c.n.slice(0, -1);
+    if(c.n === '') T.pop();
+  }
+  function goAC(){ T = []; KQ = null; XONG = false; BT_XONG = ''; LOI = ''; }
+  function goBang(){                                     /* = ⇒ true nếu ra kết quả */
+    LOI = '';
+    if(XONG) return true;
+    var r = tinh(T);
+    if(!r.ok){ if(r.loi) LOI = r.loi; return false; }
+    var co = coDau(T), chu = chuPhep(catDuoi(T));
+    KQ = r.v; XONG = true; BT_XONG = co ? chu : '';
+    if(co) themBang(chu, r.v);
+    T = [];
+    return true;
+  }
+  function giaTri(){                                     /* số đang có trên màn (để chép / đọc) */
+    if(XONG) return KQ;
+    var r = tinh(T); return r.ok ? r.v : null;
+  }
+
+  /* ───── đọc số thành chữ (cùng cách đọc với hợp đồng: linh · mốt · lăm · nghìn · triệu · tỷ) ───── */
+  var CS = ['không','một','hai','ba','bốn','năm','sáu','bảy','tám','chín'];
+  function ba3(x, dau){
+    var tr = Math.floor(x / 100), ch = Math.floor((x % 100) / 10), dv = x % 10, o = [];
+    if(!(dau && tr === 0)) o.push(CS[tr] + ' trăm');
+    if(ch === 0){ if(dv && !(dau && tr === 0)) o.push('linh'); }
+    else if(ch === 1) o.push('mười');
+    else o.push(CS[ch] + ' mươi');
+    if(dv){ if(dv === 1 && ch >= 2) o.push('mốt'); else if(dv === 5 && ch >= 1) o.push('lăm'); else o.push(CS[dv]); }
+    return o.join(' ');
+  }
+  function chin(x, dau){                                 /* x < 1 tỷ */
+    var g = [x % 1000, Math.floor(x / 1000) % 1000, Math.floor(x / 1000000)], DV = ['', 'nghìn', 'triệu'], o = [], dn = dau;
+    for(var i = 2; i >= 0; i--){ if(!g[i]) continue; o.push(ba3(g[i], dn) + (DV[i] ? ' ' + DV[i] : '')); dn = false; }
+    return o.join(' ');
+  }
+  function docN(x, dau){
+    var q = Math.floor(x / 1000000000), r = x % 1000000000, o = [];
+    if(q) o.push(docN(q, dau) + ' tỷ');
+    if(r) o.push(chin(r, dau && !q));
+    return o.join(' ');
+  }
+  function laTien(){ return !!O && kieuO(O) === 'tien'; }
+  function docChu(v){
+    if(v === null || v === undefined || !isFinite(v)) return '';
+    var s = chuoiSo(v), am = s.charAt(0) === '-';        /* đọc đúng số đang thấy: −0,0000000003 hiện "0" ⇒ đọc "Không" */
+    if(am) s = s.slice(1);
+    var i = s.indexOf('.'), ng = i < 0 ? s : s.slice(0, i), le = i < 0 ? '' : s.slice(i + 1);
+    var n = parseInt(ng, 10) || 0, t = n ? docN(n, true) : 'không';
+    if(le){
+      var z = (le.match(/^0+/) || [''])[0].length, con = le.slice(z), p = [];
+      for(var k = 0; k < z; k++) p.push('không');
+      if(con) p.push(docN(parseInt(con, 10), true));
+      t += ' phẩy ' + p.join(' ');
+    }
+    if(am) t = 'âm ' + t;
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    if(!le && laTien()) t += ' đồng';
+    return t;
+  }
+
+
+  try{ D.documentElement.classList.add('mtb-co'); }catch(e){}   /* bật hình máy tính nhỏ trong ô số (CSS html.mtb-co) — chỉ khi khối chạy được tới đây */
+
+  /* ═════════════ 2) 📜 BĂNG GIẤY (chỉ lưu trong máy này) ═════════════ */
+  var BANG_KEY = 'kh_mtb_bang_v1', BANG_MAX = 50, BANG = null;
+  function napBang(){
+    if(BANG) return;
+    try{
+      var a = JSON.parse(localStorage.getItem(BANG_KEY) || '[]');
+      BANG = Array.isArray(a) ? a.filter(function(x){ return x && typeof x.b === 'string' && typeof x.k === 'number' && isFinite(x.k); }).slice(-BANG_MAX) : [];
+    }catch(e){ BANG = []; }
+  }
+  function luuBang(){ try{ localStorage.setItem(BANG_KEY, JSON.stringify(BANG.slice(-BANG_MAX))); }catch(e){} }
+  function themBang(chu, v){
+    napBang();
+    BANG.push({b:chu, k:v, t:Date.now()});
+    if(BANG.length > BANG_MAX) BANG = BANG.slice(-BANG_MAX);
+    luuBang(); veBang();
+  }
+  function gio(ms){
+    var d = new Date(ms), n = new Date();
+    if(isNaN(d.getTime())) return '';
+    if(d.toDateString() === n.toDateString()) return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+  }
+  function veBang(){
+    napBang();
+    var nb = OV ? OV.querySelector('[data-mtb="bangmo"]') : null; if(nb) nb.textContent = '📜 ' + BANG.length;
+    var w = $('mtb-bang'), l = $('mtb-bl'); if(!w || !l || w.hidden) return;
+    if(!BANG.length){ l.innerHTML = '<div class="mtb-b0">Chưa có phép tính nào.<br>Tính xong bấm <b>=</b> là phép tính được ghi vào đây.</div>'; return; }
+    var h = '';
+    for(var i = 0; i < BANG.length; i++){
+      var x = BANG[i];
+      h += '<button type="button" class="mtb-bd" data-mtb="bang" data-i="' + i + '"><i>' + esc(gio(x.t)) + '</i><span>' + esc(x.b) + '</span><b>= ' + esc(hienSo(x.k)) + '</b></button>';
+    }
+    l.innerHTML = h;
+    l.scrollTop = l.scrollHeight;
+  }
+  function moBang(hien){
+    var w = $('mtb-bang'); if(!w) return;
+    w.hidden = (hien === undefined) ? !w.hidden : !hien;
+    veBang();
+  }
+  function dungLai(i){                                   /* chạm 1 dòng băng giấy ⇒ lấy lại kết quả đó */
+    napBang(); var x = BANG[i]; if(!x) return;
+    T = []; KQ = x.k; XONG = true; BT_XONG = x.b; LOI = '';
+    moBang(false);
+  }
+  var XOA_LUC = 0;
+  function xoaBang(b){
+    if(Date.now() - XOA_LUC > 3000){ XOA_LUC = Date.now(); if(b) b.textContent = 'Bấm lần nữa để xoá hết'; bao('Bấm 🗑 lần nữa để xoá hết băng giấy');
+      setTimeout(function(){ try{ if(b && Date.now() - XOA_LUC >= 2900) b.textContent = '🗑 Xoá'; }catch(e){} }, 3050); return; }
+    XOA_LUC = 0; napBang(); BANG = []; luuBang(); veBang(); bao('🗑 Đã xoá băng giấy');
+  }
+
+  /* ═════════════ 3) Ô SỐ CÓ MÁY TÍNH ═════════════
+     [KHMT1] Trang khách chỉ có MỘT ô số: ô trong hộp "Số lượng" (input#mtk-o.mtk-o) ⇒ ô tên, số điện thoại, ghi chú… không bao giờ có máy tính.
+     Máy tính ghi số lẻ bằng DẤU PHẨY (2,5) · hộp đọc lại bằng docO() ("1.500" = 1500 như Sổ Nợ · "1,5" = 1,5). */
+  var O_SEL = 'input.mtk-o';
+  var O_HINH = O_SEL;
+  var O = null, O_KHOA = '';                             /* ô đang được máy tính điền · bộ chọn để tìm lại ô khi app vẽ lại */
+  function laO(el){
+    try{
+      if(!el || el.tagName !== 'INPUT' || el.disabled || el.readOnly || !el.matches(O_SEL)) return false;
+      var ty = String(el.type || 'text').toLowerCase();
+      return ty === 'text' || ty === 'number' || ty === 'tel' || ty === '';
+    }catch(e){ return false; }
+  }
+  function nhanO(el){ try{ var p = el.previousElementSibling; return p && p.tagName === 'LABEL' ? String(p.textContent || '') : ''; }catch(e){ return ''; } }
+  function kieuO(el){                                    /* 'nguyen' = số tròn (phòng tính giờ, món gọi tại bàn) · 'so' = cho tối đa 3 số lẻ (hàng cân ký) */
+    try{ return (el && el.getAttribute('data-kieu') === 'nguyen') ? 'nguyen' : 'so'; }catch(e){ return 'so'; }
+  }
+  function catNgan(s, n){ s = String(s || '').replace(/\s+/g, ' ').replace(/[*:]+\s*$/, '').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function chuNhan(l, el){                               /* chữ của <label> (bỏ chữ trong ô / nút) */
+    var t = '';
+    try{
+      for(var c = l.firstChild; c; c = c.nextSibling){
+        if(c === el) continue;
+        if(c.nodeType === 3) t += c.nodeValue;
+        else if(c.nodeType === 1 && !/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(c.tagName) && !c.contains(el)) t += ' ' + (c.textContent || '');
+      }
+    }catch(e){}
+    return catNgan(t, 30);
+  }
+  function tenO(el){
+    if(!el) return '';
+    try{
+      var a = catNgan(nhanO(el), 30); if(a) return a;
+      var l = el.closest ? el.closest('label') : null;
+      if(l){ var b = chuNhan(l, el); if(b) return b; }
+      var ph = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('placeholder');
+      if(ph) return catNgan(ph, 30);
+    }catch(e){}
+    return 'ô số';
+  }
+  function docO(el){                                     /* số đang có trong ô, đọc Y NHƯ app đọc (soNhap) ⇒ máy tính bắt đầu từ đúng số app sẽ lưu */
+    var s = String((el && el.value) || '').trim().replace(/\s/g, '').replace(/(vnđ|vnd|đ|₫)$/i, '');
+    if(!s) return null;
+    if(/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    s = s.replace(',', '.');
+    if(!/^-?\d+(\.\d+)?$/.test(s)) return null;
+    var v = Number(s); return isFinite(v) ? lamTron(v) : null;
+  }
+  function hienO(el){
+    try{
+      if(!el || !el.isConnected) return false;
+      var r = el.getBoundingClientRect(); if(r.width < 2 || r.height < 2) return false;
+      var n = el, k = 0;
+      while(n && n.nodeType === 1 && k < 40){ var cs = getComputedStyle(n); if(cs.display === 'none' || cs.visibility === 'hidden') return false; n = n.parentElement; k++; }
+      return true;
+    }catch(e){ return false; }
+  }
+  function khungO(el){                                   /* lớp cố định gần nhất chứa ô (hộp / bảng / màn) ⇒ "Ô tiếp" chỉ đi trong lớp đó */
+    try{
+      var n = el.parentElement;
+      while(n && n !== D.body && n !== D.documentElement){ if(getComputedStyle(n).position === 'fixed') return n; n = n.parentElement; }
+    }catch(e){}
+    return D.body;
+  }
+  function timSau(el){                                   /* ô số kế tiếp (thứ tự trong trang) cùng lớp, đang thấy, gõ được — như phím Tiếp của bàn phím */
+    try{
+      if(!el || !el.isConnected) return null;
+      var ds = khungO(el).querySelectorAll(O_SEL), qua = false;
+      for(var i = 0; i < ds.length; i++){
+        var x = ds[i];
+        if(x === el){ qua = true; continue; }
+        if(qua && laO(x) && hienO(x)) return x;
+      }
+    }catch(e){}
+    return null;
+  }
+  function khoaO(el){                                    /* bộ chọn tìm lại ô: id, hoặc lớp + các thuộc tính data-… */
+    try{
+      var g = function(s){ return String(s).replace(/["\\]/g, '\\$&'); };
+      if(el.id) return '[id="' + g(el.id) + '"]';
+      var s = 'input', i;
+      if(el.name) s += '[name="' + g(el.name) + '"]';
+      for(i = 0; i < el.classList.length; i++){ var c = el.classList[i]; if(c !== 'mtb-dang' && /^[\w-]+$/.test(c)) s += '.' + c; }
+      for(i = 0; i < el.attributes.length; i++){ var a = el.attributes[i]; if(/^data-[\w-]+$/.test(a.name)) s += '[' + a.name + '="' + g(a.value) + '"]'; }
+      return s;
+    }catch(e){ return ''; }
+  }
+  function timLaiO(){                                    /* ô bị app vẽ lại trong lúc đang tính ⇒ tìm lại đúng ô đó */
+    if(!O) return null;
+    if(O.isConnected) return O;
+    try{ var x = O_KHOA ? D.querySelector(O_KHOA) : null; if(laO(x)) return x; }catch(e){}
+    return null;
+  }
+  function phat(el, ten){
+    try{ el.dispatchEvent(new Event(ten, {bubbles:true})); }
+    catch(e){ try{ var ev = D.createEvent('Event'); ev.initEvent(ten, true, true); el.dispatchEvent(ev); }catch(_){} }
+  }
+  var Z_GOC = 2147482500, Z_TRAN = 2147483290;           /* luôn dưới khung báo đơn (2147483300) và khung chỉ dẫn của trợ lý (2147483400) */
+  function zCao(el){                                     /* z-index lớn nhất của các lớp chứa ô (vd ô Tổng tiền nằm trong hộp tin nhắn z 2147483050) */
+    var z = 0, n = el, k = 0;
+    try{
+      while(n && n.nodeType === 1 && n !== D.body && k < 60){
+        var cs = getComputedStyle(n);
+        if(cs.position !== 'static' && cs.zIndex !== 'auto'){ var v = parseInt(cs.zIndex, 10); if(v > z) z = v; }
+        n = n.parentElement; k++;
+      }
+    }catch(e){}
+    return z;
+  }
+  function zTren(el, them, goc){ var z = zCao(el); return (z + them >= goc) ? String(Math.min(z + them, Z_TRAN)) : ''; }
+
+  /* ───── ghi số vào ô ngay khi bấm (như người gõ: phát input; lúc đóng phát change 1 lần) ───── */
+  var GHI = null, DA_GHI = false, BAO_CU = '';
+  function chuoiGhi(el, v){                              /* v ≥ 0, đúng số đang thấy trên màn */
+    return kieuO(el) === 'so' ? chuoiSo(parseFloat(tronChuoi(chuoiDu(v), 3))) : tronChuoi(chuoiDu(v), 0);
+  }
+  function baoMot(k, m){ if(BAO_CU === k) return; BAO_CU = k; bao(m); }
+  function ghiO(){
+    if(!O) return;
+    var el = timLaiO(); if(!el) return;
+    var s;
+    if(!XONG && !T.length) s = '';                       /* AC / xoá hết ⇒ ô trống */
+    else{
+      var v = giaTri();
+      if(v === null || !isFinite(v)) return;             /* phép chưa đúng / lỗi ⇒ giữ số đang có trong ô */
+      v = parseFloat(chuoiSo(v));
+      if(v < 0){ s = ''; baoMot('am', 'Kết quả âm — ô này không nhận số âm (ô đang để trống)'); }
+      else{
+        s = chuoiGhi(el, v);
+        if(parseFloat(s) !== v) baoMot('tron' + s, (kieuO(el) === 'so' ? 'Ô này giữ tối đa 3 số lẻ: ' : 'Ô này nhận số tròn: ') + hienChuoi(s));
+      }
+    }
+    if(s === GHI) return;
+    GHI = s;
+    var cu = docO(el);
+    if(s === '' ? String(el.value || '') === '' : (cu !== null && Math.abs(cu - parseFloat(s)) < 1e-9)) return;   /* ô đã đúng số (app định dạng 920.000 cũng là 920000) */
+    el.value = s.replace('.', ','); DA_GHI = true;            /* số lẻ ghi dấu phẩy: hộp đọc 1,234 đúng là 1,234 */
+    phat(el, 'input');
+  }
+
+  /* ═════════════ 4) GIAO DIỆN ═════════════ */
+  var HINH = '<svg class="mtb-svg" viewBox="0 0 28 28" width="1em" height="1em" aria-hidden="true" focusable="false"><rect x="4.5" y="2" width="19" height="24" rx="4" fill="#1a6b3c"/><rect x="7.5" y="5" width="13" height="5.5" rx="1.4" fill="#dff3e7"/><g fill="#fff"><rect x="7.5" y="13" width="3.4" height="3" rx=".8"/><rect x="12.3" y="13" width="3.4" height="3" rx=".8"/><rect x="7.5" y="18.5" width="3.4" height="3" rx=".8"/><rect x="12.3" y="18.5" width="3.4" height="3" rx=".8"/></g><rect x="17.1" y="13" width="3.4" height="8.5" rx=".8" fill="#ffd166"/></svg>';   /* cùng hình với hình nhỏ trong ô số */
+  var OV = null, MO = false, MO_LUC = 0, TB_HEN = 0, DANG_DOC = false;
+  var PHIM = [['AC','ac','ac','Xoá hết'],['⌫','xo','xo','Xoá 1 số'],['%','pt','d','Phần trăm'],['÷','/','d','Chia'],
+              ['7','7'],['8','8'],['9','9'],['×','*','d','Nhân'],
+              ['4','4'],['5','5'],['6','6'],['−','-','d','Trừ'],
+              ['1','1'],['2','2'],['3','3'],['+','+','d','Cộng'],
+              ['0','0'],['000','000','ng','Ba số 0'],[',',',','','Dấu phẩy số lẻ'],['=','=','eq','Bằng — ra kết quả']];
+  function dung(){
+    if(OV && OV.isConnected) return OV;
+    var h = '';
+    for(var i = 0; i < PHIM.length; i++){
+      var k = PHIM[i];
+      h += '<button type="button" class="mtb-k' + (k[2] ? ' ' + k[2] : '') + '" data-mtb="' + esc(k[1]) + '"' + (k[3] ? ' aria-label="' + esc(k[3]) + '"' : '') + '>' + esc(k[0]) + '</button>';
+    }
+    var d = D.createElement('div');
+    d.id = 'mtb-ov'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Máy tính bỏ túi');
+    d.innerHTML =
+        '<div class="mtb-p">'
+      +   '<div class="mtb-dau"><span class="mtb-td">' + HINH + '</span><span class="mtb-cho trong" id="mtb-cho"></span>'
+      +     '<button type="button" class="mtb-bp" data-mtb="phim" hidden>⌨️ Bàn phím</button>'
+      +     '<button type="button" class="mtb-dong" data-mtb="dong">✕ Đóng</button></div>'
+      +   '<div class="mtb-man" id="mtb-man"><div class="mtb-bt" id="mtb-bt"></div><div class="mtb-kq" id="mtb-kq">0</div><div class="mtb-chu" id="mtb-chu"></div></div>'
+      +   '<div class="mtb-phim" id="mtb-phim">' + h + '</div>'
+      +   '<div class="mtb-duoi" id="mtb-duoi"><button type="button" class="mtb-n" data-mtb="bangmo" aria-label="Băng giấy — các phép đã tính">📜 0</button>'
+      +     '<button type="button" class="mtb-n" data-mtb="chep" aria-label="Chép kết quả">📋<span class="mtb-nl"> Chép</span></button>'
+      +     '<button type="button" class="mtb-n" data-mtb="doc" aria-label="Đọc to kết quả">🔊<span class="mtb-nl"> Đọc</span></button>'
+      +     '<button type="button" class="mtb-n sau" data-mtb="sau" hidden>Ô tiếp ›</button>'
+      +     '<button type="button" class="mtb-n xong" data-mtb="xong">✅ Xong</button></div>'
+      +   '<div class="mtb-bang" id="mtb-bang" hidden><div class="mtb-bh"><span>📜 Băng giấy · chạm 1 dòng để lấy lại</span>'
+      +     '<button type="button" class="mtb-bx" data-mtb="xoabang">🗑 Xoá</button><button type="button" class="mtb-bx" data-mtb="bangdong" aria-label="Đóng băng giấy">✕</button></div>'
+      +     '<div class="mtb-bl" id="mtb-bl"></div></div>'
+      +   '<div class="mtb-tb" id="mtb-tb" role="status" aria-live="polite"></div>'
+      + '</div>';
+    D.body.appendChild(d);
+    d.addEventListener('click', bamTrong);
+    OV = d;
+    return d;
+  }
+  function ve(){
+    if(!OV) return;
+    var bt = '', kq = '0', lop = '', chu = '';
+    if(XONG){
+      bt = BT_XONG ? (BT_XONG + ' =') : '';
+      kq = hienSo(KQ); chu = docChu(KQ);
+    }else{
+      bt = chuPhep(T);
+      var r = tinh(T);
+      if(LOI){ kq = LOI; lop = 'loi'; }
+      else if(r.ok){ kq = hienSo(r.v); chu = docChu(r.v); if(coDau(T)) lop = 'tam'; }
+    }
+    var eBt = $('mtb-bt'), eKq = $('mtb-kq'), eChu = $('mtb-chu');
+    if(eBt){ eBt.textContent = bt; eBt.scrollLeft = eBt.scrollWidth; }
+    if(eKq){
+      eKq.textContent = kq; eKq.className = 'mtb-kq' + (lop ? ' ' + lop : '');
+      var n = kq.length; eKq.style.fontSize = (lop === 'loi') ? '' : (n <= 12 ? '' : (n <= 15 ? '26px' : (n <= 19 ? '22px' : '19px')));
+      eKq.scrollLeft = eKq.scrollWidth;
+    }
+    if(eChu) eChu.textContent = chu;
+  }
+  function bao(m){
+    var t = $('mtb-tb'); if(!t) return;
+    t.textContent = m; t.classList.add('on');
+    clearTimeout(TB_HEN); TB_HEN = setTimeout(function(){ try{ t.classList.remove('on'); }catch(e){} }, 2400);
+  }
+
+  /* ───── chỗ đặt bảng: sát dưới; ô bị che thì cuộn ô lên; vẫn che thì bảng nằm sát trên ───── */
+  function caoBang(vh){                                  /* chiều cao vừa ý (phím to) */
+    if(vh < 520) return vh;                              /* màn ngang / rất thấp: bảng che hết, đầu bảng ghi → tên ô */
+    return Math.min(470, Math.max(375, Math.round(vh * 0.62)));   /* màn thấp (≤ 600px) vẫn ≥ 375px cho phím đủ to · hộp ngoài tự kéo đủ 51% màn cho khối Nút Trở về (xem datCho) */
+  }
+  function caoItNhat(vh, H){                             /* thẻ máy tính thấp nhất mà phím vẫn đủ to để bấm */
+    if(vh < 520) return vh;
+    return Math.min(H, 350);
+  }
+  function choNutSos(){ return 0; }                    /* trang khách không có nút nằm sát trên */
+  function cuonLen(el, H){
+    try{
+      var a = el.style.scrollMarginBottom, b = el.style.scrollMarginTop;
+      el.style.scrollMarginBottom = (H + 14) + 'px'; el.style.scrollMarginTop = '70px';
+      el.scrollIntoView({block:'nearest', inline:'nearest'});
+      el.style.scrollMarginBottom = a; el.style.scrollMarginTop = b;
+    }catch(e){}
+  }
+  /* khung cuộn của ô đã cuộn hết cỡ mà ô vẫn bị che ⇒ tạm thêm chỗ trống dưới đáy khung (y như bàn phím điện thoại đẩy trang lên);
+     tắt máy tính là trả lại đúng như cũ */
+  var DEM = null;
+  function boDem(){ if(DEM){ try{ DEM.el.style.paddingBottom = DEM.cu; }catch(e){} DEM = null; } }
+  function themDem(el, can){
+    try{
+      var n = el.parentElement;
+      while(n && n !== D.body && n !== D.documentElement){
+        var cs = getComputedStyle(n);
+        if(/(auto|scroll)/.test(cs.overflowY) && n.clientHeight >= (window.innerHeight || 640) * 0.45){   /* chỉ khung form dài, không đụng hộp nhỏ */
+          if(!DEM || DEM.el !== n){ boDem(); DEM = {el:n, cu:n.style.paddingBottom, goc:parseFloat(cs.paddingBottom) || 0, them:0}; }
+          DEM.them += Math.max(0, Math.ceil(can));
+          n.style.paddingBottom = (DEM.goc + DEM.them) + 'px';
+          return true;
+        }
+        n = n.parentElement;
+      }
+    }catch(e){}
+    return false;
+  }
+  function datCho(){
+    if(!MO || !OV) return;
+    var vh = window.innerHeight || D.documentElement.clientHeight || 640;
+    var H = caoBang(vh), Hn = caoItNhat(vh, H), tren = false, sos = 0, gon = false;
+    var el = O ? timLaiO() : null;
+    if(el && hienO(el) && H < vh){
+      var r = el.getBoundingClientRect(), day = vh - H - 6;
+      if(r.bottom > day || r.top < 0){ cuonLen(el, H); r = el.getBoundingClientRect(); }   /* trang / khung cuộn được ⇒ cuộn ô lên */
+      if(r.bottom > day){                                /* vẫn bị che (ô trong bảng cố định / khung đã cuộn hết cỡ) */
+        sos = choNutSos();
+        var duoi = Math.floor(vh - r.bottom - 6), tren0 = Math.floor(r.top - 6 - sos);
+        if(duoi >= Hn) H = Math.min(H, duoi);            /* bảng thấp bớt cho vừa chỗ trống dưới ô */
+        else if(tren0 >= Hn){ tren = true; H = Math.min(H, tren0); }   /* bảng nằm sát trên (VD hộp hỏi số lượng nằm ở đáy) */
+        else{
+          var ok = false;
+          if(themDem(el, r.bottom - day + 4)){           /* khung form dài: thêm chỗ trống dưới đáy rồi cuộn tiếp ⇒ ô lên trên bảng, phím vẫn to */
+            cuonLen(el, H); r = el.getBoundingClientRect();
+            if(r.bottom <= day && r.top >= 0) ok = true; else boDem();
+          }
+          if(!ok){                                       /* không chỗ nào đủ: máy tính GỌN (ẩn hàng nút dưới + dòng chữ) nằm bên rộng hơn */
+            r = el.getBoundingClientRect(); duoi = Math.floor(vh - r.bottom - 6); tren0 = Math.floor(r.top - 6 - sos);
+            gon = true;
+            if(tren0 > duoi){ tren = true; H = Math.max(280, Math.min(H, tren0)); } else H = Math.max(280, Math.min(H, duoi));
+          }
+        }
+      }
+    }
+    OV.classList.toggle('gon', gon);
+    var the = H + (tren ? sos : 0);                      /* chiều cao thẻ máy tính nhìn thấy */
+    var hop = Math.max(the, Math.min(vh, Math.ceil(vh * 0.51) + 2));   /* hộp ≥ 51% màn ⇒ khối Nút Trở về nhận ra bảng này */
+    var cat = hop - the;
+    var vw = window.innerWidth || D.documentElement.clientWidth || 360, ben = Math.max(0, Math.floor((vw - Math.min(440, vw)) / 2));   /* màn rộng: hai bên thẻ */
+    OV.classList.toggle('tren', tren);
+    OV.style.height = hop + 'px';
+    var cp = (cat > 0 || ben > 0) ? ('inset(' + (tren ? 0 : cat) + 'px ' + ben + 'px ' + (tren ? cat : 0) + 'px ' + ben + 'px)') : '';   /* phần thừa: không vẽ, chạm xuyên qua */
+    OV.style.clipPath = cp; OV.style.webkitClipPath = cp;
+    var p = OV.querySelector('.mtb-p');
+    if(p){ p.style.height = the + 'px'; p.style.paddingTop = (tren && sos) ? (sos + 8) + 'px' : ''; }
+  }
+
+  /* ───── "Ô tiếp ›": bảng có nhiều ô số (thêm sản phẩm, đếm tiền, hợp đồng…) ⇒ chốt ô này rồi sang ô số kế tiếp, khỏi tắt rồi chạm lại ───── */
+  function capNhatSau(){                                 /* nút chỉ hiện khi sau ô đang tính còn ô số khác trong cùng hộp */
+    try{
+      if(!OV) return;
+      var b = OV.querySelector('[data-mtb="sau"]'), w = $('mtb-duoi');
+      var el = O ? timLaiO() : null, x = el ? timSau(el) : null;
+      if(b){ b.hidden = !x; b.setAttribute('aria-label', x ? ('Sang ô tiếp: ' + tenO(x)) : 'Sang ô tiếp'); }
+      if(w) w.classList.toggle('co-sau', !!x);
+    }catch(e){}
+  }
+  function sangO(){
+    var el = O ? timLaiO() : null, x = el ? timSau(el) : null;
+    if(!x){ capNhatSau(); bao('Đây là ô số cuối cùng của bảng này'); return; }
+    var k = khoaO(x);
+    dong();                                              /* chốt ô cũ (phát change) — app có vẽ lại thì tìm lại ô tiếp theo bộ chọn */
+    if(!x.isConnected){ try{ x = k ? D.querySelector(k) : null; }catch(e){ x = null; } }
+    if(!laO(x) || !hienO(x)) return;
+    mo({o:x});
+    MO_LUC = 0;                                          /* bảng đã nằm sẵn dưới ngón tay ⇒ không có "cú chạm ma", bấm số liền được */
+  }
+
+  /* ───── mở / đóng ───── */
+  function mo(opts){
+    opts = opts || {};
+    dung();
+    var moi = laO(opts.o) ? opts.o : null;
+    if(MO && moi && moi === O){ datCho(); return; }
+    if(MO) dong();                                       /* đang tính ô khác ⇒ chốt ô cũ rồi mới chuyển */
+    O = moi; O_KHOA = O ? khoaO(O) : ''; DA_GHI = false; GHI = null; BAO_CU = '';
+    if(O){                                               /* ô đã có số: hiện số đó như vừa bấm = ⇒ gõ số mới là thay, bấm + − × ÷ là tính tiếp */
+      var v = docO(O);
+      T = []; LOI = ''; BT_XONG = '';
+      if(v !== null && v !== 0){ KQ = v; XONG = true; } else { KQ = null; XONG = false; }
+      try{ O.classList.add('mtb-dang'); }catch(e){}
+    }else LOI = '';
+    var cho = $('mtb-cho'); if(cho){ cho.textContent = O ? ('→ ' + tenO(O)) : ''; cho.classList.toggle('trong', !O); }
+    var bp = OV.querySelector('[data-mtb="phim"]'); if(bp) bp.hidden = !O;
+    capNhatSau();
+    OV.style.zIndex = O ? zTren(O, 1, Z_GOC) : '';
+    moBang(false); ve();
+    MO = true; MO_LUC = Date.now();
+    OV.classList.add('on');
+    try{ var ae = D.activeElement; if(ae && ae !== D.body && !OV.contains(ae) && typeof ae.blur === 'function') ae.blur(); }catch(e){}   /* tắt bàn phím điện thoại */
+    D.addEventListener('keydown', phimBan, true);
+    datCho();
+    clearTimeout(mo.h); mo.h = setTimeout(datCho, 280); /* bảng của app vừa mở còn đang trượt ⇒ đặt lại 1 lần */
+  }
+  function dong(){
+    var el = O ? timLaiO() : null;
+    if(el && DA_GHI) phat(el, 'change');
+    try{ if(O) O.classList.remove('mtb-dang'); if(el && el !== O) el.classList.remove('mtb-dang'); }catch(e){}
+    MO = false; O = null; O_KHOA = ''; DA_GHI = false; GHI = null;
+    boDem();
+    D.removeEventListener('keydown', phimBan, true);
+    try{ if(DANG_DOC && window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
+    DANG_DOC = false;
+    if(OV){ OV.classList.remove('on'); var w = $('mtb-bang'); if(w) w.hidden = true; }
+  }
+  function bamTrong(e){
+    try{ bamTrong2(e); }catch(x){ try{ console.error('[KHMT1] bấm', x); bao('⚠️ Có lỗi nhỏ — bấm AC rồi thử lại'); }catch(_){} }
+  }
+  function bamTrong2(e){
+    var t = e.target;
+    if(t === OV){ dong(); return; }                      /* chạm phần trống hai bên bảng (máy tính bảng) */
+    var b = (t && t.closest) ? t.closest('[data-mtb]') : null;
+    if(!b || !OV.contains(b)) return;
+    if(Date.now() - MO_LUC < 250) return;                /* chặn "cú chạm ma" ngay lúc vừa mở */
+    xuLy(b.getAttribute('data-mtb'), b);
+  }
+  function xuLy(a, b){
+    if(/^[0-9]$/.test(a) || a === '000') goSo(a);
+    else if(a === ',') goPhay();
+    else if(a === '+' || a === '-' || a === '*' || a === '/') goDau(a);
+    else if(a === 'pt') goPhanTram();
+    else if(a === 'xo') goXoa();
+    else if(a === 'ac') goAC();
+    else if(a === '=') goBang();
+    else if(a === 'bang') dungLai(parseInt(b && b.getAttribute('data-i'), 10));
+    else if(a === 'dong' || a === 'xong'){ var _xo = (a === 'xong' && O) ? timLaiO() : null; dong(); if(_xo && typeof _xo.__khXong === 'function') _xo.__khXong(); return; }   /* [KHMT1] ✅ Xong ở hộp Số lượng = đồng ý luôn */
+    else if(a === 'phim'){ sangPhimNut(); return; }
+    else if(a === 'sau'){ sangO(); return; }
+    else if(a === 'bangmo'){ moBang(); return; }
+    else if(a === 'bangdong'){ moBang(false); return; }
+    else if(a === 'chep'){ chep(); return; }
+    else if(a === 'doc'){ docTo(); return; }
+    else if(a === 'xoabang'){ xoaBang(b); return; }
+    else return;
+    ve(); ghiO();
+  }
+  function phimBan(e){                                   /* bàn phím máy tính bàn / laptop */
+    try{
+      if(!MO) return;
+      if(e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      var k = e.key, a = null;
+      if(/^[0-9]$/.test(k)) a = k;
+      else if(k === '+') a = '+';
+      else if(k === '-' || k === '−') a = '-';
+      else if(k === '*' || k === 'x' || k === 'X' || k === '×') a = '*';
+      else if(k === '/' || k === '÷' || k === ':') a = '/';
+      else if(k === '%') a = 'pt';
+      else if(k === ',' || e.code === 'NumpadDecimal') a = ',';
+      else if(k === '.' || k === ' ' || k === 'Spacebar'){ e.preventDefault(); e.stopPropagation(); return; }   /* dấu chấm = ngăn nghìn: tự có, bỏ qua */
+      else if(k === 'Enter' || k === '='){ a = (k === 'Enter' && XONG) ? 'xong' : '='; }
+      else if(k === 'Backspace') a = 'xo';
+      else if(k === 'Delete' || k === 'c' || k === 'C') a = 'ac';
+      else if(k === 'Escape' || k === 'Esc'){ e.preventDefault(); e.stopPropagation(); dong(); return; }
+      else if(k === 'Tab'){ dong(); return; }            /* Tab: tắt máy tính, con trỏ sang ô kế như thường (gõ bằng bàn phím) */
+      if(!a) return;
+      e.preventDefault(); e.stopPropagation();
+      xuLy(a, null);
+    }catch(x){}
+  }
+  function chep(){
+    var v = giaTri();
+    if(v === null){ bao('Chưa có số để chép'); return; }
+    var s = chuoiSo(v).replace('.', ','), ok = false;   /* 920000 · 1,5 — không có dấu chấm ngăn nghìn: dán vào ô nào cũng đúng */
+    try{
+      var ta = D.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:-9999px;width:2px;height:2px;opacity:0;border:0;padding:0;font-size:16px';
+      (OV || D.body).appendChild(ta); ta.select(); try{ ta.setSelectionRange(0, s.length); }catch(_){}
+      ok = !!D.execCommand('copy'); ta.parentNode.removeChild(ta);
+    }catch(e){ ok = false; }
+    if(ok){ bao('📋 Đã chép: ' + s); return; }
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(s).then(function(){ bao('📋 Đã chép: ' + s); }, function(){ bao('Máy không cho chép — số là: ' + s); });
+        return;
+      }
+    }catch(e){}
+    bao('Máy không cho chép — số là: ' + s);
+  }
+  function docTo(){
+    var v = giaTri();
+    if(v === null){ bao('Chưa có số để đọc'); return; }
+    var t = docChu(v);
+    try{
+      var ss = window.speechSynthesis;
+      if(!ss || typeof window.SpeechSynthesisUtterance !== 'function'){ bao('Máy này chưa đọc được thành tiếng'); return; }
+      ss.cancel();
+      var u = new window.SpeechSynthesisUtterance(t); u.lang = 'vi-VN'; u.rate = 0.95;
+      var vs = []; try{ vs = ss.getVoices() || []; }catch(_){}
+      var vi = null; for(var i = 0; i < vs.length; i++){ if(/^vi([-_]|$)/i.test(vs[i].lang || '')){ vi = vs[i]; break; } }
+      if(vi) u.voice = vi; else if(vs.length) bao('Máy chưa có giọng tiếng Việt — có thể đọc chưa chuẩn');
+      DANG_DOC = true; u.onend = u.onerror = function(){ DANG_DOC = false; };
+      ss.speak(u);
+    }catch(e){ bao('Máy này chưa đọc được thành tiếng'); }
+  }
+
+  /* ═════════════ 5) CHẠM VÀO Ô SỐ ═════════════
+     Điện thoại: chạm 1 lần ⇒ máy tính (chặn ô nhận con trỏ ở touchend ⇒ bàn phím không bật; vuốt trên ô vẫn cuộn trang bình thường).
+     Đang có máy tính cho ô đó mà chạm ô LẦN NỮA ⇒ đóng máy tính, để trình duyệt tự đưa con trỏ vào ô ⇒ bàn phím số (CHE = ô đang gõ bàn phím).
+     [SN40] Ô đang gõ bàn phím mà chạm LẦN NỮA ⇒ trở lại máy tính (bàn phím cất đi) — cứ chạm là đổi qua lại máy tính ⇄ bàn phím; chạm giữ vẫn ra menu Dán.
+     App tự đưa con trỏ vào ô số khi người dùng đang dùng cảm ứng ⇒ hiện máy tính.
+     Máy tính bàn (chuột): ô gõ như cũ; bấm hình máy tính nhỏ trong ô ⇒ mở máy tính; bấm lại vào ô đang tính ⇒ gõ bàn phím.
+     [SN40] Bấm hình máy tính nhỏ lần nữa ⇒ gõ bàn phím, bấm nữa ⇒ máy tính — đổi qua lại như chạm (trước đó bấm hình lần nữa thì máy tính đóng rồi mở lại). */
+  var TCH = null, KIEU = '', LAN_CHAM = 0, CHE = null, PHIM_CHO = null, BO_CLICK = null;
+  function an(f){ return function(e){ try{ f(e); }catch(x){ try{ console.error('[KHMT1] chạm ô', x); }catch(_){} } }; }   /* lỗi ở đây không bao giờ chặn việc gõ vào ô */
+  function trongBang(el){ return !!(OV && el && OV.contains(el)); }
+  function oCuaNhan(el){                                 /* chạm vào chữ tên ô (<label> bọc ô / label for) ⇒ coi như chạm vào ô */
+    try{
+      if(!el || !el.closest) return null;
+      var l = el.closest('label'); if(!l) return null;
+      var f = l.control || l.querySelector('input');
+      return laO(f) ? f : null;
+    }catch(e){ return null; }
+  }
+  function trungHinh(el, x, y){                          /* bấm đúng hình máy tính nhỏ (44px bên phải ô có hình) */
+    try{
+      if(!el.matches(O_HINH)) return false;
+      var r = el.getBoundingClientRect(); if(r.width < 80) return false;
+      return x >= r.right - 46 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1;
+    }catch(e){ return false; }
+  }
+  function duoiNutTroLy(){ return null; }              /* trang khách không có nút nổi đè lên hộp */
+  function sangPhim(el, tuGoi){                          /* chuyển sang gõ bằng bàn phím số của điện thoại */
+    CHE = el; PHIM_CHO = {el:el, t:Date.now()};
+    dong();
+    if(tuGoi){ try{ el.focus(); }catch(_){} }
+    setTimeout(function(){
+      try{ if(CHE === el && el.isConnected && D.activeElement !== el) el.focus(); }catch(_){}   /* phòng khi trình duyệt không tự đưa con trỏ vào ô */
+      try{ if(tuGoi && D.activeElement === el){ var n = String(el.value || '').length; el.setSelectionRange(n, n); } }catch(_){}
+    }, tuGoi ? 0 : 320);
+  }
+  function sangPhimNut(){ var el = O ? timLaiO() : null; if(!el){ dong(); return; } sangPhim(el, true); }
+  function chamDau(e){
+    KIEU = 'cham'; LAN_CHAM = Date.now();
+    if(!e.touches || e.touches.length !== 1){ TCH = null; return; }
+    var p = e.touches[0];
+    TCH = {x:p.clientX, y:p.clientY, t:Date.now(), el:e.target, di:false};
+  }
+  function chamDi(e){
+    if(!TCH) return;
+    var p = e.touches && e.touches[0]; if(!p) return;
+    if(Math.abs(p.clientX - TCH.x) > 10 || Math.abs(p.clientY - TCH.y) > 10) TCH.di = true;
+  }
+  function chamXong(e){
+    var c = TCH; TCH = null;
+    if(!c || c.di) return;
+    if(e.touches && e.touches.length) return;            /* còn ngón khác trên màn */
+    var el = c.el;
+    if(trongBang(el)) return;                            /* chạm trong bảng máy tính: nút trong bảng tự lo */
+    var tg = Date.now() - c.t, tuNut = false;
+    if(!laO(el)){
+      var f = oCuaNhan(el);
+      if(!f){ f = duoiNutTroLy(c.x, c.y, el); tuNut = !!f; }
+      if(f) el = f;
+    }
+    if(laO(el)){
+      if(tuNut) try{ e.preventDefault(); }catch(_){}      /* không cho nút Trợ lý nhận cú chạm này */
+      if(tg > 450 && !tuNut){ if(MO) dong(); PHIM_CHO = {el:el, t:Date.now()}; return; }   /* chạm giữ (menu Dán…) ⇒ để như cũ */
+      if(MO && O === el){ sangPhim(el, tuNut); return; } /* chạm ô LẦN NỮA ⇒ bàn phím số */
+      if(el === CHE){ CHE = null; PHIM_CHO = null; }     /* [SN40] đang gõ bàn phím mà chạm ô LẦN NỮA ⇒ trở lại máy tính (mo() cất bàn phím) — cứ chạm là đổi qua lại */
+      try{ e.preventDefault(); }catch(_){}                /* không cho ô nhận con trỏ ⇒ bàn phím không bật */
+      mo({o:el});
+      return;
+    }
+    if(tg > 1500) return;
+    if(MO) dong();                                       /* chạm chỗ khác ⇒ đóng máy tính (số đã nằm sẵn trong ô) */
+  }
+  D.addEventListener('touchstart', an(chamDau), {capture:true, passive:true});
+  D.addEventListener('touchmove', an(chamDi), {capture:true, passive:true});
+  D.addEventListener('touchcancel', an(function(){        /* trình duyệt giành cú chạm (chạm giữ ⇒ menu Dán / chọn chữ) ⇒ để ô gõ như cũ */
+    var c = TCH; TCH = null;
+    if(!c || c.di || Date.now() - c.t < 350) return;
+    var el = laO(c.el) ? c.el : oCuaNhan(c.el);
+    if(el){ if(MO) dong(); PHIM_CHO = {el:el, t:Date.now()}; }
+  }), true);
+  try{ D.addEventListener('touchend', an(chamXong), {capture:true, passive:false}); }catch(e){ D.addEventListener('touchend', an(chamXong), true); }
+  D.addEventListener('focusin', an(function(e){
+    var el = e.target;
+    if(trongBang(el) || !laO(el)) return;
+    if(el === CHE) return;                               /* đang gõ bằng bàn phím (người dùng chọn) */
+    if(PHIM_CHO && PHIM_CHO.el === el && Date.now() - PHIM_CHO.t < 2000){ CHE = el; return; }
+    if(TCH && TCH.el === el && Date.now() - TCH.t > 350){ if(MO) dong(); CHE = el; return; }   /* đang chạm giữ ô (menu Dán) */
+    if(KIEU !== 'cham'){ CHE = el; return; }             /* máy tính bàn (chuột, phím Tab): gõ bàn phím như cũ */
+    try{ el.blur(); }catch(_){}                           /* điện thoại: app tự đưa con trỏ vào ô số ⇒ hiện máy tính thay bàn phím */
+    if(!(MO && O === el)) mo({o:el});
+  }), true);
+  D.addEventListener('focusout', function(e){ try{ if(e.target === CHE) CHE = null; }catch(_){} }, true);
+  D.addEventListener('mousedown', an(function(e){
+    if(Date.now() - LAN_CHAM < 900) return;              /* chuột giả do cú chạm sinh ra */
+    KIEU = 'chuot'; BO_CLICK = null;
+    var el = e.target;
+    if(laO(el) && !(MO && O === el) && trungHinh(el, e.clientX, e.clientY)){ try{ e.preventDefault(); }catch(_){} return; }   /* bấm hình máy tính: mở ở click */
+    if(!MO || trongBang(el)) return;
+    if(laO(el) && el === O){                             /* bấm lại vào ô đang tính ⇒ gõ bàn phím */
+      CHE = el; PHIM_CHO = {el:el, t:Date.now()}; dong();
+      if(trungHinh(el, e.clientX, e.clientY)) BO_CLICK = el;   /* [SN40] bấm đúng hình lần nữa ⇒ click sau đó KHÔNG mở lại máy tính — bấm hình là đổi qua lại */
+      return;
+    }
+    dong();                                              /* bấm chỗ khác ⇒ đóng (số đã nằm sẵn trong ô) */
+  }), true);
+  D.addEventListener('click', an(function(e){
+    if(Date.now() - LAN_CHAM < 900) return;
+    var el = e.target, bo = BO_CLICK; BO_CLICK = null;
+    if(bo && bo === el) return;                          /* [SN40] cú bấm hình vừa chuyển sang gõ phím ở mousedown */
+    if(!laO(el) || (MO && O === el) || !trungHinh(el, e.clientX, e.clientY)) return;
+    try{ e.preventDefault(); e.stopPropagation(); }catch(_){}
+    mo({o:el});
+  }), true);
+
+  /* ═════════════ 6) [KHMT1] HỘP "SỐ LƯỢNG" CÓ MÁY TÍNH + NÚT 🧮 TRÊN ĐẦU TRANG ═════════════
+     window.khHoiSo({hoi:'Số lượng Bia (lon)', q:2, kieu:'so'|'nguyen'}, cb) — thay prompt() của trang:
+       cb('2.5') khi khách đồng ý (chuỗi số dùng dấu chấm thập phân, như chuỗi trang vẫn đọc) · Huỷ ⇒ không gọi cb.
+     Ô trống / số âm / chữ ⇒ nhắc ngay trong hộp, không đóng hộp (không lỡ tay bỏ món). */
+  var HOP = null, HOP_CB = null;
+  function dungHop(){
+    if(HOP && HOP.isConnected) return HOP;
+    var d = D.createElement('div');
+    d.id = 'mtk-hop'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML =
+        '<div class="mtk-the">'
+      +   '<div class="mtk-td" id="mtk-td"></div>'
+      +   '<input id="mtk-o" class="mtk-o" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" spellcheck="false">'
+      +   '<div class="mtk-goi" id="mtk-goi">Bấm số trên máy tính bên dưới. Muốn gõ bàn phím thì chạm vào ô số lần nữa.</div>'
+      +   '<div class="mtk-nut"><button type="button" data-mtk="huy">Huỷ</button><button type="button" class="ok" data-mtk="ok">✓ Đồng ý</button></div>'
+      + '</div>';
+    D.body.appendChild(d);
+    d.addEventListener('click', function(e){
+      try{
+        var b = e.target && e.target.closest ? e.target.closest('[data-mtk]') : null;
+        if(!b) return;
+        if(b.getAttribute('data-mtk') === 'ok') dongYHop(); else dongHop();
+      }catch(x){}
+    });
+    var o = $('mtk-o');
+    o.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); dongYHop(); } else if(e.key === 'Escape' || e.key === 'Esc'){ e.preventDefault(); dongHop(); } });
+    o.addEventListener('input', function(){ nhacHop(''); });
+    o.__khXong = function(){ dongYHop(); };
+    HOP = d;
+    return d;
+  }
+  function nhacHop(m){
+    var g = $('mtk-goi'); if(!g) return;
+    if(m){ g.textContent = m; g.classList.add('nhac'); }
+    else if(g.classList.contains('nhac')){ g.textContent = 'Bấm số trên máy tính bên dưới. Muốn gõ bàn phím thì chạm vào ô số lần nữa.'; g.classList.remove('nhac'); }
+  }
+  function dongHop(){
+    try{ if(MO) dong(); }catch(e){}
+    HOP_CB = null;
+    if(HOP) HOP.classList.remove('on');
+  }
+  function dongYHop(){
+    if(!HOP || !HOP.classList.contains('on')) return;
+    var o = $('mtk-o');
+    try{ if(MO && O === o) dong(); }catch(e){}
+    var s = String(o.value || '').trim();
+    if(!s){ nhacHop('Chưa có số. Muốn bỏ món này thì bấm số 0 rồi Đồng ý.'); return; }
+    var v = docO(o);
+    if(v === null || !isFinite(v)){ nhacHop('Số chưa đúng — chỉ gõ số, số lẻ dùng dấu phẩy (VD 2,5).'); return; }
+    if(v < 0){ nhacHop('Số lượng không được âm.'); return; }
+    if(o.getAttribute('data-kieu') === 'nguyen') v = Math.round(v);
+    var cb = HOP_CB; HOP_CB = null;
+    HOP.classList.remove('on');
+    try{ o.blur(); }catch(e){}
+    if(typeof cb === 'function'){ try{ cb(String(v)); }catch(e){ try{ console.error('[KHMT1] đổi số lượng', e); }catch(_){} } }
+  }
+  D.addEventListener('keydown', function(e){             /* máy tính bàn: hộp đang mở mà máy tính đã tắt (Esc / ✕) ⇒ Esc đóng hộp, Enter là Đồng ý */
+    try{
+      if(!HOP || !HOP.classList.contains('on') || MO || e.isComposing) return;
+      var ae = D.activeElement;
+      if(e.key === 'Escape' || e.key === 'Esc'){ e.preventDefault(); dongHop(); }
+      else if(e.key === 'Enter' && ae && ae.id !== 'mtk-o' && !(ae.tagName === 'BUTTON' && HOP.contains(ae))){ e.preventDefault(); dongYHop(); }
+    }catch(_){}
+  });
+  window.khHoiSo = function(opt, cb){
+    opt = opt || {};
+    dungHop();
+    var o = $('mtk-o'), td = $('mtk-td');
+    var hoi = String(opt.hoi || 'Số lượng');
+    td.textContent = '🧮 ' + hoi;
+    o.setAttribute('aria-label', hoi);
+    o.setAttribute('data-kieu', opt.kieu === 'nguyen' ? 'nguyen' : 'so');
+    var q = Number(opt.q);
+    o.value = (isFinite(q) && q > 0) ? String(Math.round(q * 1000) / 1000).replace('.', ',') : '';
+    nhacHop('');
+    HOP_CB = cb;
+    HOP.classList.add('on');
+    mo({o:o});
+  };
+
+  /* nút 🧮 trên đầu trang: máy tính bỏ túi (không gắn ô) ·
+     cú chạm / bấm chuột vào nút đóng máy tính trước khi tới click (khối chạm ở trên) ⇒ ghi lại "lúc chạm máy tính đang mở" để click không mở lại
+     (chuột giả sinh sau cú chạm tới lúc máy tính đã đóng ⇒ không xoá dấu; click mới xoá) */
+  var NUT_DANG_MO = 0;
+  function ghiNut(e){ try{ var t = e.target; if(t && t.closest && t.closest('#mtk-nut')) if(MO && !O) NUT_DANG_MO = Date.now(); }catch(_){} }
+  window.addEventListener('touchstart', ghiNut, {capture:true, passive:true});
+  window.addEventListener('mousedown', ghiNut, true);
+  function ganNut(){
+    try{
+      var top = $('top'); if(!top || $('mtk-nut')) return;
+      var b = D.createElement('button');
+      b.type = 'button'; b.id = 'mtk-nut'; b.setAttribute('aria-label', 'Máy tính bỏ túi'); b.title = 'Máy tính bỏ túi';
+      b.innerHTML = HINH + '<span>Máy tính</span>';
+      b.addEventListener('click', function(e){
+        try{ e.stopPropagation(); }catch(_){}
+        var vuaMo = NUT_DANG_MO && Date.now() - NUT_DANG_MO < 1500; NUT_DANG_MO = 0;
+        if(vuaMo || (MO && !O)){ if(MO) dong(); return; }   /* bấm nút lúc máy tính đang mở ⇒ đóng (chạm lần nữa là tắt) */
+        mo({});
+      });
+      top.appendChild(b);
+      D.documentElement.classList.add('mtk-co-nut');
+    }catch(e){}
+  }
+  if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', ganNut); else ganNut();
+
+  setInterval(function(){                                /* ô đang tính bị app vẽ lại / bảng chứa ô đã đóng */
+    try{
+      if(!MO || !O) return;
+      var el = timLaiO();
+      if(!el || !hienO(el)){ dong(); return; }
+      if(el !== O){ try{ O.classList.remove('mtb-dang'); }catch(_){} O = el; el.classList.add('mtb-dang'); capNhatSau(); }
+    }catch(e){}
+  }, 400);
+  window.addEventListener('resize', function(){ if(MO){ clearTimeout(datCho.h); datCho.h = setTimeout(datCho, 120); } });
+  try{ if(window.visualViewport) window.visualViewport.addEventListener('resize', function(){ if(MO){ clearTimeout(datCho.h); datCho.h = setTimeout(datCho, 120); } }); }catch(e){}   /* [SN40] bàn phím điện thoại vừa cất (chạm ô lúc đang gõ ⇒ máy tính) — iPhone không báo resize ⇒ đặt lại bảng */
+
+  window.khMtbMo = function(){ try{ mo({}); }catch(e){} };
+  window.khMtbTrangThai = function(){
+    return {mo:MO, o:O ? tenO(O) : '', xong:XONG, kq:KQ, phep:chuPhep(T), kieu:O ? kieuO(O) : '',
+            che:CHE ? (CHE.id || CHE.className || 'o') : '', tren:!!(OV && OV.classList.contains('tren')), cao:OV ? OV.getBoundingClientRect().height : 0,
+            sau:!!(OV && OV.querySelector('[data-mtb="sau"]') && !OV.querySelector('[data-mtb="sau"]').hidden)};
+  };
+}catch(e){ try{ console.warn('[KHMT1] máy tính cho khách lỗi khởi động — trang vẫn chạy như cũ (hỏi số lượng bằng prompt)', e); }catch(_){} }
+})();
+</script>
+<!-- ═══════════════ HẾT: [KHMT1] 🧮 MÁY TÍNH CHO KHÁCH ═══════════════ -->
 </body>
 </html>
