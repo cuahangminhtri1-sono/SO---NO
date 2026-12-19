@@ -758,7 +758,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-17-SN53"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-19-SN54"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -2858,16 +2858,17 @@ window.setTab=tab=>{
 window.renderList=()=>{
   const q=skKD(document.getElementById('search-input').value);
   let list=customers.filter(c=>skKD(c.name).includes(q)||skKD(c.phone).includes(q));
-  if(currentTab==='debt')list=list.filter(c=>(c.debt||0)>0);
-  if(currentTab==='iowe')list=list.filter(c=>(c.debt||0)<0);
-  if(currentTab==='clear')list=list.filter(c=>(c.debt||0)===0);
+  const _nr=c=>Math.round(Number(c.debt)||0);   /* [SN54] */
+  if(currentTab==='debt')list=list.filter(c=>_nr(c)>0);
+  if(currentTab==='iowe')list=list.filter(c=>_nr(c)<0);
+  if(currentTab==='clear')list=list.filter(c=>_nr(c)===0);
   const el=document.getElementById('customer-list');
   if(!list.length){el.innerHTML='<div class="empty">Không có khách hàng nào</div>';return;}
   el.innerHTML=list.map(c=>`
-    <div class="customer-card ${(c.debt||0)>0?'has-debt':((c.debt||0)<0?'owe-cust':'')}" onclick="openDetail('${c.id}')">
+    <div class="customer-card ${_nr(c)>0?'has-debt':(_nr(c)<0?'owe-cust':'')}" onclick="openDetail('${c.id}')">
       <div class="cust-row">
-        <div class="cust-name">${escHtml(c.name)}${(c.debt||0)>0?`<span class="debt-badge">${fmt(c.debt)}</span>`:((c.debt||0)<0?`<span class="debt-badge i-owe">Mình nợ ${fmt(-(c.debt||0))}</span>`:'')}</div>
-        <div class="cust-debt ${(c.debt||0)>0?'':((c.debt||0)<0?'i-owe':'zero')}">${(c.debt||0)>0?fmt(c.debt):((c.debt||0)<0?fmt(-(c.debt||0)):'✅ Xong')}</div>
+        <div class="cust-name">${escHtml(c.name)}${_nr(c)>0?`<span class="debt-badge">${fmt(_nr(c))}</span>`:(_nr(c)<0?`<span class="debt-badge i-owe">Mình nợ ${fmt(-_nr(c))}</span>`:'')}</div>
+        <div class="cust-debt ${_nr(c)>0?'':(_nr(c)<0?'i-owe':'zero')}">${_nr(c)>0?fmt(_nr(c)):(_nr(c)<0?fmt(-_nr(c)):'✅ Xong')}</div>
       </div>
       <div class="cust-meta">${escHtml([c.phone,c.address].filter(Boolean).join(' · '))}</div>
     </div>`).join('');
@@ -3865,11 +3866,11 @@ window.openEditTx=(txId)=>{
 async function recomputeDebtOnline(custId){
   const snap=await getDocs(query(collection(db,'users',UID,'customers',custId,'transactions'),orderBy('date','asc')));
   let d=0;snap.docs.forEach(dd=>{const t=dd.data();const a=Number(t.amount)||0;d+=(t.type==='mua')?a:-a;});
-  return d;   // KHÔNG kẹp ≥0: số dư âm = mình nợ khách
+  return Math.round(d)||0;   // KHÔNG kẹp ≥0: số dư âm = mình nợ khách · [SN54] tròn đồng
 }
 /* ── Tính nợ tại chỗ (chạy được cả khi OFFLINE) — cùng quy tắc với recomputeDebtOnline ── */
 function txMs(d){try{if(d&&typeof d.toDate==='function')return d.toDate().getTime();const t=new Date(d).getTime();return isNaN(t)?0:t;}catch(e){return 0;}}
-function calcDebtLocal(list){let d=0;(list||[]).forEach(t=>{const v=Number(t.amount)||0;d+=(t.type==='mua')?v:-v;});return d;}
+function calcDebtLocal(list){let d=0;(list||[]).forEach(t=>{const v=Number(t.amount)||0;d+=(t.type==='mua')?v:-v;});return Math.round(d)||0;}   /* [SN54] tròn đồng ⇒ khách đã ghi số lẻ ở bản cũ tự về đúng khi mở sổ */
 function setDetailDebt(bal){
   bal=Number(bal)||0;
   const el=document.getElementById('detail-debt');const lb=document.getElementById('detail-debt-label');
@@ -5915,9 +5916,9 @@ function skOpenProd(id,barcode){
   skq('#sk-pf-del').style.display=id?'':'none';
   skFillCatList();skModalOpen('#sk-prod');
 }
-function skCollectUnits(){const rows=skqa('#sk-pf-units .sk-urow');const out=[];rows.forEach(r=>{const name=(r.querySelector('.sk-u-name').value||'').trim();const ratio=parseFloat((r.querySelector('.sk-u-ratio').value||'').replace(/[^\d.]/g,''))||0;const price=parseFloat((r.querySelector('.sk-u-price').value||'').replace(/[^\d.]/g,''))||0;if(name&&ratio>0)out.push({name:name,ratio:ratio,price:price});});return out;}
+function skCollectUnits(){const rows=skqa('#sk-pf-units .sk-urow');const out=[];rows.forEach(r=>{const name=(r.querySelector('.sk-u-name').value||'').trim();const ratio=parseFloat((r.querySelector('.sk-u-ratio').value||'').replace(/[^\d.]/g,''))||0;const price=Math.max(0,skTien(r.querySelector('.sk-u-price').value||''));if(name&&ratio>0)out.push({name:name,ratio:ratio,price:price});});return out;}
 async function skSaveProd(){
-  const data={name:skq('#sk-pf-name').value.trim(),barcode:skq('#sk-pf-barcode').value.trim(),sku:skq('#sk-pf-sku').value.trim(),category:skq('#sk-pf-cat').value.trim(),baseUnit:(skq('#sk-pf-baseunit').value.trim()||'cái'),cost:skNumOf('#sk-pf-cost'),price:skNumOf('#sk-pf-price'),minStock:skNumOf('#sk-pf-min'),image:skq('#sk-pf-img').value.trim(),supplierId:skq('#sk-pf-sup').value||'',units:skCollectUnits()};
+  const data={name:skq('#sk-pf-name').value.trim(),barcode:skq('#sk-pf-barcode').value.trim(),sku:skq('#sk-pf-sku').value.trim(),category:skq('#sk-pf-cat').value.trim(),baseUnit:(skq('#sk-pf-baseunit').value.trim()||'cái'),cost:skTien(skq('#sk-pf-cost').value),price:skTien(skq('#sk-pf-price').value),minStock:skNumOf('#sk-pf-min'),image:skq('#sk-pf-img').value.trim(),supplierId:skq('#sk-pf-sup').value||'',units:skCollectUnits()};
   if(!data.name){toast('⚠️ Nhập tên sản phẩm');return;}
   /* [HSD] ngày hết hạn (ô trống = không theo dõi hạn) + báo trước mấy ngày (trống / 0 = 30 ngày) */
   {const _h=skq('#sk-pf-hsd'),_b=skq('#sk-pf-hsdbao');if(_h){if(_h.validity&&_h.validity.badInput){toast('⚠️ Ngày hết hạn chưa đủ ngày / tháng / năm — chọn lại, hoặc bấm ✕ để bỏ trống');return;}const _v=String(_h.value||'').trim();if(_v&&!skHsdTT({hsd:_v})){toast('⚠️ Ngày hết hạn không đúng — chọn lại ngày');return;}data.hsd=_v;data.hsdBao=_b?Math.max(0,Math.min(3650,Math.round(skNumOf('#sk-pf-hsdbao')))):0;}}
@@ -6286,7 +6287,7 @@ function skSyncAskPriceBtn(){const b=skq('#sk-askprice-btn');if(!b)return;if(skA
 function skToggleAskPrice(){skAskPrice=!skAskPrice;try{localStorage.setItem('sk_ask_price',skAskPrice?'1':'0');}catch(e){}skSyncAskPriceBtn();toast(skAskPrice?'✅ Bật hỏi giá khi thêm hàng — không nhập thì giữ giá gốc':'Tắt hỏi giá — thêm hàng theo giá mặc định');}
 function skSyncAskQtyBtn(){const b=skq('#sk-askqty-btn');if(!b)return;if(skAskQty){b.textContent='🔢 Hỏi SL: BẬT';b.classList.add('on');}else{b.textContent='🔢 Hỏi SL khi thêm';b.classList.remove('on');}}
 function skToggleAskQty(){skAskQty=!skAskQty;try{localStorage.setItem('sk_ask_qty',skAskQty?'1':'0');}catch(e){}skSyncAskQtyBtn();toast(skAskQty?'✅ Bật hỏi số lượng khi thêm hàng vào giỏ':'Tắt hỏi số lượng — thêm 1, chỉnh trong giỏ');}
-function skCartTotals(){const sub=skCart.reduce((s,i)=>s+i.price*i.qty,0);const disc=Math.min(Math.max(skDiscount||0,0),sub);return {sub:sub,disc:disc,total:sub-disc};}
+function skCartTotals(){const sub=Math.round(skCart.reduce((s,i)=>s+i.price*i.qty,0));const disc=Math.min(Math.max(Math.round(skDiscount||0),0),sub);return {sub:sub,disc:disc,total:sub-disc};}   /* [SN54] làm tròn tới đồng: 0,7kg × 23.000 = 16.099,999…đ ⇒ nợ khách lẻ, trả đủ 16.100đ vẫn nằm tab Mình nợ 0đ */
 function skRenderCart(){
   const t=skCartTotals(),count=skCart.reduce((s,i)=>s+i.qty,0);
   const bar=skq('#sk-cartbar');if(bar){skq('#sk-cartbar-count').textContent=skN(count);skq('#sk-cartbar-total').textContent=fmt(t.total);bar.classList.toggle('hide',count===0||skView!=='sell');}
@@ -6380,12 +6381,22 @@ async function skResumeHeld(id){
       const _w=(skHoldRef===skCart)?(skHoldWho||''):'',_wi=(skHoldRef===skCart)?(skHoldWhoId||''):'';
       let ok=false;try{ok=await skHeldOk(skHeldPush(_w,_wi,skHeldLines(),skDiscount,skOrderNote),'Giữ đơn đang bán');}catch(e){ok=false;}
       if(!ok){toast('⚠️ Chưa giữ được đơn đang bán — KHÔNG mở đơn khác, giỏ hàng còn nguyên');return;}
-      skCart=[];skDiscount=0;skOrderNote='';skHoldWho='';skHoldWhoId='';skHoldRef=null;
+      skCart=[];skDiscount=0;skOrderNote='';skHoldWho='';skHoldWhoId='';skHoldRef=null;var _daCat=true;   /* [SN54] */
       const _n0=skq('#sk-note');if(_n0)_n0.value='';skRenderCart();
+    }
+    /* [SN54] ĐANG CÓ MẠNG ⇒ "nhận" đơn giữ trong 1 giao dịch máy chủ (đọc + xoá cùng lúc): 2 máy bấm cùng 1 đơn thì chỉ 1 máy mở được.
+       Trước đây cả 2 máy đều mở ⇒ bán trùng 2 lần, trừ kho 2 lần, không báo gì. Mất mạng / máy chủ chậm quá 6 giây ⇒ y như cũ. */
+    let _daNhan=false;
+    if(!(typeof navigator!=='undefined'&&navigator&&navigator.onLine===false)){
+      const _kq=await Promise.race([
+        runTransaction(db,async function(tx){const s=await tx.get(skHeldDoc(id));if(!s.exists())return 'mat';tx.delete(skHeldDoc(id));return 'ok';}).catch(function(){return 'loi';}),
+        new Promise(function(r){setTimeout(function(){r('cham');},6000);})]);
+      if(_kq==='mat'){toast('⚠️ Đơn giữ này vừa được máy khác mở (hoặc đã xoá) — không mở lại để tránh bán trùng'+(_daCat?'. Giỏ đang bán đã cất vào 🗂️ Đơn giữ.':''));return;}
+      if(_kq==='ok')_daNhan=true;
     }
     /* Xóa đơn trên máy chủ: KHÔNG bắt chờ (mất mạng vẫn mở đơn được ngay).
        Hụt thì chỉ dư một dòng trong danh sách — có cảnh báo, không mất hàng. */
-    try{deleteDoc(skHeldDoc(id)).catch(function(e){skErr(e,'Mở lại đơn giữ');toast('⚠️ Đơn giữ chưa xóa được trên máy chủ — coi chừng bán trùng, xóa tay dòng đó');});}catch(e){skErr(e,'Mở lại đơn giữ');}
+    if(!_daNhan){try{deleteDoc(skHeldDoc(id)).catch(function(e){skErr(e,'Mở lại đơn giữ');toast('⚠️ Đơn giữ chưa xóa được trên máy chủ — coi chừng bán trùng, xóa tay dòng đó');});}catch(e){skErr(e,'Mở lại đơn giữ');}}
     skCart=lines;skDiscount=disc;skOrderNote=note;skHoldWho=who;skHoldWhoId=whoId;skHoldRef=skCart;
     skCloseModal('#sk-held');skRenderCart();
     const n=skq('#sk-note');if(n)n.value=skOrderNote;
@@ -6755,10 +6766,10 @@ function skNpDel(i){skNp.items.splice(i,1);skRenderNp();}
 function skNpCost(i){const it=skNp.items[i];skNum('Giá nhập (vốn): '+it.name+' ('+it.unit+')',it.cost,v=>{if(v>=0){it.cost=v;skRenderNp();}});}
 async function skSavePurchase(){
   if(!skNp.items.length){toast('Phiếu nhập trống');return;}
-  skNp.supplierId=skq('#sk-np-sup').value||'';skNp.paid=numFromStr(skq('#sk-np-paid').value);skNp.note=skq('#sk-np-note').value.trim();
+  skNp.supplierId=skq('#sk-np-sup').value||'';skNp.paid=skTien(skq('#sk-np-paid').value);skNp.note=skq('#sk-np-note').value.trim();
   const sup=skSuppliers.find(s=>s.id===skNp.supplierId);const supName=sup?sup.name:'';
   const items=skNp.items.map(i=>({id:i.id,name:i.name,unit:i.unit,ratio:i.ratio,qty:i.qty,baseQty:i.baseQty,cost:i.cost,lineTotal:i.cost*i.qty}));
-  let total=0;items.forEach(i=>total+=i.lineTotal);const paid=Math.min(Math.max(skNp.paid||0,0),total);const owe=total-paid;
+  let total=0;items.forEach(i=>total+=i.lineTotal);total=Math.round(total);   /* [SN54] số lẻ kg × giá vốn ⇒ nợ NCC tròn đồng */const paid=Math.min(Math.max(skNp.paid||0,0),total);const owe=total-paid;
   const need={};items.forEach(i=>{need[i.id]=(need[i.id]||0)+i.baseQty;});const pids=Object.keys(need);
   const buyVal={};items.forEach(i=>{buyVal[i.id]=(buyVal[i.id]||0)+(Number(i.cost)||0)*(Number(i.qty)||0);});
   const baseCost={};pids.forEach(id=>{const p=skProducts.find(x=>x.id===id)||{};const inQ=Number(need[id])||0,inV=Number(buyVal[id])||0;const oldQ=Number(p.stock)||0,oldC=Number(p.cost)||0;const tot=oldQ+inQ;const newIn=inQ>0?(inV/inQ):oldC;baseCost[id]=Math.round((oldQ>0&&oldC>0&&tot>0)?((oldQ*oldC+inV)/tot):newIn);}); // BÌNH QUÂN GIA QUYỀN: (tồn cũ × vốn cũ + tiền nhập) / (tồn cũ + lượng nhập); tồn ≤0 hoặc chưa có vốn → lấy giá nhập mới
@@ -7536,9 +7547,10 @@ function skDrawReport(box,offline){
 
 /* ---- MODAL SỐ + ĐÓNG MODAL ---- */
 let _skNumCb=null,_skNumTextCb=null,_skNumText=false,_skNumDec=false;
+function skTien(raw){const v=snDocTien(raw);if(Number.isFinite(v))return v;const n=parseFloat(String(raw==null?'':raw).replace(/[^\d.-]/g,''));return isNaN(n)?0:n;}   /* [SN54] ô TIỀN ở Bán hàng hiểu "25.000" = 25000 y như Sổ Nợ (trước ra 25đ) */
 function skParseDec(raw){var s=String(raw==null?'':raw).trim().replace(/[^\d.,-]/g,'');var neg=/-/.test(s);s=s.replace(/-/g,'');var li=Math.max(s.lastIndexOf(','),s.lastIndexOf('.'));if(li>-1){s=s.slice(0,li).replace(/[.,]/g,'')+'.'+s.slice(li+1).replace(/[.,]/g,'');}var v=parseFloat(s);return (isNaN(v)?0:(neg?-v:v));}
 function skNum(title,value,cb,opts){opts=opts||{};_skNumCb=cb;_skNumText=!!opts.text;_skNumDec=!!opts.decimal;_skNumTextCb=opts.onText||null;skq('#sk-num-title').textContent=title;const inp=skq('#sk-num-input');inp.type=opts.text?'text':(opts.decimal?'text':'tel');inp.setAttribute('inputmode',opts.text?'text':(opts.decimal?'decimal':'numeric'));inp.value=(value==null?'':String(value).trim());skModalOpen('#sk-num');setTimeout(()=>{inp.focus();try{inp.select();}catch(e){}},60);}
-function skNumOk(){const raw=skq('#sk-num-input').value;skNumClose();const cb=_skNumCb,tcb=_skNumTextCb,isText=_skNumText,isDec=_skNumDec;_skNumCb=null;_skNumTextCb=null;_skNumText=false;_skNumDec=false;if(isText){if(tcb)tcb(raw);}else if(isDec){if(cb)cb(skParseDec(raw));}else{const v=parseFloat(String(raw).replace(/[^\d.-]/g,''));if(cb)cb(isNaN(v)?0:v);}}
+function skNumOk(){const raw=skq('#sk-num-input').value;skNumClose();const cb=_skNumCb,tcb=_skNumTextCb,isText=_skNumText,isDec=_skNumDec;_skNumCb=null;_skNumTextCb=null;_skNumText=false;_skNumDec=false;if(isText){if(tcb)tcb(raw);}else if(isDec){if(cb)cb(skParseDec(raw));}else{if(cb)cb(skTien(raw));}}   /* [SN54] */
 function skNumClose(){skq('#sk-num').classList.remove('on');if(!skAnyModal())skScrim(false);}
 /* ---- Gõ số lượng trực tiếp (khỏi bấm +/− nhiều lần) ---- */
 function skNpQty(i){const it=skNp.items[i];if(!it)return;skNum('Số lượng nhập: '+it.name+' ('+it.unit+')',it.qty,function(v){if(v>0){it.qty=v;it.baseQty=Math.round(it.qty*it.ratio*1e6)/1e6;}else{skNp.items.splice(i,1);}skRenderNp();},{decimal:true});}
@@ -7589,7 +7601,7 @@ function skBind(){
   const bind=(sel,ev,fn)=>{const n=skq(sel);if(n)n.addEventListener(ev,fn);};
   bind('#sk-search','input',skRenderGrid);bind('#sk-ksearch','input',skRenderKho);bind('#sk-np-search','input',skRenderNpPick);
   bind('#sk-cash-given','input',skCashInput);bind('#sk-note','input',function(){skOrderNote=this.value;});
-  bind('#sk-np-paid','input',function(){skNp.paid=numFromStr(this.value);});bind('#sk-np-note','input',function(){skNp.note=this.value;});bind('#sk-np-sup','change',function(){skNp.supplierId=this.value;});
+  bind('#sk-np-paid','input',function(){skNp.paid=skTien(this.value);});bind('#sk-np-note','input',function(){skNp.note=this.value;});bind('#sk-np-sup','change',function(){skNp.supplierId=this.value;});
   bind('#sk-num-input','keydown',function(e){if(e.key==='Enter')skNumOk();});bind('#sk-cust-name','keydown',function(e){if(e.key==='Enter')skCustConfirm();});
   bind('#sk-rp-from','change',function(){skRpFrom=this.value;skPeriod='custom';skRenderReport();});
   bind('#sk-rp-to','change',function(){skRpTo=this.value;skPeriod='custom';skRenderReport();});
@@ -25924,6 +25936,48 @@ try{
     }catch(_){ return r0; }
   };
 }catch(e){}
+/* ═════════════ 5za) [SN54] CẬP NHẬT TRỢ LÝ CHO SN54 — 💰 TIỀN Ở BÁN HÀNG LÀM TRÒN ĐỒNG · GÕ "25.000" ĐÚNG · 🗂️ ĐƠN GIỮ KHÔNG MỞ TRÙNG ═════════════
+   SN54: (1) bán số lẻ (0,7 kg…) ⇒ tổng đơn / nợ khách làm tròn tới đồng; khách đã lỡ ghi số lẻ ở bản cũ tự về đúng khi mở sổ.
+         (2) ô giá bán, giá vốn, giá đơn vị, sửa giá, giảm giá, trả NCC, trả NCC ngay ⇒ gõ 25.000 = 25000 (trước ra 25đ).
+         (3) 2 máy bấm mở cùng 1 đơn giữ ⇒ chỉ 1 máy mở được (đang có mạng).
+   Y cách SN53: 1 bài mới đặt CUỐI KB · tìm kiếm tạm vắng bài mới ⇒ kết quả cũ y hệt; câu nói rõ đúng việc ⇒ đặt bài mới lên đầu.
+   Bài cũ chỉ thêm 1 dòng mẹo ở cuối (x.a). AI làm giúp đọc chung kho bài này (_algSearch). */
+try{
+  var w11=(function(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); return e; })({c:'bh',t:'💰 Gõ giá có dấu chấm, bán số lẻ (kg) và mở đơn giữ trên nhiều máy',
+  k:'go gia co dau cham go 25.000 ra 25 dong gia ban sai gia von sai giam gia sai sua gia sai gia ra 25d nhap gia bi sai dau cham dau phay ban so le ban theo kg can ky 0,7kg so le dong tien le khach tra du van con no 0d minh no 0d khong vao tab xong don giu mo trung ban trung hai may mo cung don giu may khac vua mo',
+  a:'<b class="snai-h">💰 Gõ giá, số lẻ và đơn giữ — bản SN54</b>'
+   +'<b>🔢 Gõ giá có dấu chấm:</b> ở màn <span class="snai-path">🛒 BÁN HÀNG</span>, các ô <b>Giá bán</b>, <b>Giá vốn</b>, <b>giá đơn vị quy đổi</b>, <b>✎ Sửa giá</b>, <b>Hỏi giá khi thêm</b>, <b>Giảm giá cả đơn</b>, <b>Trả NCC</b>, <b>Trả NCC ngay</b> nay hiểu <code>25.000</code> = <b>25.000đ</b> (y như ô số tiền ở Sổ Nợ).'
+   +'<div class="snai-warn">⚠️ Bản cũ hiểu <code>25.000</code> là <b>25đ</b>. Nếu trước đây bạn gõ có dấu chấm, vào tab <b>Kho</b> xem lại giá các món đang hiện vài chục đồng và sửa lại.</div>'
+   +'<b>⚖️ Bán số lẻ (0,7 kg, 1,3 kg…):</b> tổng đơn và số nợ ghi cho khách nay <b>làm tròn tới đồng</b>. Trước đây 0,7 kg × 23.000đ ghi nợ 16.099,99…đ; khách trả đủ 16.100đ thì vẫn nằm ở tab <b>Mình nợ</b> với số <b>0đ</b>.'
+   +'<div class="snai-ok">✅ Khách đã lỡ bị ghi số lẻ ở bản cũ: mở sổ khách đó ra (đang có mạng) là app tự đưa về số tròn, khách về đúng tab <b>✅ Xong</b>.</div>'
+   +'<b>🗂️ Đơn giữ trên nhiều máy:</b> hai máy bấm mở <b>cùng một đơn giữ</b> thì chỉ máy bấm trước mở được. Máy sau báo <b>"Đơn giữ này vừa được máy khác mở"</b> — không bán trùng, không trừ kho 2 lần.'
+   +'<div class="snai-tip">💡 Lúc <b>mất mạng</b> app không hỏi được máy chủ nên vẫn mở đơn giữ như cũ — đừng mở cùng một đơn ở 2 máy khi mất mạng.</div>'
+  });
+  var w11Sua=function(t,h){ var x=byTitle(t); if(!x) return; x.a=x.a+'<div class="snai-tip">🆕 <b>Mới:</b> '+h+'</div><button type="button" class="snai-sg" data-snaiq="'+w11.t+'">💰 Gõ giá, số lẻ, đơn giữ</button>'; };
+  w11Sua('Giữ đơn (treo đơn) và mở lại','hai máy bấm mở cùng một đơn giữ thì chỉ máy bấm trước mở được, máy sau được báo — không bán trùng (khi đang có mạng).');
+  w11Sua('Giảm giá cả đơn hàng','gõ <code>10.000</code> là giảm 10.000đ (bản cũ hiểu thành 10đ).');
+  w11Sua('Hỏi giá khi thêm — bán giá linh hoạt','gõ giá có dấu chấm như <code>25.000</code> app hiểu đúng 25.000đ.');
+  w11Sua('Thêm sản phẩm mới vào kho','ô Giá bán, Giá vốn, giá đơn vị quy đổi hiểu <code>25.000</code> = 25.000đ. Bản cũ hiểu là 25đ — món nào đang có giá vài chục đồng thì sửa lại.');
+  w11Sua('4 tab Tất cả / Khách nợ / Mình nợ / Xong','khách bán theo kg bị ghi số lẻ ở bản cũ (hiện "Mình nợ 0đ") nay về đúng tab ✅ Xong.');
+  w11Sua('Module Cân ký & giá theo bậc số lượng','bán số lẻ (0,7 kg…) thì tổng đơn và số nợ làm tròn tới đồng.');
+  try{ var w11Moi=byTitle('Có gì mới trong app? (tính năng vừa thêm)'); if(w11Moi){ var a11=w11Moi.a; a11=a11.replace('<ul>\n<li>','<ul>\n<li><b>💰 Bán hàng: gõ giá 25.000 đúng · bán số lẻ tròn đồng · đơn giữ không mở trùng</b> — ô giá / giảm giá / trả NCC hiểu dấu chấm, bán 0,7 kg không còn ghi nợ lẻ, 2 máy không mở trùng 1 đơn giữ.</li>\n<li>'); var i11=a11.indexOf('<button type="button" class="snai-sg"'); if(i11>0) a11=a11.slice(0,i11)+'<button type="button" class="snai-sg" data-snaiq="'+w11.t+'">💰 Gõ giá, số lẻ, đơn giữ</button>\n'+a11.slice(i11); w11Moi.a=a11; } }catch(_){}
+  if(CTX&&CTX.sell&&CTX.sell.q.indexOf(w11.t)<0) CTX.sell.q.push(w11.t);
+  var W11_LUAT=/(^| )(25 ?000 ra 25|ra 25 dong|gia ra 25|gia bi sai|go gia|dau cham|giam gia sai|nhap gia sai|ban so le|tien le|minh no 0|no 0d|khong vao tab xong|mo trung|ban trung|don giu bi trung)( |$)/;
+  var w11Vang=function(f){ var j=KB.indexOf(w11); if(j<0) return f(); KB.splice(j,1); try{ return f(); }finally{ KB.splice(j,0,w11); } };
+  if(typeof _algSearch==='function'){ var _w11Goc=_algSearch; _algSearch=function(q){ return w11Vang(function(){ return _w11Goc(q); }); }; }
+  var _w11Search=search;
+  search=function(q){
+    var r0=w11Vang(function(){ return _w11Search(q); });
+    try{
+      var s=String(q==null?'':q), x=byTitle(s.trim());
+      if(x&&x!==w11) return r0;
+      if(!x&&!W11_LUAT.test(nrm(s))) return r0;
+      r0=r0||[];
+      var top=r0[0]?r0[0].s:10;
+      return [{e:w11,s:top+1,h:1}].concat(r0.filter(function(r){ return r.e!==w11; })).slice(0,6);
+    }catch(_){ return r0; }
+  };
+}catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
@@ -28043,7 +28097,7 @@ if (window.__RMT_READY__) return; window.__RMT_READY__ = true;
 try{
 
 /* ĐỔI CHUỖI NÀY CHO TRÙNG APP_BUILD MỖI LẦN DEPLOY (chỉ để hiện ở bảng quản trị) */
-var BUILD = '2026-12-17-SN53';
+var BUILD = '2026-12-19-SN54';
 var NHIP   = 6*3600*1000;          /* báo về tối đa 6 giờ 1 lần — khỏi tốn lượt ghi */
 var KEY_HB = 'rmt_hb_v2';          /* [QT7] nhịp báo về tính RIÊNG từng tài khoản (bản v1 tính chung cả máy) */
 var KEY_XEM= 'rmt_xem_v1';
@@ -36971,6 +37025,7 @@ function ganKhoa(){
 function ganDangNhap(){
   try{
     var box = document.querySelector('#auth-screen .auth-box'); if(!box || box.querySelector('[data-xtk="dn"]')) return;
+    if(!document.getElementById('xtk-dn-css')){ var st0 = document.createElement('style'); st0.id = 'xtk-dn-css'; st0.textContent = '.xtk-dn{text-align:center;margin-top:16px}.xtk-dn button{background:none;border:none;color:#9aa0a6;text-decoration:underline;font-size:.8em;cursor:pointer;padding:6px}'; document.head.appendChild(st0); }   /* [SN54] kiểu chữ nhỏ có ngay, không chờ mở bảng Xoá */
     var d = document.createElement('div'); d.className = 'xtk-dn';
     d.innerHTML = '<button type="button" data-xtk="dn">🗑️ Xóa tài khoản</button>';
     d.querySelector('button').addEventListener('click', function(){ mo('cdn'); });
@@ -45164,7 +45219,7 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, doc, setDoc, writeBatch, onSnapshot, serverTimestamp, increment, Bytes } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 (function(){
 "use strict";
-const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-17-SN53", ver:"GTT3" };
+const GT = { app:"sono", fbTen:"[DEFAULT]", buildMac:"2026-12-19-SN54", ver:"GTT3" };
 if (window.__GTT__) return;
 const API = window.__GTT__ = { ver: GT.ver, app: GT.app };
 const PROJ = "so-no-cc57a";
