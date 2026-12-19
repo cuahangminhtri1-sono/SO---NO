@@ -382,7 +382,7 @@
 <div id="auth-screen">
   <div class="auth-box">
     <h1>📒 Sổ Nợ</h1>
-    <p>Quản lý công nợ</p>
+    <p>Ghi nợ · Bán hàng · Kho · Báo cáo</p>
     <input type="email" id="email-input" placeholder="Email" autocomplete="email">
     <input type="password" id="pass-input" placeholder="Mật khẩu" autocomplete="current-password">
     <div style="text-align:right;margin:-6px 0 10px"><span onclick="doForgot()" style="color:var(--primary);font-size:0.85em;cursor:pointer;text-decoration:underline">Quên mật khẩu?</span></div>
@@ -430,6 +430,7 @@
       <button class="tab-btn" id="tab-iowe" onclick="setTab('iowe')">Mình nợ</button>
       <button class="tab-btn" id="tab-clear" onclick="setTab('clear')">Xong</button>
     </div>
+    <div class="gd-xep" id="gd-xep">Xếp: <button type="button" data-x="no" onclick="gdXep('no')">Nợ nhiều trước</button><button type="button" data-x="ten" onclick="gdXep('ten')">Tên A–Z</button></div>
     <div id="customer-list"><div class="loading">Đang tải...</div></div>
   </div>
 </div>
@@ -616,20 +617,23 @@
     <div class="xtop-bar"><button type="button" class="xtop-btn" onclick="closeModal('modal-detail')" aria-label="Đóng" title="Đóng"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
     <h2 id="detail-name">Chi tiết</h2>
     <div id="detail-info" style="font-size:0.85em;color:#6b7280;margin-bottom:12px"></div>
-    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-      <button class="btn-save" style="flex:1;padding:10px" onclick="openTx('mua')">🛒 Mua</button>
-      <button class="btn-save" style="flex:1;padding:10px;background:#2980b9" onclick="openTx('tra')">💰 Trả</button>
-      <button class="btn-share" onclick="generateShareLink()">📤 Chia sẻ</button>
-      <button class="btn-share" onclick="openSignatures()">✍️ Chữ ký</button>
-      <button class="btn-share" id="hdg-nut" onclick="hdgMo()">📝 Hợp đồng</button>
-      <button class="btn-share" onclick="snOpenPrint()">🖨️ In A4/A5</button>
-      <button class="btn-share sn-editonly" onclick="openEditCust()">✏️ Sửa tên</button>
-      <button class="btn-danger" onclick="deleteCustomer()">🗑</button>
+    <!-- [GD56] số nợ lên đầu · 2 nút chính lớn · các nút phụ cùng 1 kiểu -->
+    <div class="gd-no-the" id="gd-debt-card">
+      <span id="detail-debt-label">Công nợ:</span> <span id="detail-debt"></span>
     </div>
-    <div style="font-size:.74em;color:#6b7280;margin:-4px 0 8px;line-height:1.4">🛒 Khách mua: nợ tăng. &nbsp;💰 Khách trả: nợ giảm. Khi khách trả dư, số dư tự chuyển sang <b style="color:#1d4ed8">Mình nợ khách</b>.</div>
-    <div style="font-weight:600;font-size:0.9em;margin-bottom:6px">
-      <span id="detail-debt-label">Công nợ:</span> <span id="detail-debt" style="font-size:1.1em"></span>
+    <div class="gd-hd-chinh">
+      <button class="btn-save gd-mua" onclick="openTx('mua')">🛒 Mua<small>khách lấy hàng · nợ tăng</small></button>
+      <button class="btn-save gd-tra" onclick="openTx('tra')">💰 Trả<small>khách trả tiền · nợ giảm</small></button>
     </div>
+    <div class="gd-hd-phu">
+      <button class="btn-share" onclick="generateShareLink()"><i>📤</i>Chia sẻ</button>
+      <button class="btn-share" onclick="snOpenPrint()"><i>🖨️</i>In A4/A5</button>
+      <button class="btn-share" onclick="openSignatures()"><i>✍️</i>Chữ ký</button>
+      <button class="btn-share" id="hdg-nut" onclick="hdgMo()"><i>📝</i>Hợp đồng</button>
+      <button class="btn-share sn-editonly" onclick="openEditCust()"><i>✏️</i>Sửa tên</button>
+      <button class="btn-danger" onclick="deleteCustomer()"><i>🗑</i>Xoá khách</button>
+    </div>
+    <div class="gd-goi-y">Khi khách trả dư, số dư tự chuyển sang <b style="color:#1d4ed8">Mình nợ khách</b>.</div>
     <button id="rem-toggle-btn" onclick="toggleCustRemind()" style="width:100%;border:none;border-radius:8px;padding:9px;font-size:.86em;font-weight:600;cursor:pointer;margin-bottom:10px;background:#e8f5ee;color:#0f7a3d">🔔 Đang nhắc khách này — tắt nhắc</button>
     <div class="tx-edit-hint">✏️ Bấm vào một giao dịch để sửa lại</div>
     <div class="tx-list" id="tx-list"><div class="loading">Đang tải...</div></div>
@@ -758,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-19-SN55"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-20-SN56"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -2862,17 +2866,27 @@ window.renderList=()=>{
   if(currentTab==='debt')list=list.filter(c=>_nr(c)>0);
   if(currentTab==='iowe')list=list.filter(c=>_nr(c)<0);
   if(currentTab==='clear')list=list.filter(c=>_nr(c)===0);
+  /* [GD56] xếp: nợ nhiều trước (mặc định) hoặc tên A–Z — chỉ đổi thứ tự hiện, không đổi dữ liệu */
+  const _xep=gdXepLay();
+  try{document.querySelectorAll('#gd-xep [data-x]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-x')===_xep));}catch(e){}
+  if(_xep==='no')list=list.slice().sort((a,b)=>(Math.abs(_nr(b))-Math.abs(_nr(a)))||String(a.name||'').localeCompare(String(b.name||''),'vi'));
   const el=document.getElementById('customer-list');
   if(!list.length){el.innerHTML='<div class="empty">Không có khách hàng nào</div>';return;}
   el.innerHTML=list.map(c=>`
     <div class="customer-card ${_nr(c)>0?'has-debt':(_nr(c)<0?'owe-cust':'')}" onclick="openDetail('${c.id}')">
-      <div class="cust-row">
-        <div class="cust-name">${escHtml(c.name)}${_nr(c)>0?`<span class="debt-badge">${fmt(_nr(c))}</span>`:(_nr(c)<0?`<span class="debt-badge i-owe">Mình nợ ${fmt(-_nr(c))}</span>`:'')}</div>
-        <div class="cust-debt ${_nr(c)>0?'':(_nr(c)<0?'i-owe':'zero')}">${_nr(c)>0?fmt(_nr(c)):(_nr(c)<0?fmt(-_nr(c)):'✅ Xong')}</div>
+      <div class="gd-ava" style="background:${gdMau(c.name)}">${escHtml(gdChu(c.name))}</div>
+      <div class="gd-mid">
+        <div class="cust-name">${escHtml(c.name)}</div>
+        <div class="cust-meta">${escHtml([c.phone,c.address].filter(Boolean).join(' · '))||'&nbsp;'}</div>
       </div>
-      <div class="cust-meta">${escHtml([c.phone,c.address].filter(Boolean).join(' · '))}</div>
+      <div class="cust-debt ${_nr(c)>0?'':(_nr(c)<0?'i-owe':'zero')}">${_nr(c)>0?fmt(_nr(c)):(_nr(c)<0?`<small>Mình nợ</small>${fmt(-_nr(c))}`:'✅ Xong')}</div>
     </div>`).join('');
 };
+/* [GD56] chữ cái đầu + màu cố định theo tên (bỏ chữ Anh/Chị/Cô/Chú… để lấy đúng tên gọi) */
+function gdChu(n){n=String(n||'').trim();const w=n.split(/\s+/).filter(Boolean);const BO=/^(anh|chị|chi|cô|co|chú|chu|bác|bac|em|ông|ong|bà|ba|dì|di|cậu|cau|mợ|mo|thím|thim|a|c|e|o)$/i;let t=w.find((x,i)=>!(BO.test(x)&&i<w.length-1))||w[0]||'?';t=t.replace(/^[^\p{L}\p{N}]+/u,'');return (t.charAt(0)||'?').toUpperCase();}
+function gdMau(n){const P=['#e07a5f','#3d85c6','#8e7cc3','#e69138','#6aa84f','#c27ba0','#45818e','#cc4125','#3c78d8','#a07b2c'];let h=0;n=String(n||'');for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return P[h%P.length];}
+function gdXepLay(){try{return localStorage.getItem('gd_sn_xep')==='ten'?'ten':'no';}catch(e){return 'no';}}
+window.gdXep=x=>{try{localStorage.setItem('gd_sn_xep',x==='ten'?'ten':'no');}catch(e){}renderList();};
 
 // ── EXPORT EXCEL ──
 window.exportExcel=async()=>{
@@ -3878,6 +3892,7 @@ function setDetailDebt(bal){
   if(bal>0){el.textContent=fmt(bal);el.style.color='#c0392b';if(lb)lb.textContent='Khách nợ mình:';}
   else if(bal<0){el.textContent=fmt(-bal);el.style.color='#1d4ed8';if(lb)lb.textContent='Mình nợ khách:';}
   else{el.textContent='✅ Đã xong';el.style.color='#1a6b3c';if(lb)lb.textContent='Công nợ:';}
+  try{const cd=document.getElementById('gd-debt-card');if(cd)cd.setAttribute('data-st',bal>0?'no':(bal<0?'mnk':'xong'));}catch(e){}   /* [GD56] */
 }
 function applyDebtLocal(custId,newDebt){const c=customers.find(x=>x.id===custId);if(c)c.debt=newDebt;if(currentCustomerId===custId){setDetailDebt(newDebt);}}
 function healDebt(custId,allowWrite){try{
@@ -4805,7 +4820,7 @@ function hdgNut(){
   try{
     var b=hdg$('hdg-nut'); if(!b) return;
     var c=(customers||[]).find(function(x){ return x.id===currentCustomerId; }),hd=c&&c.hopDong;
-    b.textContent='📝 Hợp đồng'+((hd&&hd.id)?(hdgDaKyB(c)?' ✅':' ⏳'):'');
+    b.innerHTML='<i>📝</i>Hợp đồng'+((hd&&hd.id)?(hdgDaKyB(c)?' ✅':' ⏳'):'');   /* [GD56] giữ ô biểu tượng */
   }catch(e){}
 }
 (function(){
@@ -5970,8 +5985,9 @@ function skSellScore(p,toks){   /* 0 = không khớp · càng cao càng giống 
 function skByName(a,b){return (a.name||'').localeCompare(b.name||'','vi');}
 function skCatsVi(){return skCats().sort(function(a,b){return a.localeCompare(b,'vi');});}   /* nhóm xếp A→Z kiểu tiếng Việt ("Bánh kẹo" trước "Bia") */
 function skTileHtml(p,grp){const o=(p.stock||0)<=0,lo=!o&&(p.stock||0)<=(p.minStock||0);const multi=(p.units||[]).length>0;
-  return '<button class="sk-tile'+(o?' out':'')+'" data-act="cart-add" data-id="'+p.id+'"'+((o&&!SK_ALLOW_NEGATIVE_STOCK)?' disabled':'')+'>'+(p.image?'<img class="sk-tile-img" src="'+escHtml(p.image)+'" loading="lazy">':'')+'<div class="sk-tile-name">'+escHtml(p.name)+'</div>'+((grp&&p.category)?'<div class="sk-tile-grp">🗂️ '+escHtml(p.category)+'</div>':'')+'<div class="sk-tile-price">'+fmt(p.price||0)+(multi?'<span class="sk-tile-u">+đv</span>':'')+'</div><div class="sk-tile-stock'+(lo?' warn':'')+(o?' danger':'')+'">Tồn '+skN(p.stock||0)+' '+escHtml(p.baseUnit||'')+'</div></button>';
+  return '<button class="sk-tile'+(o?' out':'')+'" data-act="cart-add" data-id="'+p.id+'"'+((o&&!SK_ALLOW_NEGATIVE_STOCK)?' disabled':'')+'>'+(p.image?'<img class="sk-tile-img" src="'+escHtml(p.image)+'" loading="lazy">':gdTileAva(p.name))+'<div class="sk-tile-name">'+escHtml(p.name)+'</div>'+((grp&&p.category)?'<div class="sk-tile-grp">🗂️ '+escHtml(p.category)+'</div>':'')+'<div class="sk-tile-price">'+fmt(p.price||0)+(multi?'<span class="sk-tile-u">+đv</span>':'')+'</div><div class="sk-tile-stock'+(lo?' warn':'')+(o?' danger':'')+'">Tồn '+skN(p.stock||0)+' '+escHtml(p.baseUnit||'')+'</div></button>';
 }
+function gdTileAva(n){n=String(n||'').trim();let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;const hue=[150,200,25,265,45,330,185,10][h%8];return '<div class="sk-tile-ava" style="background:hsl('+hue+',60%,92%);color:hsl('+hue+',45%,32%)">'+escHtml((n.replace(/^[^\p{L}\p{N}]+/u,'').charAt(0)||'?').toUpperCase())+'</div>';}   /* [GD56] */
 function skRenderSellCats(cats,cnt,nKhac,nHay,cat){
   const el=skq('#sk-sellcats');if(!el)return;
   const canEdit=skRoleCan('invedit');
@@ -6296,8 +6312,12 @@ function skRenderCart(){
   else body.innerHTML=skCart.map(i=>'<div class="sk-cl"><div class="sk-cl-main"><div class="sk-cl-name">'+escHtml(i.name)+' <span class="sk-mut">'+escHtml(i.unit)+'</span></div><button class="sk-cl-price" data-act="cart-price" data-key="'+i.key+'">'+fmt(i.price)+' ✎</button></div><div class="sk-qbox"><button data-act="cart-dec" data-key="'+i.key+'">−</button><button class="sk-qnum" data-act="cart-qty" data-key="'+i.key+'">'+skN(i.qty)+'</button><button data-act="cart-inc" data-key="'+i.key+'">+</button></div><div class="sk-cl-sum">'+fmt(i.price*i.qty)+'</div><button class="sk-cl-del" data-act="cart-del" data-key="'+i.key+'">✕</button></div>').join('');
   skq('#sk-sub').textContent=fmt(t.sub);skq('#sk-disc').textContent=t.disc>0?('− '+fmt(t.disc)):'Thêm giảm giá';skq('#sk-grand').textContent=fmt(t.total);
   skqa('#sk-cart-sheet .sk-pay').forEach(b=>b.disabled=!skCart.length);
+  try{gdBenPhai(count);}catch(e){}   /* [GD56] */
 }
-function skOpenCart(){if(!skCart.length){toast('Giỏ đang trống');return;}skq('#sk-cart-sheet').classList.add('on');skScrim(true);}
+/* [GD56] màn rộng (máy tính ≥1100px) + đang ở tab Bán + giỏ có hàng ⇒ giỏ nằm cố định bên phải, không cần bấm thanh xanh */
+function gdBenPhai(n){const ps=skq('#pos-screen');if(!ps)return;const on=!!(window.matchMedia&&window.matchMedia('(min-width:1100px)').matches)&&skView==='sell'&&n>0;const was=ps.classList.contains('gd-ben');ps.classList.toggle('gd-ben',on);if(on){const tp=skq('#pos-screen .sk-top');const b=tp?Math.round(tp.getBoundingClientRect().bottom):64;ps.style.setProperty('--gd-ben-top',(b>0?b:64)+'px');}else if(was){const sh=skq('#sk-cart-sheet');if(sh&&sh.classList.contains('on')&&!skAnyModal()){}}}
+window.addEventListener('resize',function(){try{if(typeof skCart!=='undefined')gdBenPhai(skCart.reduce((s,i)=>s+i.qty,0));}catch(e){}});
+function skOpenCart(){if(!skCart.length){toast('Giỏ đang trống');return;}try{const _ps=skq('#pos-screen');if(_ps&&_ps.classList.contains('gd-ben'))return;}catch(e){}   /* [GD56] giỏ đã nằm sẵn bên phải */skq('#sk-cart-sheet').classList.add('on');skScrim(true);}
 function skCloseCart(){skq('#sk-cart-sheet').classList.remove('on');if(!skAnyModal())skScrim(false);}
 function skAddMore(){skCloseCart();toast('🛒 Đơn được giữ nguyên — chọn thêm hàng rồi bấm nút giỏ để mở lại & thanh toán');}
 function skEditDiscount(){skNum('Giảm giá cả đơn (đồng)',skDiscount||0,v=>{skDiscount=Math.max(0,v);skRenderCart();});}
@@ -6793,7 +6813,9 @@ function skPaySupplier(id){const s=skSuppliers.find(x=>x.id===id);if(!s)return;s
 
 /* ---- THANH TOÁN ---- */
 function skQRUrl(total){if(!skShopBank||!skShopBank.bin||!skShopBank.account)return null;return 'https://img.vietqr.io/image/'+skShopBank.bin+'-'+skShopBank.account+'-compact2.png?amount='+Math.round(total)+'&addInfo='+encodeURIComponent('chuyen tien')+'&accountName='+encodeURIComponent(skShopBank.accName||'');}
-function skPayCash(){if(!skCart.length)return;const t=skCartTotals();skq('#sk-cash-total').textContent=fmt(t.total);skq('#sk-cash-given').value='';skq('#sk-cash-change').textContent='—';skModalOpen('#sk-pay-cash');setTimeout(()=>skq('#sk-cash-given').focus(),60);}
+function skPayCash(){if(!skCart.length)return;const t=skCartTotals();skq('#sk-cash-total').textContent=fmt(t.total);skq('#sk-cash-given').value='';skq('#sk-cash-change').textContent='—';try{gdTienNhanh(t.total);}catch(e){}skModalOpen('#sk-pay-cash');setTimeout(()=>skq('#sk-cash-given').focus(),60);}
+/* [GD56] nút bấm nhanh số tiền khách đưa: Đủ tiền + các tờ tròn kế trên — chỉ điền ô Khách đưa, không tự hoàn tất */
+function gdTienNhanh(tot){const box=skq('#gd-nhanh');if(!box)return;tot=Math.round(Number(tot)||0);if(tot<=0){box.innerHTML='';return;}const S=[];const add=v=>{v=Math.round(v);if(v>tot&&S.indexOf(v)<0&&S.length<2)S.push(v);};[10000,20000,50000,100000,500000,1000000].forEach(m=>add(Math.ceil(tot/m)*m));const b=[['du',tot,'Đủ '+fmt(tot)]].concat(S.map(v=>['',v,fmt(v)]));box.innerHTML=b.map(x=>'<button type="button" class="'+x[0]+'" data-gdv="'+x[1]+'">'+x[2]+'</button>').join('');box.querySelectorAll('button').forEach(bt=>bt.onclick=function(e){e.preventDefault();e.stopPropagation();const i=skq('#sk-cash-given');if(!i)return;i.value=String(this.getAttribute('data-gdv'));try{i.dispatchEvent(new Event('input',{bubbles:true}));}catch(_){skCashInput();}});}
 function skCashInput(){const t=skCartTotals();const g=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;const ch=g-t.total;const el=skq('#sk-cash-change');el.textContent=g?(ch>=0?'Thối lại '+fmt(ch):'Còn thiếu '+fmt(-ch)):'—';el.className='sk-change '+(g&&ch<0?'neg':'pos');}
 function skCashConfirm(){const t=skCartTotals();const _g0=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;if(_g0>0&&_g0<t.total){toast('⚠️ Khách đưa '+fmt(_g0)+' — còn thiếu '+fmt(t.total-_g0)+'. Gõ lại số tiền khách đưa (đưa vừa đủ thì để trống).');return;}const g=_g0||t.total;skCloseModal('#sk-pay-cash');   /* [SN44] khách đưa THIẾU ⇒ không chốt đơn (trước vẫn lưu như đã thu đủ, tới chốt ca mới lộ) */skFinalize('cash',{paid:g,change:g-t.total});}
 function skPayQR(){if(!skCart.length)return;const t=skCartTotals();const url=skQRUrl(t.total);const img=skq('#sk-qr-img');if(url){img.src=url;img.style.display='';skq('#sk-qr-msg').textContent='';}else{img.style.display='none';skq('#sk-qr-msg').innerHTML='Chưa cấu hình ngân hàng. Vào ⚙️ → “Cấu hình nhận tiền”.';}skq('#sk-qr-total').textContent=fmt(t.total);skModalOpen('#sk-pay-qr');}
@@ -14064,7 +14086,7 @@ M.on('boot',function(){
   </div>
 
   <!-- PAY CASH -->
-  <div id="sk-pay-cash" class="sk-modal"><div class="sk-card"><h3>Thu tiền mặt</h3><div class="sk-cash-total">Tổng đơn: <b id="sk-cash-total">0đ</b></div><label class="sk-fld">Khách đưa<input id="sk-cash-given" class="sk-inp" inputmode="numeric" placeholder="0"></label><div id="sk-cash-change" class="sk-change">—</div><div class="sk-card-acts"><button class="sk-btn ghost" data-act="modal-close" data-target="#sk-pay-cash">Hủy</button><span style="flex:1"></span><button class="sk-btn green" data-act="cash-ok">Hoàn tất</button></div></div></div>
+  <div id="sk-pay-cash" class="sk-modal"><div class="sk-card"><h3>Thu tiền mặt</h3><div class="sk-cash-total">Tổng đơn: <b id="sk-cash-total">0đ</b></div><label class="sk-fld">Khách đưa<input id="sk-cash-given" class="sk-inp" inputmode="numeric" placeholder="0"></label><div id="gd-nhanh" class="gd-nhanh"></div><div id="sk-cash-change" class="sk-change">—</div><div class="sk-card-acts"><button class="sk-btn ghost" data-act="modal-close" data-target="#sk-pay-cash">Hủy</button><span style="flex:1"></span><button class="sk-btn green" data-act="cash-ok">Hoàn tất</button></div></div></div>
 
   <!-- PAY QR -->
   <div id="sk-pay-qr" class="sk-modal"><div class="sk-card"><h3>Chuyển khoản VietQR</h3><div class="sk-qr-total">Số tiền: <b id="sk-qr-total">0đ</b></div><div class="sk-qr-imgwrap"><img id="sk-qr-img" alt="VietQR" style="display:none"><div id="sk-qr-msg" class="sk-qr-msg"></div></div><div class="sk-card-acts"><button class="sk-btn ghost" data-act="modal-close" data-target="#sk-pay-qr">Hủy</button><span style="flex:1"></span><button class="sk-btn blue" data-act="qr-ok">Khách đã CK</button></div></div></div>
@@ -23712,6 +23734,7 @@ function ktSosPlace(){
   var V=ktVis(),W=V.w,H=V.h,X=V.l,Y=V.t,sf=ktSafe();
   ktSos.style.left='-9999px'; ktSos.style.top='0px';
   var w=ktSos.offsetWidth||124,h=ktSos.offsetHeight||36,y0=Math.round(Y+sf.t+8);
+  try{ var hb=0; ['#snbh-topbar','#snbh-posnav','#pos-screen .sk-top'].forEach(function(s){ var e=document.querySelector(s); if(e){ var r=e.getBoundingClientRect(); if(r.height>0&&r.top<80&&r.bottom>hb) hb=r.bottom; } }); if(hb>0&&hb<H*0.3) y0=Math.max(y0,Math.round(Y+hb+8)); }catch(e){}   /* [GD56] */
   var C=[[Math.round(X+(W-w)/2),y0],[Math.round(X+8),y0],[Math.round(X+W-w-8),y0],[Math.round(X),Math.round(Y+H*0.42)],[Math.round(X+8),Math.round(Y+H-h-sf.b-12)],[Math.round(X+W-w-8),Math.round(Y+H-h-sf.b-12)]];
   var pk=C[0];
   for(var i=0;i<C.length;i++){ if(ktFree(C[i][0],C[i][1],w,h)){ pk=C[i]; break; } }
@@ -26024,6 +26047,54 @@ try{
     }catch(_){ return r0; }
   };
 }catch(e){}
+/* ═════════════ 5zc) [SN56] CẬP NHẬT TRỢ LÝ — GIAO DIỆN MỚI (khối [GD56]) ═════════════
+   SN56: màn Sổ Nợ gọn đẹp (chữ cái đầu tên, mỗi khách 1 con số, nút Xếp: Nợ nhiều trước / Tên A–Z) ·
+         trang từng khách (số nợ to trên đầu, 2 nút Mua/Trả lớn, 6 nút nhỏ cùng kiểu, nút 🗑 Xoá khách) ·
+         Thu tiền mặt có nút bấm nhanh số tiền · máy tính màn rộng: giỏ hàng nằm sẵn bên phải, Sổ Nợ 2 cột ·
+         nút 🆘 nằm ngay dưới thanh xanh · Cố vấn ghi "món nên nhập sớm".
+   Y cách SN55: 1 bài mới đặt CUỐI KB · tìm kiếm tạm vắng bài mới ⇒ kết quả cũ y hệt; câu nói rõ đúng việc ⇒ đặt bài mới lên đầu.
+   Bài cũ chỉ thêm 1 dòng mẹo ở cuối (x.a). AI làm giúp đọc chung kho bài này (_algSearch). */
+try{
+  var w13=(function(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); return e; })({c:'sn',t:'Giao diện mới: xếp khách, trang khách, tiền nhanh, máy tính',
+  k:'giao dien moi man hinh moi doi giao dien xep khach no nhieu truoc ten a z sap xep danh sach chu cai dau vong tron mau trang khach nut mua nut tra so no to xoa khach tien nhanh du tien nut so tien khach dua may tinh de ban laptop pc man hinh rong gio hang ben phai 2 cot nut keo chi toi o dau mon nen nhap som',
+  a:'<b class="snai-h">✨ Giao diện mới (bản SN56)</b>'
+   +'<b>📒 Màn Sổ Nợ:</b><ul>'
+   +'<li>Mỗi khách có <b>vòng tròn chữ cái đầu tên</b> và <b>1 con số nợ</b> bên phải cho dễ nhìn.</li>'
+   +'<li>Dưới 4 tab có hàng <b>Xếp:</b> — <b>Nợ nhiều trước</b> (khách nợ nhiều nhất lên đầu) hoặc <b>Tên A–Z</b>. Bấm 1 lần, máy nhớ cho lần sau.</li>'
+   +'<li>3 ô Khách hàng / Khách nợ mình / Mình nợ khách gom lại 1 thẻ trắng.</li></ul>'
+   +'<b>👤 Trang từng khách:</b> số nợ hiện <b>to ngay trên đầu</b> (đỏ = khách nợ mình, xanh dương = mình nợ khách, xanh lá = đã xong). Dưới đó là 2 nút lớn <b>🛒 Mua</b> và <b>💰 Trả</b>, rồi 6 nút nhỏ: Chia sẻ · In A4/A5 · Chữ ký · Hợp đồng · Sửa tên · <b>🗑 Xoá khách</b>.'
+   +'<b>💵 Thu tiền mặt:</b> dưới ô <b>Khách đưa</b> có nút bấm nhanh — <b>Đủ …đ</b> (khách đưa vừa đủ) và các số tròn như 500.000đ, 1.000.000đ. Bấm là điền số, app tự tính tiền thối; vẫn bấm <b>Hoàn tất</b> như cũ.'
+   +'<b>💻 Dùng trên máy tính:</b> màn Sổ Nợ chia <b>2 cột</b> khách. Ở tab Bán, khi giỏ có hàng thì <b>giỏ nằm sẵn bên phải</b> — bấm Tiền mặt / VietQR / Ghi nợ ngay đó, không cần bấm thanh xanh.'
+   +'<b>🆘 Kẹt? Chỉ tôi:</b> nút cam giờ nằm <b>ngay dưới thanh xanh trên cùng</b>, không che chữ nữa.'
+   +'<div class="snai-tip">💡 Tab Cố vấn ghi <b>món nên nhập sớm</b> (tính theo tốc độ bán) — khác ô <b>sắp hết</b> ở tab Kho (tính theo tồn tối thiểu bạn đặt).</div>'
+   +'<div class="snai-ok">✅ Chỉ đổi cách trình bày. Nợ, đơn hàng, kho, báo cáo giữ y nguyên. Không cần sửa Rules.</div>'
+  });
+  var w13Sua=function(t,h){ var x=byTitle(t); if(!x) return; x.a=x.a+'<div class="snai-tip">🆕 <b>Mới:</b> '+h+'</div><button type="button" class="snai-sg" data-snaiq="'+w13.t+'">✨ Giao diện mới</button>'; };
+  w13Sua('4 tab Tất cả / Khách nợ / Mình nợ / Xong','dưới 4 tab có hàng <b>Xếp:</b> — <b>Nợ nhiều trước</b> hoặc <b>Tên A–Z</b>.');
+  w13Sua('Xóa khách hàng','nút xoá nay ghi rõ <b>🗑 Xoá khách</b>, nằm ở hàng nút nhỏ (ô cuối, viền đỏ) trên trang chi tiết.');
+  w13Sua('Ghi khách mua hàng (ghi nợ)','trang khách có 2 nút lớn: <b>🛒 Mua</b> (đỏ) và <b>💰 Trả</b> (xanh), số nợ hiện to ngay trên đầu.');
+  w13Sua('Thanh toán tiền mặt & tính tiền thối','dưới ô <b>Khách đưa</b> có nút bấm nhanh <b>Đủ …đ</b> và số tròn (500.000đ, 1.000.000đ).');
+  w13Sua('🆘 Đang kẹt, không biết làm tiếp — trợ lý chỉ ngay tại chỗ','nút cam <b>🆘 Kẹt? Chỉ tôi</b> nằm <b>ngay dưới thanh xanh trên cùng</b>.');
+  w13Sua('Dự báo sắp hết hàng và hàng nằm im','ô ở trang Tổng quan nay ghi <b>món nên nhập sớm</b> (theo tốc độ bán), khác ô <b>sắp hết</b> ở tab Kho (theo tồn tối thiểu).');
+  w13Sua('Chuyển qua lại giữa Sổ Nợ và Bán hàng','trên máy tính, ở tab Bán, giỏ hàng nằm sẵn <b>bên phải</b> khi có hàng.');
+  try{ var w13Moi=byTitle('Có gì mới trong app? (tính năng vừa thêm)'); if(w13Moi){ var a13=w13Moi.a; a13=a13.replace('<ul>\n<li>','<ul>\n<li><b>✨ Giao diện mới</b> — Sổ Nợ gọn hơn (xếp nợ nhiều trước), trang khách số nợ to, nút tiền nhanh khi thu tiền mặt, máy tính: giỏ hàng bên phải.</li>\n<li>'); if(a13===w13Moi.a) a13=a13+'<div class="snai-tip">🆕 <b>Giao diện mới</b> — Sổ Nợ gọn hơn, trang khách số nợ to, nút tiền nhanh, máy tính: giỏ bên phải.</div>'; w13Moi.a=a13+'<button type="button" class="snai-sg" data-snaiq="'+w13.t+'">✨ Giao diện mới</button>'; } }catch(_){}
+  if(CTX&&CTX.sono&&CTX.sono.q&&CTX.sono.q.indexOf(w13.t)<0) CTX.sono.q.push(w13.t);
+  var W13_LUAT=/(^| )(giao dien moi|doi giao dien|xep (khach|danh sach)|sap xep (khach|danh sach)|no nhieu truoc|ten a z|chu cai dau|tien nhanh|nut (so )?tien nhanh|du tien|gio (hang )?ben phai|may tinh de ban|laptop|man hinh rong|2 cot|mon nen nhap som|xoa khach o dau|nut xoa khach)( |$)/;
+  var w13Vang=function(f){ var j=KB.indexOf(w13); if(j<0) return f(); KB.splice(j,1); try{ return f(); }finally{ KB.splice(j,0,w13); } };
+  if(typeof _algSearch==='function'){ var _w13Goc=_algSearch; _algSearch=function(q){ return w13Vang(function(){ return _w13Goc(q); }); }; }
+  var _w13Search=search;
+  search=function(q){
+    var r0=w13Vang(function(){ return _w13Search(q); });
+    try{
+      var s=String(q==null?'':q), x=byTitle(s.trim());
+      if(x&&x!==w13) return r0;
+      if(!x&&!W13_LUAT.test(nrm(s))) return r0;
+      r0=r0||[];
+      var top=r0[0]?r0[0].s:10;
+      return [{e:w13,s:top+1,h:1}].concat(r0.filter(function(r){ return r.e!==w13; })).slice(0,6);
+    }catch(_){ return r0; }
+  };
+}catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
@@ -26938,7 +27009,7 @@ function renderHome(){
   var needN=0;
   if(DEBTROWS) for(var i=0;i<DEBTROWS.length;i++) if(DEBTROWS[i].risk>=CFG.riskMid) needN++;
   h+='<div class="aib-kpi">'
-    +'<div><b>'+fc.low.length+'</b><span>mặt hàng<br>sắp hết</span></div>'
+    +'<div><b>'+fc.low.length+'</b><span>món nên<br>nhập sớm</span></div>'
     +'<div><b>'+(DEBTROWS?needN:'—')+'</b><span>khách<br>cần đòi</span></div>'
     +'<div><b>'+an.length+'</b><span>cảnh báo<br>bất thường</span></div>'
     +'</div>';
@@ -47036,5 +47107,120 @@ try{
 })();
 </script>
 <!-- ═══════════════ HẾT [2LOP] ═══════════════ -->
+<style id="gd56-css">
+/* ═══════════ [GD56] LÀM ĐẸP GIAO DIỆN — 2026-12-20 ═══════════
+   Chỉ đổi cách TRÌNH BÀY (màu, khoảng cách, bố cục cho điện thoại + máy tính).
+   KHÔNG đụng nợ, đơn hàng, kho, Firestore. Khối này đặt CUỐI trang để đè các khối cũ. */
+:root{--primary:#0d7a5f !important;--primary-light:#e8f5ef !important;--gd-r:16px;--gd-sh:0 1px 3px rgba(16,40,30,.08),0 4px 14px rgba(16,40,30,.05);}
+body{background:#f2f5f3 !important;}
+
+/* ── Thanh đầu: chữ tab không bị cắt ── */
+.snbh-tab{padding:10px 6px !important;gap:6px !important;border-width:1.4px !important;}
+.snbh-tab .snbh-ic{font-size:1.12em !important;}
+.snbh-tab b{font-size:.98em !important;letter-spacing:0 !important;}
+.snbh-tab.active{color:#0a5f4a !important;}
+#pos-screen .sk-branchbtn{max-width:118px !important;font-size:11.5px !important;padding:7px 8px !important;}
+@media (max-width:480px){#snbh-posnav .snbh-ic{display:none !important;}#pos-screen .sk-branchbtn{max-width:96px !important;}}
+@media (max-width:360px){.snbh-tab .snbh-ic{display:none !important;}}
+
+/* ── Màn Sổ Nợ: ô tóm tắt thành 1 thẻ trắng ── */
+html body #app .summary-bar{display:grid !important;grid-template-columns:1fr 1fr 1fr !important;gap:0 !important;background:#fff !important;border-radius:var(--gd-r) !important;box-shadow:var(--gd-sh) !important;padding:12px 4px !important;margin-bottom:10px !important;border:none !important;}
+html body #app .summary-item{background:transparent !important;border:none !important;box-shadow:none !important;border-radius:0 !important;padding:2px 6px !important;color:#6b7a73 !important;font-size:.78em !important;font-weight:600 !important;}
+html body #app .summary-item + .summary-item{border-left:1px solid #edf1ef !important;}
+html body #app .summary-item b{font-size:1.32em !important;margin-top:3px !important;}
+html body #app #s-total{color:#1c2b24 !important;}
+
+/* nút Công cụ & Sao lưu: gọn, phụ */
+html body #app .btn-tools{background:#fff !important;border:1px solid #dfe7e3 !important;color:#24443a !important;border-radius:12px !important;padding:11px !important;font-size:.92em !important;font-weight:700 !important;box-shadow:none !important;}
+
+/* ô tìm + nút */
+html body #app .search-input{background:#fff !important;border:1px solid #dfe7e3 !important;}
+html body #app .btn-add{background:#0d7a5f !important;}
+html body #app .tab-btn{background:#fff !important;border:1px solid #dfe7e3 !important;color:#4d5c56 !important;padding:10px 4px !important;}
+html body #app .tab-btn.active{background:#0d7a5f !important;border-color:#0d7a5f !important;color:#fff !important;box-shadow:0 3px 9px rgba(13,122,95,.25) !important;}
+
+/* xếp danh sách */
+.gd-xep{display:flex;align-items:center;gap:6px;margin:2px 0 8px;font-size:.82em;color:#6b7a73;font-weight:600;}
+.gd-xep button{border:1px solid #dfe7e3;background:#fff;color:#4d5c56;border-radius:999px;padding:6px 12px;font-size:1em;font-weight:700;cursor:pointer;font-family:inherit;}
+.gd-xep button.on{background:#e8f5ef;border-color:#9fd3bf;color:#0a5f4a;}
+
+/* danh sách khách: chữ cái đầu + 1 con số */
+html body #app #customer-list{background:#fff;border-radius:var(--gd-r);box-shadow:var(--gd-sh);overflow:hidden;padding-bottom:0;}
+html body #app #customer-list > .empty,html body #app #customer-list > .loading{padding:28px 12px;}
+html body #app .customer-card{display:flex !important;align-items:center !important;gap:12px !important;border:none !important;border-left:none !important;border-radius:0 !important;box-shadow:none !important;margin:0 !important;padding:12px 14px !important;background:#fff !important;border-bottom:1px solid #eef2f0 !important;cursor:pointer;}
+html body #app .customer-card:last-child{border-bottom:none !important;}
+html body #app .customer-card:active{background:#f4f8f6 !important;}
+.gd-ava{flex:0 0 auto;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:#fff;}
+.gd-mid{flex:1 1 auto;min-width:0;}
+html body #app .customer-card .cust-name{display:block !important;font-size:1em !important;font-weight:700 !important;color:#1c2b24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html body #app .customer-card .cust-meta{margin-top:2px !important;font-size:.84em !important;color:#7b8983 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html body #app .customer-card .cust-debt{flex:0 0 auto;text-align:right;font-size:1.02em !important;font-weight:800 !important;line-height:1.25;}
+html body #app .customer-card .cust-debt small{display:block;font-size:.72em;font-weight:700;opacity:.85;}
+html body #app .customer-card .cust-debt.zero{color:#1e8e5a !important;font-size:.9em !important;}
+/* chừa chỗ cho nút Trợ lý ở góc dưới, không che số tiền */
+html body #app .main{padding-bottom:96px !important;}
+
+/* ── Trang từng khách ── */
+#modal-detail .gd-no-the{border-radius:16px;padding:14px 16px;margin:2px 0 12px;background:#f3f6f4;border:1px solid #e3eae6;}
+#modal-detail .gd-no-the[data-st="no"]{background:#fdecea;border-color:#f5c6c0;}
+#modal-detail .gd-no-the[data-st="mnk"]{background:#e9f0ff;border-color:#c5d5fb;}
+#modal-detail .gd-no-the[data-st="xong"]{background:#e8f5ef;border-color:#bfe3d3;}
+#modal-detail .gd-no-the #detail-debt-label{display:block;font-size:.86em;font-weight:700;color:#4d5c56;}
+#modal-detail .gd-no-the #detail-debt{display:block;font-size:2em !important;font-weight:800;line-height:1.15;margin-top:2px;}
+#modal-detail .gd-hd-chinh{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+#modal-detail .gd-hd-chinh button{padding:14px 8px !important;border-radius:14px !important;font-size:1.06em !important;font-weight:800 !important;border:none !important;color:#fff !important;cursor:pointer;line-height:1.2;}
+#modal-detail .gd-hd-chinh button small{display:block;font-size:.72em;font-weight:600;opacity:.9;margin-top:2px;}
+#modal-detail .gd-hd-chinh .gd-mua{background:#c0392b !important;}
+#modal-detail .gd-hd-chinh .gd-tra{background:#0d7a5f !important;}
+#modal-detail .gd-hd-phu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+#modal-detail .gd-hd-phu button{display:flex !important;flex-direction:column !important;align-items:center;justify-content:center;gap:4px;padding:10px 4px !important;min-height:62px;border-radius:12px !important;border:1px solid #e3eae6 !important;background:#f6f9f7 !important;color:#24443a !important;font-size:.84em !important;font-weight:700 !important;cursor:pointer;}
+#modal-detail .gd-hd-phu button i{font-style:normal;font-size:1.35em;line-height:1;}
+#modal-detail .gd-hd-phu .btn-danger{color:#c0392b !important;background:#fff5f4 !important;border-color:#f5d0cb !important;}
+#modal-detail .gd-goi-y{font-size:.76em;color:#6b7280;margin:-2px 0 10px;line-height:1.4;}
+
+/* ── Công cụ & Sao lưu: 1 kiểu nút, dễ đọc ── */
+#modal-tools .export-bar{display:flex !important;flex-direction:column !important;gap:8px !important;}
+#modal-tools .export-bar > button,#modal-tools .export-bar > div > button{background:#fff !important;color:#1c2b24 !important;border:1px solid #dfe7e3 !important;border-radius:12px !important;padding:13px 14px !important;font-size:.95em !important;font-weight:700 !important;text-align:left !important;box-shadow:none !important;}
+#modal-tools .export-bar > button:active,#modal-tools .export-bar > div > button:active{background:#f2f7f4 !important;}
+#modal-tools #export-btn{background:#0d7a5f !important;color:#fff !important;border-color:#0d7a5f !important;}
+#modal-tools .export-bar > div{gap:8px !important;}
+#modal-tools .export-bar > div > button{flex:1 1 0 !important;text-align:center !important;}
+#modal-tools .auto-row{border-radius:12px !important;background:#f6f9f7 !important;border:1px solid #e3eae6 !important;}
+
+/* ── Nút 🆘 không đè chữ trên thanh đầu (chỉnh vị trí trong ktSosPlace) ── */
+
+/* ── BÁN HÀNG: ô hàng có chữ cái đầu, nút gọn ── */
+#pos-screen .sk-tile{border-radius:14px !important;box-shadow:var(--gd-sh) !important;border-color:#e7ece9 !important;}
+#pos-screen .sk-tile{position:relative;}
+#pos-screen .sk-tile-ava{position:absolute;top:9px;right:9px;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;}
+#pos-screen .sk-tile-ava + .sk-tile-name{padding-right:34px;}
+#pos-screen .sk-actbar button{padding:7px 11px !important;font-size:12.5px !important;border-radius:999px !important;}
+/* nút tiền nhanh khi thu tiền mặt */
+.gd-nhanh{display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 10px;}
+.gd-nhanh button{flex:1 1 0;min-width:0;border:1px solid #cfe0d9;background:#f3faf7;color:#0a5f4a;border-radius:10px;padding:10px 6px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;}
+.gd-nhanh button.du{background:#0d7a5f;color:#fff;border-color:#0d7a5f;}
+
+/* ═══ MÁY TÍNH (màn rộng) ═══ */
+@media (min-width:900px){
+  html body #app .main{max-width:980px !important;}
+  html body #app #customer-list{display:grid;grid-template-columns:1fr 1fr;}
+  html body #app .customer-card{border-right:1px solid #eef2f0 !important;}
+  html body #app .customer-card:nth-child(2n){border-right:none !important;}
+  html body #app .customer-card:nth-last-child(2):nth-child(odd){border-bottom:none !important;}
+  html body #app .customer-card:hover{background:#f4f8f6 !important;}
+  #modal-detail .modal{max-width:560px !important;}
+  #modal-detail .gd-hd-phu{grid-template-columns:repeat(6,1fr);}
+  #pos-screen .sk-tile:hover{border-color:#9fd3bf !important;}
+}
+/* giỏ hàng nằm cố định bên phải khi màn rộng + đang bán + giỏ có hàng */
+@media (min-width:1100px){
+  #pos-screen.gd-ben .sk-body{margin-right:392px;}
+  #pos-screen.gd-ben #sk-cartbar{display:none !important;}
+  #pos-screen.gd-ben #sk-cart-sheet{transform:none !important;left:auto !important;right:0 !important;top:var(--gd-ben-top,64px) !important;bottom:calc(58px + var(--safe-bot)) !important;width:392px !important;max-height:none !important;border-radius:0 !important;z-index:28 !important;box-shadow:-6px 0 18px rgba(16,40,30,.08) !important;border-left:1px solid #e3e8e5;}
+  #pos-screen.gd-ben #sk-cart-sheet .sk-sheet-grip,#pos-screen.gd-ben #sk-cart-sheet .sk-sheet-x{display:none !important;}
+  #pos-screen.gd-ben #sk-cart-sheet [data-act="cart-more"]{display:none !important;}
+}
+/* ═══════════ HẾT [GD56] CSS ═══════════ */
+</style>
 </body>
 </html>
