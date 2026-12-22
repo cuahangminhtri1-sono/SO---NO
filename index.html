@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN71"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN72"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -10753,6 +10753,7 @@ try { window.__skBusy = function(){
      +canhBaoMang(sh)
      +qcTkChu()
      +(ISOWNER()?qcChuaDemHtml(sh)+qcBanGiaoHtml(sh)+qcMangDiHtml(qcCaTruoc(sh)):qcNhanKetBox(sh))   /* [QC2] */
+     +qcBanPhongTruocHtml(sh)   /* [QC15] */
      +(sh.khoMo?'<div class="ca-note">📦 Ảnh kho đầu ca đã chụp: <b>'+NUM(sh.khoMoN)+'</b> mặt hàng · <b>'+NUM(sh.khoMoQty)+'</b> đơn vị · vốn <b>'+money(sh.khoMoVon)+'</b>.</div>'
         :(sh.songSong
            ?'<div class="ca-note">📦 Đây là <b>ca song song</b> (mở khi đã có ca khác). Kho dùng chung nên app <b>không chụp ảnh kho riêng</b> — tiền của ca vẫn tính riêng đầy đủ.</div>'
@@ -11351,6 +11352,7 @@ try { window.__skBusy = function(){
     var counted=val('#ca-counted'), diff=counted-c.expected, note=txt('#ca-cnote2'), m=ME();
     var _dl=qcDeLaiDoc(counted); if(!_dl)return;   /* [QC2] để lại két */
     var _gt=qcGiuChot(sh); if(_gt===false)return;   /* [QC6] đơn giữ còn treo */
+    var _bp=qcBanPhongChot(sh); if(_bp===false)return;   /* [QC15] bàn / phòng còn mở */
     if(diff!==0&&ISOWNER()){   /* [QC1] nhân viên đếm mù: không hiện thừa / thiếu */
       if(!window.confirm((diff<0?'⚠️ THIẾU '+money(-diff):'⚠️ THỪA '+money(diff))
         +'\n\nTiền phải có: '+money(c.expected)+'\nĐếm được:    '+money(counted)
@@ -11367,7 +11369,8 @@ try { window.__skBusy = function(){
         sumDebtPay:R(c.pay),sumDebtPayCk:R(c.payCk),sumExpense:R(c.exp),sumPayin:R(c.pin),
         sumPayout:R(c.pout),sumRefundCash:R(c.refundCash),offlineCalc:!WIN.ok,sumCho:R(c.choExp+c.choOut),
         khoChot:(sh.khoMo?1:0),khoChotN:_tc.n,khoChotQty:_tc.q,khoChotVon:_tc.v,
-        giuTreoN:R(_gt.giuTreoN),giuTreoTien:R(_gt.giuTreoTien)   /* [QC6] */
+        giuTreoN:R(_gt.giuTreoN),giuTreoTien:R(_gt.giuTreoTien),   /* [QC6] */
+        banMoN:R(_bp.banMoN),banMoTien:R(_bp.banMoTien),phongMoN:R(_bp.phongMoN),phongMoTien:R(_bp.phongMoTien),banPhongDs:String(_bp.banPhongDs||'')   /* [QC15] */
       }).catch(function(er){say('Lỗi chốt ca: '+ec(er));});
       if(sh.khoMo)luuKho(sh.branch||BR(),sh.id,'chot',_kc,at);   /* ẢNH KHO CUỐI CA */
       say(!ISOWNER()?'✅ Đã chốt ca — chủ shop sẽ xem thừa / thiếu':(diff===0?'✅ Đã chốt ca — khớp chính xác':(diff<0?'🔴 Đã chốt ca — THIẾU '+money(-diff):'🟠 Đã chốt ca — THỪA '+money(diff))));
@@ -11892,6 +11895,7 @@ try { window.__skBusy = function(){
     h+=qcBoGioHtml(SOAT.bo);   /* [QC2] */
     h+=qcNhapHtml(SOAT.nhap);   /* [QC4] */
     h+=qcGiuHtml(SOAT.giu,sh);   /* [QC6] */
+    h+=qcBanPhongHtml(sh);   /* [QC15] */
     /* 6) chờ xác nhận */
     h+=qcChoBox(sh,SOAT.logs);
     h+=(CAN()?'<button class="sk-btn wide" data-act="ca-kho" data-id="'+esc(sh.id)+'" style="margin-bottom:8px">📦 Đối chiếu kho — soát hàng bán khống</button>':'');
@@ -12411,7 +12415,7 @@ try { window.__skBusy = function(){
       if(dau||now-(Number(s.closeAtMs)||0)>24*3600000)return;
       var d=R(s.diff), m='🔒 '+(s.staffName||'Nhân viên')+' vừa chốt ca: '+(d<0?('THIẾU '+money(-d)):(d>0?('THỪA '+money(d)):'khớp tiền'));
       if(R(s.sumCho))m+=' · '+money(s.sumCho)+' đang chờ anh duyệt';
-      if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';
+      if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';if(R(s.banMoN))m+=' · còn '+R(s.banMoN)+' bàn chưa tính tiền';if(R(s.phongMoN))m+=' · còn '+R(s.phongMoN)+' phòng tính giờ';   /* [QC15] */
       if(R(s.mangDi))m+=' · mang về cho anh '+money(s.mangDi);if(Number(s.chotOffline)===1)m+=' · chốt lúc MẤT MẠNG';   /* [QC10] */
       qcThongBao(m+'. Xem ở 💰 Quỹ ca → 🔎 Soát ca.');
     });
@@ -12447,7 +12451,7 @@ try { window.__skBusy = function(){
         var t=Number(s.closeAtMs)||0; if(t<tao||now-t>24*3600000)return;
         var d=R(s.diff), m='🔒 '+(s.staffName||'Nhân viên')+ten+' vừa chốt ca: '+(d<0?('THIẾU '+money(-d)):(d>0?('THỪA '+money(d)):'khớp tiền'));
         if(R(s.sumCho))m+=' · '+money(s.sumCho)+' đang chờ anh duyệt';
-        if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';
+        if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';if(R(s.banMoN))m+=' · còn '+R(s.banMoN)+' bàn chưa tính tiền';if(R(s.phongMoN))m+=' · còn '+R(s.phongMoN)+' phòng tính giờ';   /* [QC15] */
       if(R(s.mangDi))m+=' · mang về cho anh '+money(s.mangDi);if(Number(s.chotOffline)===1)m+=' · chốt lúc MẤT MẠNG';   /* [QC10] */
         qcThongBao(m+'. Mở cửa hàng đó → 💰 Quỹ ca → 🔎 Soát ca để xem.');
         return;
@@ -12656,6 +12660,57 @@ try { window.__skBusy = function(){
       +'<div class="ca-rs">'+esc(m.byName||'')+' · '+TM(m.atMs)+(m.chan?' · bấm Chặn số':'')+'</div></div>'
       +'<div class="ca-rv">'+money(m.tien)+'</div>'
       +(p?'<a class="ca-ck" href="tel:'+esc(p)+'" style="text-decoration:none;margin-left:4px">📞</a>':'')+'</div>';
+  }
+
+  /* ═══════ [QC15] CHỐT CA KHI BÀN / PHÒNG CÒN MỞ ═══════
+     Trước: chốt ca chỉ nhắc đơn giữ. Bàn còn món, phòng còn tính giờ thì không nhắc, không ghi ⇒ thu tiền mặt không bấm,
+     để bàn / phòng "còn mở" rồi chốt ca vẫn khớp; người ca sau tính tiền thì thiếu. */
+  function qcBanPhongMo(){
+    var ban=[],ph=[];
+    try{ban=(window.fnbBanMo&&window.fnbBanMo())||[];}catch(_){ban=[];}
+    try{ph=(window.rmPhongMo&&window.rmPhongMo())||[];}catch(_){ph=[];}
+    var tb=0,tp=0;ban.forEach(function(x){tb+=R(x.tien);});ph.forEach(function(x){tp+=R(x.tien);});
+    return {ban:ban,ph:ph,tb:tb,tp:tp};
+  }
+  window.qcBanPhongDem=function(){try{var x=qcBanPhongMo();return x.ban.length+x.ph.length;}catch(_){return 0;}};
+  function qcBanPhongChu(x){
+    var a=[];
+    x.ban.forEach(function(b){a.push('Bàn '+(b.ten||'?')+' ('+R(b.mon)+' món · '+money(b.tien)+')');});
+    x.ph.forEach(function(p){a.push(String(p.ten||'Phòng')+' ('+R(p.phut)+' phút · '+money(p.tien)+')');});
+    return a.join(', ').slice(0,300);
+  }
+  function qcBanPhongChot(sh){
+    try{
+      var x=qcBanPhongMo(), n=x.ban.length+x.ph.length;
+      if(n&&!ISOWNER()&&!window.confirm('🍽️ Còn '+(x.ban.length?(x.ban.length+' BÀN chưa tính tiền ('+money(x.tb)+')'):'')+(x.ban.length&&x.ph.length?' và ':'')
+        +(x.ph.length?(x.ph.length+' PHÒNG còn tính giờ ('+money(x.tp)+')'):'')+'.\n\n'
+        +'Khách đã trả tiền thì tính tiền trước khi chốt ca.\nBàn, phòng còn mở sẽ được báo cho chủ shop và người nhận ca sau.\n\nVẫn chốt ca?'))return false;
+      return {banMoN:x.ban.length,banMoTien:R(x.tb),phongMoN:x.ph.length,phongMoTien:R(x.tp),banPhongDs:qcBanPhongChu(x)};
+    }catch(_){return {};}
+  }
+  function qcBanPhongDong(s,dau){
+    var nb=R(s.banMoN), np=R(s.phongMoN); if(!nb&&!np)return '';
+    return dau+(nb?('<b>'+nb+'</b> bàn chưa tính tiền ('+money(s.banMoTien)+')'):'')+(nb&&np?' · ':'')+(np?('<b>'+np+'</b> phòng còn tính giờ ('+money(s.phongMoTien)+')'):'')
+      +(s.banPhongDs?'<br><small>'+esc(s.banPhongDs)+'</small>':'');
+  }
+  function qcBanPhongHtml(sh){
+    var h='<div class="ca-box" style="padding:6px 13px"><div class="ca-bt">🍽️ Bàn / phòng còn mở</div>';
+    if(sh.status==='closed'){
+      if(sh.banMoN==null&&sh.phongMoN==null)return '';
+      var d=qcBanPhongDong(sh,'Lúc chốt ca còn ');
+      return h+(d?'<div class="ca-note ca-warn" style="margin:6px 0">'+d+'</div><div class="ca-note" style="margin:6px 0">Khách ngồi bàn / phòng thường trả tiền rồi mới về. Bàn, phòng còn mở lúc chốt ca mà sau đó bị dọn hoặc người ca sau tính tiền bị thiếu ⇒ anh hỏi lại người chốt ca này.</div>'
+        :'<div class="ca-empty" style="padding:10px">Lúc chốt ca không còn bàn / phòng nào mở.</div>')+'</div>';
+    }
+    var x=qcBanPhongMo(); if(!x.ban.length&&!x.ph.length)return '';
+    return h+'<div class="ca-note" style="margin:6px 0">Đang mở: '+esc(qcBanPhongChu(x))+'</div></div>';
+  }
+  function qcBanPhongTruocHtml(sh){
+    try{
+      if(!sh)return '';
+      var p=qcCaTruoc(sh); if(!p)return '';
+      var d=qcBanPhongDong(p,'Ca trước ('+esc(p.staffName||'—')+') chốt lúc còn ');
+      return d?'<div class="ca-note ca-warn">🍽️ '+d+'<br>Bàn, phòng này do ca trước để lại — tiền chưa tính vào ca trước.</div>':'';
+    }catch(_){return '';}
   }
 
   /* ═══════ MÓC NỐI ═══════ */
@@ -13997,6 +14052,13 @@ M.act('fnb-bom-x',function(){C.closeModal('#fnb-bom');});
    nhánh khác vẫn thấy bàn của chi nhánh chính (bàn ma), thêm bàn không hiện ra,
    giữ bàn báo lỗi, và tab Đơn QR báo "chưa có bàn" nên không tạo được mã QR. */
 var SUBCN=null, SUBLOI=false;
+/* [QC15] bàn còn món chưa tính tiền — quỹ ca đọc lúc chốt ca */
+window.fnbBanMo=function(){
+  try{ if(!M.flag('fnb'))return []; }catch(e){ return []; }
+  return (TB||[]).filter(function(t){return Array.isArray(t.cart)&&t.cart.length;}).map(function(t){
+    var tien=0;(t.cart||[]).forEach(function(i){tien+=(Number(i.price)||0)*(Number(i.qty)||0);});
+    return {ten:String(t.name||''),mon:t.cart.length,tien:Math.round(tien)};});
+};
 function nghe(){
   var cn=(C.branch&&C.branch())||'main';
   if(cn===SUBCN&&(UNSUB||SUBLOI))return;
@@ -14274,6 +14336,16 @@ function rooms(){
 function mins(a){return Math.max(0,Math.floor((Date.now()-a)/60000));}
 function hhmm(m){var h=Math.floor(m/60);return h?(h+'g'+(m%60?(' '+(m%60)+'p'):'')):(m+'p');}
 /* Tính tiền: làm tròn LÊN theo block 15 phút, không dưới số phút tối thiểu */
+/* [QC15] phòng còn tính giờ — quỹ ca đọc lúc chốt ca */
+window.rmPhongMo=function(){
+  try{ if(M.flag&&!M.flag('rm'))return []; }catch(e){ return []; }
+  var a=[];
+  try{ rooms().forEach(function(p){ var r=RM(p); if(!r||!(r.openAt>0))return;
+    var ph=mins(r.openAt), t=charge(r,ph).money;
+    (r.cart||[]).forEach(function(i){t+=(Number(i.price)||0)*(Number(i.qty)||0);});
+    a.push({ten:String(p.name||''),phut:ph,tien:Math.round(t)}); }); }catch(e){}
+  return a;
+};
 function charge(r,m){
   var use=Math.max(m,(r&&r.min)||0);
   var blocks=Math.ceil(use/15);
@@ -24424,6 +24496,7 @@ KTG['sk:sk-ca']={n:'Bảng 💰 Quỹ ca',kb:'Mở ca — quỹ đầu ca',done:
     if(ktEmpty(cn)) return KS(cn,'Đếm '+ktB('hết tiền mặt trong két')+' (kể cả tiền lẻ) rồi gõ số đếm được vào ô này.',(window.qcLaChu&&!window.qcLaChu())?'Máy nhân viên <b>không hiện</b> số phải có và thừa / thiếu — chủ shop xem. Bạn chỉ cần đếm thật đúng.':'App tự so với số <b>phải có</b> và báo <b>khớp / thừa / thiếu</b>.','type');   /* [QC1] đếm mù */
     var d=kttx(ktq('#ca-diffbox'));
     if(window.qcGiuDem&&window.qcGiuDem()>0&&!ktAck(L,'giu')) return KS(ktv('[data-act="ca-do-close"]',r),'Còn '+ktB(window.qcGiuDem()+' đơn giữ')+' chưa tính tiền trong ca.','Khách đã lấy hàng thì mở <b>🗂️ Đơn giữ</b> ra tính tiền trước khi chốt. Đơn còn treo sẽ được báo cho chủ shop. Xong bấm <b>Xong, tiếp ▶</b>.','see',{ack:'giu'});   /* [QC6] */
+    if(window.qcBanPhongDem&&window.qcBanPhongDem()>0&&!ktAck(L,'banphong')) return KS(ktv('[data-act="ca-do-close"]',r),'Còn '+ktB(window.qcBanPhongDem()+' bàn / phòng')+' chưa tính tiền.','Khách đã trả tiền thì mở bàn / phòng ra tính tiền trước khi chốt. Bàn, phòng còn mở sẽ được báo cho chủ shop và người nhận ca sau. Xong bấm <b>Xong, tiếp ▶</b>.','see',{ack:'banphong'});   /* [QC15] */
     return KS(ktv('[data-act="ca-do-close"]',r),'Gõ số '+ktB('để lại trong két cho ca sau')+' (để trống = để lại hết), rồi bấm '+ktB('✔ XÁC NHẬN CHỐT CA')+'.',d?('Két đang: <b>'+esc(ktcut(d,70))+'</b>. Thừa / thiếu thì ghi lý do vào ô Ghi chú chốt ca trước khi bấm.'):'','click');
   }
   var nk=ktv('#ca-nhanket',r);   /* [QC3] nhận ca: đếm két */
@@ -27703,6 +27776,19 @@ try{
   w32Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên bỏ đơn QR tại bàn hoặc không nhận đơn online thì app ghi lại cho chủ xem (Soát ca, Nhật ký) và báo chuông.</div>');
   w32Them('Nhận đơn online — từ lúc chuông reo tới lúc giao hàng','<div class="snai-warn">🆕 Trên máy <b>nhân viên</b>: mỗi lần bấm <b>Không nhận</b> hoặc <b>Chặn số này</b>, app ghi lại đơn đó và báo chuông cho chủ shop.</div>');
   try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|doi mua thanh tra)','|doi mua thanh tra|bo don|bo don qr|khong nhan don|don bi bo|chan so)')); }catch(_){}
+}catch(e){}
+/* ═════════════ 5zw) [QC15] CẬP NHẬT TRỢ LÝ — CHỐT CA KHI BÀN / PHÒNG CÒN MỞ ═════════════ */
+try{
+  var w33Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w33Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 14 — chốt ca khi bàn, phòng còn mở:</b><ul>'
+    +'<li>Chốt ca mà còn <b>bàn chưa tính tiền</b> hoặc <b>phòng còn tính giờ</b>: máy nhân viên hiện nhắc, app ghi số bàn / phòng và tiền tạm tính vào ca.</li>'
+    +'<li>Chuông chốt ca báo về máy chủ có kèm chuyện này; <b>🔎 Soát ca</b> hiện rõ bàn / phòng nào.</li>'
+    +'<li>Người <b>nhận ca sau</b> thấy dòng "Ca trước chốt lúc còn … bàn / phòng" ⇒ rõ ai chịu trách nhiệm.</li></ul>'
+    +'Vì sao: thu tiền khách ngồi bàn / phòng mà không bấm, để bàn "còn mở" rồi chốt ca vẫn khớp; người ca sau tính tiền thì thiếu.</div>');
+  w33Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Chốt ca mà còn bàn chưa tính tiền hoặc phòng còn tính giờ thì app nhắc, ghi lại cho chủ và báo cho người nhận ca sau.</div>');
+  w33Them('Chốt ca — tính thừa / thiếu tiền mặt','<div class="snai-warn">🆕 Còn <b>bàn chưa tính tiền</b> hoặc <b>phòng còn tính giờ</b> lúc chốt ca: khách đã trả thì tính tiền trước khi chốt. Bàn, phòng còn mở được báo cho chủ shop và người nhận ca sau.</div>');
+  try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|chan so)','|chan so|ban con mo|phong con mo|ban chua tinh tien|phong con tinh gio|chot ca con ban)')); }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
