@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN58"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN59"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6297,8 +6297,8 @@ function skCartAddLine(p,u){const ratio=u.ratio||1;const key=p.id+'|'+u.name;con
   if(skAskQty&&!skScanOn){skNum('Số lượng ('+u.name+'): '+p.name,1,function(v){_askPrice(v>0?v:1);},{decimal:true});}else{_askPrice(1);}   // BẬT hỏi SL + KHÔNG quét mã → hỏi số lượng lúc thêm; để trống/≤0 = 1
 }
 function skCartInc(key){const l=skCart.find(c=>c.key===key);if(!l)return;const p=skProducts.find(x=>x.id===l.id);if(!SK_ALLOW_NEGATIVE_STOCK&&p&&(p.stock||0)<skCartBaseInCart(l.id)+l.ratio){toast('Hết tồn: '+l.name);return;}l.qty=Math.round((l.qty+1)*1e6)/1e6;l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}
-function skCartDec(key){const l=skCart.find(c=>c.key===key);if(!l)return;l.qty=Math.round((l.qty-1)*1e6)/1e6;if(l.qty<=0)skCart=skCart.filter(c=>c.key!==key);else l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}
-function skCartDel(key){skCart=skCart.filter(c=>c.key!==key);skRenderCart();skRenderGrid();}
+function skCartDec(key){const l=skCart.find(c=>c.key===key);if(!l)return;l.qty=Math.round((l.qty-1)*1e6)/1e6;if(l.qty<=0){try{if(window.qcBoGio)window.qcBoGio('bo_khoi_gio',Object.assign({},l,{qty:1}));}catch(_){}skCart=skCart.filter(c=>c.key!==key);}else l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}
+function skCartDel(key){try{const _l=skCart.find(c=>c.key===key);if(_l&&window.qcBoGio)window.qcBoGio('bo_khoi_gio',_l);}catch(_){}skCart=skCart.filter(c=>c.key!==key);skRenderCart();skRenderGrid();}
 function skCartPrice(key){const l=skCart.find(c=>c.key===key);if(!l)return;skNum('Sửa giá: '+l.name+' ('+l.unit+')',l.price,v=>{if(v>=0){l.price=v;skRenderCart();}});}
 function skSyncAskPriceBtn(){const b=skq('#sk-askprice-btn');if(!b)return;if(skAskPrice){b.textContent='💲 Hỏi giá: BẬT';b.classList.add('on');}else{b.textContent='💲 Hỏi giá khi thêm';b.classList.remove('on');}}
 function skToggleAskPrice(){skAskPrice=!skAskPrice;try{localStorage.setItem('sk_ask_price',skAskPrice?'1':'0');}catch(e){}skSyncAskPriceBtn();toast(skAskPrice?'✅ Bật hỏi giá khi thêm hàng — không nhập thì giữ giá gốc':'Tắt hỏi giá — thêm hàng theo giá mặc định');}
@@ -6428,6 +6428,7 @@ async function skResumeHeld(id){
 function skDelHeld(id){const h=skHeld.find(x=>x.id===id);if(!h)return;
   const tot=(h.cart||[]).reduce((s,i)=>s+i.price*i.qty,0)-(h.discount||0);
   if(!confirm('Xóa đơn giữ'+((h.who||'').trim()?(' của '+h.who):'')+' — '+fmt(tot)+'?\nMọi máy sẽ mất đơn này, không lấy lại được.'))return;
+  try{if(window.qcBoGio)window.qcBoGio('xoa_don_giu',h);}catch(_){}   /* [QC2] */
   deleteDoc(skHeldDoc(id)).catch(function(e){skErr(e,'Xóa đơn giữ');});}
 
 /* ---- ĐƠN HÀNG + TRẢ HÀNG ---- */
@@ -8666,7 +8667,7 @@ const SK_CAPS=[
   ['invview','Xem Kho (mở tab Kho, xem tồn)'],
   ['invedit','Sửa Kho: thêm/sửa/xóa SP, nhập nhanh, kiểm kho, xuất hủy'],
   ['purchase','Nhập hàng & Nhà cung cấp (tab Nhập)'],
-  ['report','Xem Báo cáo (doanh thu, lãi, đơn hàng)'],
+  ['report','Xem Báo cáo (doanh thu, lãi, đơn hàng) — máy nhân viên đang trong ca thì không xem được'],
   ['discount','Giảm giá & Sửa giá bán khi thanh toán'],
   ['refund','Trả hàng / Hoàn tiền'],
   ['transfer','Chuyển kho giữa chi nhánh'],
@@ -10271,7 +10272,7 @@ try { window.__skBusy = function(){
     var d=Object.assign({type:type,amount:R(amount),note:note||'',who:m.name,whoId:m.id,
       shiftId:sh.id,branch:b,cash:true,atMs:t,at:serverTimestamp()},extra||{});
     /* [QC1] nhân viên: NỘP CHỦ luôn chờ chủ xác nhận · CHI VẶT quá mức mỗi ca cũng chờ */
-    if(!ISOWNER()&&(type==='payout'||(type==='expense'&&qcChiDaGhi(sh)+R(amount)>R(QCFG.chiTran))))d.cho=1;
+    if(!ISOWNER()&&(type==='payout'||(type==='expense'&&(!d.anh||qcChiDaGhi(sh)+R(amount)>R(QCFG.chiTran)))))d.cho=1;   /* [QC2] không ảnh hóa đơn cũng chờ */
     try{addDoc(brCol(b,'cashlog'),d).catch(function(e){say('Lỗi ghi sổ quỹ: '+ec(e));});}
     catch(e){say('Lỗi ghi sổ quỹ: '+ec(e));return false;}
     try{markDirty();}catch(_){}
@@ -10698,13 +10699,13 @@ try { window.__skBusy = function(){
 
   function vIdle(){
     var last=null;for(var i=0;i<SHIFTS.length;i++){if(SHIFTS[i].status==='closed'){last=SHIFTS[i];break;}}
-    var sug=last?R(last.openFloat):0;
+    var _qg=qcGoiYQuy(), sug=_qg?_qg.deLai:(last?R(last.openFloat):0);   /* [QC2] */
     return head('💰 Quỹ ca — '+esc(BRN()))
       +'<div class="ca-note" style="background:#eef7f3;border-color:#bfe3d5;color:#0a5f4a">'+NGIC()+' Đang mở ca cho: <b>'+esc(BRN())+'</b><br>Ngành: <b>'+esc(NGTEN())+'</b> · tiền và kho của ca này <b>chỉ tính cho cửa hàng này</b>.</div>'
       +dsCaMo()+luatBan()
       +(CANSHIFT()
         ?('<div class="ca-note">🧾 <b>Đầu buổi:</b> chủ giao cho nhân viên bao nhiêu <b>tiền thối</b> thì nhập đúng số đó vào ô dưới rồi bấm <b>Mở ca</b>. Cuối buổi bấm <b>Chốt ca</b>, app sẽ tự tính số tiền mặt phải nộp lại.</div>'
-          +pickNV()
+          +qcGoiYHtml()+pickNV()
           +'<label class="sk-fld">Quỹ đầu ca — tiền thối chủ giao (₫)<input id="ca-float" class="ca-money sk-inp" inputmode="numeric" placeholder="0" value="'+(sug?sug.toLocaleString('vi-VN'):'')+'"></label>'
           +chips('ca-float')
           +'<label class="sk-fld">Ghi chú (tuỳ chọn)<input id="ca-note" class="sk-inp" placeholder="ca sáng, ca chiều…"></label>'
@@ -10727,6 +10728,7 @@ try { window.__skBusy = function(){
      +canhBaoNguoiBan(sh)
      +canhBaoMang(sh)
      +qcTkChu()
+     +(ISOWNER()?qcBanGiaoHtml(sh)+qcMangDiHtml(qcCaTruoc(sh)):qcNhanKetBox(sh))   /* [QC2] */
      +(sh.khoMo?'<div class="ca-note">📦 Ảnh kho đầu ca đã chụp: <b>'+NUM(sh.khoMoN)+'</b> mặt hàng · <b>'+NUM(sh.khoMoQty)+'</b> đơn vị · vốn <b>'+money(sh.khoMoVon)+'</b>.</div>'
         :(sh.songSong
            ?'<div class="ca-note">📦 Đây là <b>ca song song</b> (mở khi đã có ca khác). Kho dùng chung nên app <b>không chụp ảnh kho riêng</b> — tiền của ca vẫn tính riêng đầy đủ.</div>'
@@ -10814,6 +10816,7 @@ try { window.__skBusy = function(){
       +'<label class="sk-fld">Số tiền (₫)<input id="ca-amt" class="ca-money sk-inp" inputmode="numeric" placeholder="0"></label>'
       +chips('ca-amt')
       +'<label class="sk-fld">Lý do / ghi chú<input id="ca-cnote" class="sk-inp" placeholder="'+(t==='expense'?'mua đá, gửi xe…':(t==='payout'?'đưa chủ, chuyển khoản…':'chủ đưa thêm tiền lẻ'))+'"></label>'
+      +qcAnhO(t)   /* [QC2] */
       +'<button class="sk-btn green wide" data-act="ca-do-cash" data-t="'+t+'">✔ Lưu vào sổ quỹ</button>';
   }
 
@@ -10835,6 +10838,7 @@ try { window.__skBusy = function(){
       +'<div class="ca-note">🧮 Đếm hết tiền mặt trong két (kể cả tiền lẻ) rồi nhập vào ô dưới.</div>'
       +'<label class="sk-fld">Tiền mặt đếm được thực tế (₫)<input id="ca-counted" class="ca-money sk-inp" inputmode="numeric" placeholder="0"></label>'
       +'<div id="ca-diffbox"></div>'
+      +qcDeLaiHtml()   /* [QC2] */
       +'<label class="sk-fld">Ghi chú chốt ca<input id="ca-cnote2" class="sk-inp" placeholder="lý do thừa/thiếu (nếu có)"></label>'
       +'<button class="sk-btn green wide" data-act="ca-do-close">✔ XÁC NHẬN CHỐT CA</button>';
   }
@@ -10901,7 +10905,7 @@ try { window.__skBusy = function(){
       var neg=(l.type==='expense'||l.type==='payout');
       var nonCash=(l.type==='debtpay'&&l.cash===false);
       h+='<div class="ca-row"><span class="ca-tag '+(nonCash?'k':T[1])+'">'+T[0]+'</span>'
-        +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||(l.custName||'—'))+(nonCash?' <small style="color:#3a49b8">(CK)</small>':'')+qcNhanCho(l)+'</div>'
+        +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||(l.custName||'—'))+(nonCash?' <small style="color:#3a49b8">(CK)</small>':'')+qcNhanCho(l)+qcNutAnh(l)+'</div>'
         +'<div class="ca-rs">'+esc(l.who||'')+' · '+TM(l.atMs)+'</div></div>'
         +'<div class="ca-rv" style="color:'+(nonCash?'#3a49b8':(neg?'#c0392b':'#0a5f4a'))+'">'+(neg?'−':(R(l.amount)<0?'−':'+'))+money(neg?l.amount:Math.abs(R(l.amount)))+'</div>'   /* [SN44] dòng chỉnh sổ quỹ số âm hiện "−" thay vì "+-" */
         +(l.type==='debtpay'&&ISOWNER()?'<button class="ca-ck" data-act="ca-toggle" data-id="'+l.id+'">'+(nonCash?'→ Tiền mặt':'→ CK')+'</button>':'')
@@ -10954,6 +10958,7 @@ try { window.__skBusy = function(){
       +(d===0?'<div class="ca-diff ok">✅ KHỚP CHÍNH XÁC</div>'
         :(d<0?'<div class="ca-diff lo">🔴 THIẾU '+money(-d)+'<em>Két ít hơn số phải có</em></div>'
              :'<div class="ca-diff hi">🟠 THỪA '+money(d)+'<em>Két nhiều hơn số phải có</em></div>'))
+      +(ISOWNER()?qcKtCa(s)+qcBanGiaoHtml(s):'')+qcMangDiHtml(s)   /* [QC2] */
       +'<div class="ca-box">'
         +row('Quỹ đầu ca',R(s.openFloat))+row('Bán tiền mặt',R(s.sumCash),R(s.nOrders)+' đơn')
         +row('Khách trả nợ (tiền mặt)',R(s.sumDebtPay))+row('Thêm quỹ',R(s.sumPayin))
@@ -10973,7 +10978,7 @@ try { window.__skBusy = function(){
         var T={debtpay:'Thu nợ',payin:'Thêm quỹ',expense:'Chi vặt',payout:'Nộp chủ'}[l.type]||'Khác';
         var neg=(l.type==='expense'||l.type==='payout');
         h+='<div class="ca-row"><span class="ca-tag '+(neg?'o':'i')+'">'+T+'</span>'
-          +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||l.custName||'—')+qcNhanCho(l)+'</div>'
+          +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||l.custName||'—')+qcNhanCho(l)+qcNutAnh(l)+'</div>'
           +'<div class="ca-rs">'+esc(l.who||'')+' · '+TM(l.atMs)+'</div></div>'
           +'<div class="ca-rv">'+(neg?'−':(R(l.amount)<0?'−':'+'))+money(neg?l.amount:Math.abs(R(l.amount)))+'</div></div>';   /* [SN44] */
       });
@@ -11202,7 +11207,7 @@ try { window.__skBusy = function(){
       t.value=nv?nv.toLocaleString('vi-VN'):'';if(t.id==='ca-counted')liveDiff();}return;}
     if(a==='ca-do-open'){doOpen();return;}
     if(a==='ca-cash'){LOGVIEW=el.dataset.t||'expense';VIEW='cash';render();return;}
-    if(a==='ca-do-cash'){doCash(el.dataset.t||'expense');return;}
+    if(a==='ca-do-cash'){qcDoCash(el.dataset.t||'expense');return;}   /* [QC2] */
     if(a==='ca-logs'){VIEW='logs';render();return;}
     if(a==='ca-hist'){VIEW='hist';render();return;}
     if(a==='ca-detail'){DETID=id;var s=SH(id);
@@ -11229,6 +11234,10 @@ try { window.__skBusy = function(){
     if(a==='ca-tuchoi'){qcDuyet(id,false);return;}
     if(a==='ca-chitran'){qcSuaTran();return;}
     if(a==='ca-baobat'){qcXinBao();return;}
+    /* [QC2] */
+    if(a==='ca-nhanmang'){qcNhanMang(id);return;}
+    if(a==='ca-nhanket'){qcNhanKet();return;}
+    if(a==='ca-xemanh'){qcXemAnh(id);return;}
   }
 
   function doOpen(){
@@ -11261,12 +11270,13 @@ try { window.__skBusy = function(){
     }
     var f=val('#ca-float'), nt=txt('#ca-note'), b=BR(), t=Date.now();
     var _km=_song?null:khoSnap(), _tm=_song?{n:0,q:0,v:0}:khoTong(_km);
+    var _bg=qcBGMo(_song,f); if(_bg===false)return;   /* [QC2] so với số ca trước để lại */
     BUSY=true;
     try{
       var _ref=doc(brCol(b,'shifts'));               /* tự sinh mã ca để gắn ảnh kho ngay */
-      setDoc(_ref,{staffId:nvId,staffName:nm,openBy:m.name,openById:m.id,branch:b,branchName:BRN(),nganh:(NGK()||''),nganhTen:NGTEN(),
+      setDoc(_ref,Object.assign({staffId:nvId,staffName:nm,openBy:m.name,openById:m.id,branch:b,branchName:BRN(),nganh:(NGK()||''),nganhTen:NGTEN(),
         openFloat:R(f),status:'open',note:nt,openAtMs:t,openAt:serverTimestamp(),createdAt:serverTimestamp(),
-        caV:2,songSong:(_song?1:0),ketRieng:(_song?1:0),khoMo:(_song?0:1),khoMoN:_tm.n,khoMoQty:_tm.q,khoMoVon:_tm.v})
+        caV:2,songSong:(_song?1:0),ketRieng:(_song?1:0),khoMo:(_song?0:1),khoMoN:_tm.n,khoMoQty:_tm.q,khoMoVon:_tm.v},_bg||{}))
         .catch(function(e){say('Lỗi mở ca: '+ec(e));});
       if(!_song)luuKho(b,_ref.id,'mo',_km,t);        /* ẢNH KHO ĐẦU CA (chỉ ca đầu tiên của chi nhánh) */
       say('✅ Đã mở ca · '+nm+' · quỹ đầu '+money(f)
@@ -11312,6 +11322,7 @@ try { window.__skBusy = function(){
         +'Nên: bật mạng, đợi đồng bộ xong rồi hãy chốt.\n\nVẫn chốt ca?'))return;
     }
     var counted=val('#ca-counted'), diff=counted-c.expected, note=txt('#ca-cnote2'), m=ME();
+    var _dl=qcDeLaiDoc(counted); if(!_dl)return;   /* [QC2] để lại két */
     if(diff!==0&&ISOWNER()){   /* [QC1] nhân viên đếm mù: không hiện thừa / thiếu */
       if(!window.confirm((diff<0?'⚠️ THIẾU '+money(-diff):'⚠️ THỪA '+money(diff))
         +'\n\nTiền phải có: '+money(c.expected)+'\nĐếm được:    '+money(counted)
@@ -11323,7 +11334,7 @@ try { window.__skBusy = function(){
       updateDoc(brDoc(sh.branch||BR(),'shifts',sh.id),{
         status:'closed',closeAtMs:at,closeAt:serverTimestamp(),closedBy:m.name,closedById:m.id,
         chotOffline:(laOffline()?1:0),chotChuaGui:R(NOFF),
-        counted:R(counted),expected:R(c.expected),diff:R(diff),closeNote:note,
+        counted:R(counted),expected:R(c.expected),diff:R(diff),closeNote:note,deLai:_dl.deLai,mangDi:_dl.mangDi,
         sumCash:R(c.cash),sumQr:R(c.qr),sumDebt:R(c.debt),nOrders:R(c.n),sumDiscount:R(c.disc),
         sumDebtPay:R(c.pay),sumDebtPayCk:R(c.payCk),sumExpense:R(c.exp),sumPayin:R(c.pin),
         sumPayout:R(c.pout),sumRefundCash:R(c.refundCash),offlineCalc:!WIN.ok,sumCho:R(c.choExp+c.choOut),
@@ -11403,7 +11414,8 @@ try { window.__skBusy = function(){
       tao_tk_nhanvien:['Tạo tài khoản NV','k'], go_tk_nhanvien:['Gỡ tài khoản NV','o'],
       kiem_kho_ca:['Kiểm kho cuối ca','k'],
       tra_hang:['Trả hàng / hoàn tiền','o'], giam_kho:['Giảm kho bằng tay','o'],
-      duyet_quy:['Chủ xác nhận khoản quỹ','k']   /* [QC1] */
+      duyet_quy:['Chủ xác nhận khoản quỹ','k'],   /* [QC1] */
+      bo_khoi_gio:['Bỏ món khỏi giỏ','k'], xoa_don_giu:['Xoá đơn giữ','o']   /* [QC2] */
     };
     h+='<div class="ca-note">200 thao tác gần nhất. Nhật ký ghi thêm, không ghi đè.</div>';
     h+='<div class="ca-box" style="padding:6px 13px">';
@@ -11424,6 +11436,8 @@ try { window.__skBusy = function(){
         +(R(a.giaTriThieu)?' ('+money(a.giaTriThieu)+')':'')+' · thừa '+R(a.soThua);
       else if(a.act==='tra_hang')mo=esc(a.soDon||'')+' · hoàn '+money(a.refund)+(a.method==='cash'?' tiền mặt':'')+(a.customerName?' · '+esc(a.customerName):'')+(Number(a.banLuc)>0?' · đơn bán '+DAY(a.banLuc):'');
       else if(a.act==='giam_kho')mo=esc(a.productName||'')+' · '+NUM(a.delta)+' · '+(a.reason==='stocktake'?'kiểm kho':'xuất hủy')+(a.note?' · '+esc(a.note):'');
+      else if(a.act==='bo_khoi_gio')mo=esc(a.productName||'')+' ×'+NUM(a.qty)+' · '+money(a.tien);   /* [QC2] */
+      else if(a.act==='xoa_don_giu')mo=(a.giuCho?esc(a.giuCho)+' · ':'')+R(a.soMon)+' món · '+money(a.tien);
       else if(a.act==='duyet_quy')mo=(Number(a.dongY)?'Đồng ý ':'Không nhận ')+(a.loai==='payout'?'nộp chủ ':'chi vặt ')+money(a.amount)+(a.note?' · '+esc(a.note):'')+(a.nguoiGhi?' · người ghi '+esc(a.nguoiGhi):'');
       h+='<div class="ca-row"><span class="ca-tag '+T[1]+'">'+T[0]+'</span>'
         +'<div class="ca-rm"><div class="ca-rn">'+(mo||'—')+'</div>'
@@ -11513,8 +11527,9 @@ try { window.__skBusy = function(){
     try{ UNQ=onSnapshot(doc(db,'users',UID,'meta','quy_ca'),function(s){
       var d=(s&&s.exists())?(s.data()||{}):{};
       QCFG.chiTran=(d.chiTran==null||isNaN(Number(d.chiTran)))?200000:R(d.chiTran);
+      QCFG.raw=d;qcCoSync(d);   /* [QC2] */
       repaint();
-    },function(){}); }catch(_){}
+    },function(){}); setInterval(function(){qcCoSync(null);},30000); }catch(_){}
   }
   /* chi vặt (không chờ, không bị từ chối) đã ghi trong ca */
   function qcChiDaGhi(sh){
@@ -11544,7 +11559,7 @@ try { window.__skBusy = function(){
   function qcDongCho(l){
     var nop=(l.type==='payout');
     return '<div class="ca-row"><span class="ca-tag o">'+(nop?'Nộp chủ':'Chi vặt')+'</span>'
-      +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||'—')+'</div><div class="ca-rs">'+esc(l.who||'')+' · '+TM(l.atMs)+'</div></div>'
+      +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||'—')+qcNutAnh(l)+'</div><div class="ca-rs">'+esc(l.who||'')+' · '+TM(l.atMs)+'</div></div>'
       +'<div class="ca-rv">'+money(l.amount)+'</div></div>'
       +'<div style="display:flex;gap:6px;margin:0 0 8px">'
       +'<button class="sk-btn green" style="flex:1;padding:8px" data-act="ca-duyet" data-id="'+esc(l.id)+'">✔ '+(nop?'Đã nhận tiền':'Đồng ý')+'</button>'
@@ -11722,8 +11737,9 @@ try { window.__skBusy = function(){
     var sh=SH(id); if(!sh){say('Không thấy ca');return;}
     DETID=id; SOAT={sid:id,tai:true}; VIEW='soat'; render();
     var w=null; try{w=await fetchWin(sh);}catch(_){w=null;}
+    var _bo=await qcBoGioTai(sh);   /* [QC2] */
     if(VIEW!=='soat'||!SOAT||SOAT.sid!==id)return;
-    SOAT={sid:id,tai:false,ok:!!(w&&w.ok),orders:(w&&w.orders)||[],rets:(w&&w.rets)||[],logs:(w&&w.logs)||[]};
+    SOAT={sid:id,tai:false,ok:!!(w&&w.ok),orders:(w&&w.orders)||[],rets:(w&&w.rets)||[],logs:(w&&w.logs)||[],bo:_bo};
     render();
   }
   function qcSo(o){return '#'+String((o&&o.id)||'').slice(-6).toUpperCase();}
@@ -11766,7 +11782,7 @@ try { window.__skBusy = function(){
       h+='<div class="ca-row"><span class="ca-tag '+(moi?'o':'k')+'">'+(moi?'Khách mới':'Ghi nợ')+'</span>'
         +'<div class="ca-rm"><div class="ca-rn">'+esc(o.customerName||'—')+' · '+qcSo(o)+'</div>'
         +'<div class="ca-rs">'+esc(o.staffName||'')+' · '+TM(ordMs(o))+(moi?' · khách tạo trong ca này — anh hỏi lại':'')+'</div></div>'
-        +'<div class="ca-rv">'+money(o.total)+'</div></div>';
+        +'<div class="ca-rv">'+money(o.total)+'</div>'+qcNutKhach(o.customerId,'anh/chị vừa mua ghi nợ '+money(o.total))+'</div>';   /* [QC2] */
     });
     h+='</div>';
     /* 3) trả hàng */
@@ -11800,12 +11816,13 @@ try { window.__skBusy = function(){
     if(!THU.length)h+='<div class="ca-empty" style="padding:10px">Không có khoản thu nợ.</div>';
     THU.forEach(function(l){
       var ck=(l.cash===false);
-      h+='<div class="ca-row"><span class="ca-tag '+(ck?'k':'i')+'">'+(ck?'Chuyển khoản':'Tiền mặt')+'</span>'
+      h+='<div class="ca-row">'+(l.chinh?'<span class="ca-tag o">Sửa phiếu</span>':'')+'<span class="ca-tag '+(ck?'k':'i')+'">'+(ck?'Chuyển khoản':'Tiền mặt')+'</span>'
         +'<div class="ca-rm"><div class="ca-rn">'+esc(l.note||l.custName||'—')+'</div><div class="ca-rs">'+esc(l.who||'')+' · '+TM(l.atMs)+'</div></div>'
         +'<div class="ca-rv">'+money(l.amount)+'</div>'
-        +'<button class="ca-ck" data-act="ca-toggle" data-id="'+esc(l.id)+'">'+(ck?'→ Tiền mặt':'→ CK')+'</button></div>';
+        +'<button class="ca-ck" data-act="ca-toggle" data-id="'+esc(l.id)+'">'+(ck?'→ Tiền mặt':'→ CK')+'</button>'+(l.chinh?'':qcNutKhach(l.custId,'cửa hàng đã nhận anh/chị trả nợ '+money(l.amount)))+'</div>';   /* [QC2] */
     });
     h+='</div>';
+    h+=qcBoGioHtml(SOAT.bo);   /* [QC2] */
     /* 6) chờ xác nhận */
     h+=qcChoBox(sh,SOAT.logs);
     h+=(CAN()?'<button class="sk-btn wide" data-act="ca-kho" data-id="'+esc(sh.id)+'" style="margin-bottom:8px">📦 Đối chiếu kho — soát hàng bán khống</button>':'');
@@ -11821,6 +11838,268 @@ try { window.__skBusy = function(){
     render();
   }
 
+  /* ═══════ [QC2] VÁ THÊM 10 LỖ KHI CHỦ VẮNG MẶT — khối thêm ═══════
+     1) Tiền để lại két giữa 2 ca: chốt ca ghi "để lại két", ca sau tự điền đúng số đó,
+        gõ khác thì báo chủ · người nhận ca đếm két lúc nhận (đếm mù) · tiền mang khỏi két chủ bấm "đã nhận"
+     2) Máy nhân viên không có ca ⇒ không ghi được khách trả nợ (tiền phải vào sổ quỹ ca)
+     3) Soát ca: nút gọi / nhắn khách để khách tự kiểm số nợ
+     4) Chi vặt của nhân viên: có ảnh hóa đơn + chưa quá mức mới trừ ngay, không ảnh thì chờ chủ
+     5) Máy nhân viên đang trong ca: không mở Báo cáo (khỏi tự cộng ra số tiền phải có)
+     6) Bỏ món khỏi giỏ / xoá đơn giữ trên máy nhân viên ⇒ ghi lại, chủ xem ở Soát ca
+     9) Chủ mở ca đã chốt ⇒ app tự tính lại từ đơn hàng, số lưu lúc chốt khác thì báo đỏ
+     7,8,10) Máy chủ (luật) đọc 3 công tắc chủ đặt: canCa · nvSuaHang · nvNhapHang */
+
+  /* ---------- 1) bàn giao tiền giữa 2 ca ---------- */
+  function qcCaTruoc(sh){   /* ca đã chốt GẦN NHẤT trước lúc ca này mở (cùng cửa hàng, bỏ qua ca két riêng) */
+    var t=sh?Number(sh.openAtMs)||0:Date.now(), p=null;
+    for(var i=0;i<SHIFTS.length;i++){var s=SHIFTS[i];
+      if(!s||s.status!=='closed'||(sh&&s.id===sh.id)||Number(s.ketRieng)===1)continue;
+      var c=Number(s.closeAtMs)||0; if(c>t)continue;
+      if(!p||c>(Number(p.closeAtMs)||0))p=s;}
+    return p;
+  }
+  function qcDeLai(s){return (s&&s.deLai!=null&&!isNaN(Number(s.deLai)))?R(s.deLai):null;}
+  function qcBanGiao(sh){   /* tính TRỰC TIẾP từ ca trước — không tin số lưu sẵn */
+    if(!sh||Number(sh.songSong)===1)return null;
+    var p=qcCaTruoc(sh), dl=qcDeLai(p); if(dl==null)return null;
+    return {truoc:p,deLai:dl,lech:R(sh.openFloat)-dl};
+  }
+  function qcBanGiaoHtml(sh){
+    var h='', bg=qcBanGiao(sh);
+    if(bg&&bg.lech!==0)
+      h+='<div class="ca-note ca-bad">⚠️ <b>Quỹ đầu ca '+money(sh.openFloat)+'</b> khác số ca trước để lại trong két <b>'+money(bg.deLai)+'</b> '
+        +'(ca của '+esc(bg.truoc.staffName||'—')+', chốt '+TM(bg.truoc.closeAtMs)+') — chênh <b>'+(bg.lech>0?'+':'−')+money(Math.abs(bg.lech))+'</b>. '
+        +(bg.lech<0?'Tiền để lại qua đêm có thể đã bị lấy bớt.':'Quỹ đầu ca gõ cao hơn số để lại.')+' Anh hỏi lại người mở ca.</div>';
+    if(sh.nhanKet!=null&&R(sh.nhanKet)!==R(sh.openFloat))
+      h+='<div class="ca-note ca-bad">🧮 <b>'+esc(sh.nhanKetBy||'Người nhận ca')+'</b> đếm két lúc nhận ca được <b>'+money(sh.nhanKet)+'</b> — '
+        +'khác quỹ đầu ca <b>'+money(sh.openFloat)+'</b> (chênh '+(R(sh.nhanKet)-R(sh.openFloat)>0?'+':'−')+money(Math.abs(R(sh.nhanKet)-R(sh.openFloat)))+').</div>';
+    return h;
+  }
+  function qcMangDiHtml(s){   /* ca đã chốt: tiền mang khỏi két sau khi đếm */
+    if(!s||s.status!=='closed'||!(R(s.mangDi)>0))return '';
+    var da=Number(s.nhanMangDi)===1;
+    return '<div class="ca-note'+(da?'':' ca-warn')+'">💼 Cuối ca đếm <b>'+money(s.counted)+'</b>, để lại két <b>'+money(s.deLai)+'</b>, '
+      +'<b>mang ra khỏi két '+money(s.mangDi)+'</b>'+(da?' — ✅ anh đã nhận đủ.':' — anh <b>đã nhận đủ số này chưa</b>?')
+      +((!da&&ISOWNER())?' <button class="ca-ck" data-act="ca-nhanmang" data-id="'+esc(s.id)+'" style="margin-left:4px">✔ Đã nhận đủ</button>':'')+'</div>';
+  }
+  function qcNhanMang(id){
+    if(!ISOWNER()){say('🔒 Chỉ CHỦ shop mới xác nhận được');return;}
+    var s=SH(id);if(!s)return;
+    if(!window.confirm('Anh đã NHẬN ĐỦ '+money(s.mangDi)+' tiền mặt mang ra khỏi két sau ca của '+(s.staffName||'—')+'?'))return;
+    try{updateDoc(brDoc(s.branch||BR(),'shifts',id),{nhanMangDi:1,nhanMangBy:ME().name,nhanMangAtMs:Date.now()}).catch(function(e){say('Lỗi: '+ec(e));});}catch(e){say('Lỗi: '+ec(e));return;}
+    s.nhanMangDi=1;say('✅ Đã ghi: anh nhận đủ');render();
+  }
+  function qcGoiYQuy(){   /* màn mở ca: điền sẵn đúng số ca trước để lại */
+    var p=qcCaTruoc(null), dl=qcDeLai(p);
+    return dl==null?null:{deLai:dl,truoc:p};
+  }
+  function qcGoiYHtml(){
+    var g=qcGoiYQuy(); if(!g)return '';
+    return '<div class="ca-note">🔁 Ca trước (<b>'+esc(g.truoc.staffName||'—')+'</b>, chốt '+TM(g.truoc.closeAtMs)+') <b>để lại trong két '+money(g.deLai)+'</b>. '
+      +'App đã điền sẵn số này vào ô quỹ đầu ca. Gõ khác số này thì app sẽ báo chủ shop.</div>';
+  }
+  function qcBGMo(song,f){   /* lúc bấm Mở ca: so với số ca trước để lại */
+    if(song)return {};
+    var g=qcGoiYQuy(); if(!g)return {};
+    var lech=R(f)-g.deLai;
+    if(lech!==0&&!window.confirm('Quỹ đầu ca bạn gõ: '+money(f)+'\nCa trước để lại trong két: '+money(g.deLai)+'\nChênh: '+(lech>0?'+':'−')+money(Math.abs(lech))
+      +'\n\nApp sẽ BÁO CHỦ SHOP khoản chênh này. Vẫn mở ca?'))return false;
+    return {banGiaoTruoc:g.deLai,caTruocId:g.truoc.id,lechBanGiao:lech};
+  }
+  function qcNhanKetBox(sh){   /* người trực ca đếm két lúc nhận ca — không thấy số quỹ đầu */
+    if(!sh||ISOWNER()||!LADUNGNGUOI(sh)||sh.nhanKet!=null)return '';
+    return '<div class="ca-box"><div class="ca-bt">🧮 Nhận ca: đếm tiền trong két</div>'
+      +'<div class="ca-note" style="margin:6px 0">Đếm hết tiền đang có trong két lúc nhận ca rồi nhập vào đây. Số này gửi cho chủ shop để đối chiếu với tiền ca trước để lại.</div>'
+      +'<input id="ca-nhanket" class="ca-money sk-inp" inputmode="numeric" placeholder="0">'
+      +'<button class="sk-btn green wide" data-act="ca-nhanket" style="margin-top:8px">✔ Gửi số đếm được</button></div>';
+  }
+  function qcNhanKet(){
+    var sh=CUR();if(!sh)return;
+    var e=q('#ca-nhanket');
+    if(!e||String(e.value||'').replace(/[^\d]/g,'')===''){say('Nhập số tiền đếm được trong két');return;}
+    var v=val('#ca-nhanket');
+    if(!window.confirm('Tiền trong két lúc nhận ca: '+money(v)+'\n\nGửi số này cho chủ shop? (gửi rồi không sửa được)'))return;
+    try{updateDoc(brDoc(sh.branch||BR(),'shifts',sh.id),{nhanKet:R(v),nhanKetBy:ME().name,nhanKetAtMs:Date.now()}).catch(function(er){say('Lỗi: '+ec(er));});}catch(er){say('Lỗi: '+ec(er));return;}
+    sh.nhanKet=R(v);say('✅ Đã gửi số đếm két cho chủ shop');render();
+  }
+  function qcDeLaiHtml(){
+    return '<label class="sk-fld">Để lại trong két cho ca sau (₫)<input id="ca-delai" class="ca-money sk-inp" inputmode="numeric" placeholder="để trống = để lại hết"></label>'
+      +'<div class="ca-note">💼 Số tiền thối <b>để lại trong két</b> cho ca sau. Phần còn lại (đếm được trừ số để lại) là tiền <b>mang ra khỏi két</b> — chủ shop sẽ xác nhận đã nhận đủ.</div>';
+  }
+  function qcDeLaiDoc(counted){   /* đọc ô "để lại két" lúc chốt — trả false nếu sai */
+    var e=q('#ca-delai'), tr=(!e||String(e.value||'').replace(/[^\d]/g,'')==='');
+    var dl=tr?R(counted):val('#ca-delai');
+    if(dl>R(counted)){say('⚠️ Số để lại két không được lớn hơn số tiền đếm được');return false;}
+    return {deLai:R(dl),mangDi:R(counted)-R(dl)};
+  }
+
+  /* ---------- 2) máy nhân viên không có ca ⇒ không ghi khách trả nợ ---------- */
+  function qcChanThuNo(){
+    try{
+      var moi=!editingTxId&&currentTxType==='tra';
+      if(!moi||!MAYNV()||!COKHOA()||CUR())return false;
+      alert('🔒 Bạn chưa có ca đang mở.\n\nKhách trả nợ bằng tiền mặt phải vào sổ quỹ ca của người đang trực.\nHãy báo chủ shop mở ca cho bạn rồi ghi lại.');
+      return true;
+    }catch(_){return false;}
+  }
+
+  /* ---------- 3) gọi / nhắn khách kiểm số nợ ---------- */
+  function qcKhach(id){var c=null;try{(customers||[]).forEach(function(x){if(x&&x.id===id)c=x;});}catch(_){}return c;}
+  function qcSoDT(p){return String(p||'').replace(/[^\d+]/g,'');}
+  function qcNutKhach(cid,viec){
+    var c=qcKhach(cid), p=qcSoDT(c&&c.phone); if(!c||!p)return '';
+    var tin='Cửa hàng xin báo: '+viec+'. Tổng nợ hiện tại của anh/chị là '+money(R(c.debt))+'. Nếu chưa đúng xin báo lại số này. Cảm ơn!';
+    return '<a class="ca-ck" href="tel:'+esc(p)+'" style="text-decoration:none;margin-left:4px">📞</a>'
+      +'<a class="ca-ck" href="sms:'+esc(p)+'?body='+encodeURIComponent(tin)+'" style="text-decoration:none;margin-left:4px">✉️ Nhắn</a>';
+  }
+
+  /* ---------- 4) ảnh hóa đơn chi vặt ---------- */
+  function qcAnhNho(file){
+    return new Promise(function(ok){
+      try{
+        if(!file){ok(null);return;}
+        var rd=new FileReader();
+        rd.onload=function(){
+          var im=new Image();
+          im.onload=function(){
+            try{
+              var mx=640, w=im.width, h=im.height, k=Math.min(1,mx/Math.max(w,h,1));
+              var cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*k));cv.height=Math.max(1,Math.round(h*k));
+              cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+              var u=cv.toDataURL('image/jpeg',0.55); if(u.length>250000)u=cv.toDataURL('image/jpeg',0.35);
+              ok(u.length>250000?null:u);
+            }catch(_){ok(null);}
+          };
+          im.onerror=function(){ok(null);};
+          im.src=rd.result;
+        };
+        rd.onerror=function(){ok(null);};
+        rd.readAsDataURL(file);
+      }catch(_){ok(null);}
+    });
+  }
+  function qcAnhO(t){
+    if(t!=='expense'||ISOWNER())return '';
+    return '<label class="sk-fld">📷 Ảnh hóa đơn / món đã mua<input id="ca-anh" type="file" accept="image/*" capture="environment" class="sk-inp"></label>'
+      +'<div class="ca-note">Có ảnh và chưa quá mức chi mỗi ca thì trừ ngay. <b>Không có ảnh</b> thì phải <b>chờ chủ shop xác nhận</b>.</div>';
+  }
+  function qcNutAnh(l){return (l&&l.anh)?'<button class="ca-ck" data-act="ca-xemanh" data-id="'+esc(l.id)+'" style="margin-left:4px">🖼 Ảnh</button>':'';}
+  function qcXemAnh(id){
+    var l=null;((LOGS||[]).concat((SOAT&&SOAT.logs)||[])).forEach(function(x){if(x&&x.id===id&&!l)l=x;});
+    if(!l||!l.anh)return;
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:12px';
+    var im=document.createElement('img');im.src=l.anh;im.style.cssText='max-width:100%;max-height:82vh;border-radius:8px';
+    var t=document.createElement('div');t.style.cssText='color:#fff;margin-top:10px;font-size:14px;text-align:center';
+    t.textContent=(l.note||'Chi vặt')+' · '+money(l.amount)+' · '+(l.who||'')+' — bấm vào đâu cũng đóng';
+    d.appendChild(im);d.appendChild(t);d.addEventListener('click',function(){try{d.remove();}catch(_){}});
+    document.body.appendChild(d);
+  }
+  async function qcDoCash(t){
+    if(BUSY)return;var a=val('#ca-amt');
+    if(a<=0){say('Nhập số tiền');return;}
+    var ex=null;
+    if(t==='expense'&&!ISOWNER()){
+      var f=q('#ca-anh'), fl=(f&&f.files&&f.files[0])||null;
+      BUSY=true;
+      if(fl){say('⏳ Đang thu nhỏ ảnh…');var u=await qcAnhNho(fl);if(u)ex={anh:u};else say('⚠️ Ảnh không đọc được — khoản này sẽ chờ chủ xác nhận');}
+      BUSY=false;
+    }
+    BUSY=true;
+    var ok=addLog(t,a,txt('#ca-cnote')||({expense:'Chi vặt',payout:'Nộp về chủ',payin:'Thêm quỹ'}[t]||''),ex);
+    BUSY=false;
+    if(ok){say('✅ Đã ghi sổ quỹ '+money(a)+(ok==='cho'?' · chờ chủ shop xác nhận (chưa trừ vào tiền phải nộp)'+((t==='expense'&&!(ex&&ex.anh))?' — không có ảnh hóa đơn':''):''));VIEW='main';setTimeout(render,120);}
+  }
+
+  /* ---------- 5) máy nhân viên đang trong ca: không mở Báo cáo ---------- */
+  function qcAnBaoCao(box){
+    try{
+      if(!MAYNV()||!OPENME()||!box)return false;
+      box.innerHTML='<div class="ca-note" style="margin:14px">🙈 <b>Đang trong ca</b> nên máy nhân viên không mở Báo cáo '
+        +'(để tiền mặt trong két được đếm thật). Chốt ca xong sẽ xem lại được.</div>';
+      return true;
+    }catch(_){return false;}
+  }
+
+  /* ---------- 6) bỏ món khỏi giỏ / xoá đơn giữ ---------- */
+  window.qcBoGio=function(kind,x){
+    try{
+      if(ISOWNER()||!x)return;
+      var sh=CUR(); if(!sh)return;
+      var d={caId:sh.id};
+      if(kind==='xoa_don_giu'){
+        var tot=0;(x.cart||[]).forEach(function(i){tot+=(Number(i.price)||0)*(Number(i.qty)||0);});tot-=Number(x.discount)||0;
+        d.tien=R(tot);d.soMon=(x.cart||[]).length;d.giuCho=x.who||'';
+      }else{
+        d.productName=String(x.name||'');d.qty=Number(x.qty)||0;d.tien=R((Number(x.price)||0)*(Number(x.qty)||0));
+      }
+      ghiNhatKy(sh.branch||BR(),kind,d);
+    }catch(_){}
+  };
+  async function qcBoGioTai(sh){
+    try{
+      var s=await getDocs(query(brCol(sh.branch||BR(),'pos_audit'),where('caId','==',sh.id)));
+      var a=[];s.docs.forEach(function(d){var m=d.data()||{};if(m.act==='bo_khoi_gio'||m.act==='xoa_don_giu')a.push(m);});
+      a.sort(function(x,y){return (Number(x.atMs)||0)-(Number(y.atMs)||0);});
+      return a;
+    }catch(_){return null;}
+  }
+  function qcBoGioHtml(bo){
+    var h='<div class="ca-box" style="padding:6px 13px">';
+    if(bo==null)return h+'<div class="ca-bt">🗑️ Bỏ món khỏi giỏ / xoá đơn giữ</div><div class="ca-empty" style="padding:10px">Chưa tải được (thường do mất mạng).</div></div>';
+    var tong=0;bo.forEach(function(m){tong+=R(m.tien);});
+    h+='<div class="ca-bt">🗑️ Bỏ món khỏi giỏ / xoá đơn giữ ('+bo.length+(bo.length?' lần · '+money(tong):'')+')</div>';
+    if(!bo.length)return h+'<div class="ca-empty" style="padding:10px">Không có.</div></div>';
+    bo.forEach(function(m){
+      var g=(m.act==='xoa_don_giu');
+      h+='<div class="ca-row"><span class="ca-tag '+(g?'o':'k')+'">'+(g?'Xoá đơn giữ':'Bỏ khỏi giỏ')+'</span>'
+        +'<div class="ca-rm"><div class="ca-rn">'+(g?((m.giuCho?esc(m.giuCho)+' · ':'')+R(m.soMon)+' món'):(esc(m.productName||'')+' ×'+NUM(m.qty)))+'</div>'
+        +'<div class="ca-rs">'+esc(m.byName||'')+' · '+TM(m.atMs)+'</div></div>'
+        +'<div class="ca-rv">'+money(m.tien)+'</div></div>';
+    });
+    return h+'<div class="ca-note" style="margin:6px 0">Bỏ bớt món là chuyện thường. Nhưng <b>bỏ nhiều lần, giá trị lớn</b> thì có thể đã bấm món cho khách xem rồi thu tiền mà không bán — anh xem kỹ và hỏi lại.</div></div>';
+  }
+
+  /* ---------- 9) chủ mở ca đã chốt ⇒ tự tính lại từ đơn hàng ---------- */
+  var KTCA={};
+  function qcKtCa(s){
+    if(!ISOWNER()||!s||s.status!=='closed')return '';
+    var k=KTCA[s.id];
+    if(!k){
+      KTCA[s.id]={tt:'tai'};
+      (async function(){
+        var w=null;try{w=await fetchWin(s);}catch(_){w=null;}
+        if(!w||!w.ok){KTCA[s.id]={tt:'loi'};}
+        else{var c=calc(s,w.orders,w.rets,w.logs);KTCA[s.id]={tt:(R(c.expected)===R(s.expected)?'ok':'lech'),exp:R(c.expected),diff:R(s.counted)-R(c.expected)};}
+        if(VIEW==='detail'&&DETID===s.id)render();
+      })();
+      return '<div class="ca-note">⏳ Đang tính lại ca từ đơn hàng và sổ quỹ để đối chiếu…</div>';
+    }
+    if(k.tt==='tai')return '<div class="ca-note">⏳ Đang tính lại ca từ đơn hàng và sổ quỹ để đối chiếu…</div>';
+    if(k.tt==='loi')return '<div class="ca-note ca-warn">📵 Chưa tính lại được ca (mất mạng) — mở lại khi có mạng.</div>';
+    if(k.tt==='ok')return '<div class="ca-note">✅ App vừa tính lại từ đơn hàng và sổ quỹ: <b>đúng với số lưu lúc chốt</b>.</div>';
+    return '<div class="ca-note ca-bad">⚠️ <b>Số lưu lúc chốt KHÁC số app vừa tính lại</b> từ đơn hàng và sổ quỹ.<br>'
+      +'Tiền mặt phải có: lưu <b>'+money(s.expected)+'</b> · tính lại <b>'+money(k.exp)+'</b> → chênh mới <b>'+(k.diff===0?'KHỚP':(k.diff<0?'THIẾU '+money(-k.diff):'THỪA '+money(k.diff)))+'</b>.<br>'
+      +'Có thể có đơn về trễ, khoản vừa được duyệt, hoặc số bị sửa. Bấm <b>🔄 Tính lại ca</b> bên dưới để lưu số đúng.</div>';
+  }
+
+  /* ---------- 7,8,10) công tắc cho máy chủ (luật) ---------- */
+  var QCW={canCa:null,lan0:0};
+  function qcCoSync(d){
+    try{
+      if(MAYNV()||!ISOWNER()||!UID)return;
+      d=d||QCFG.raw||{};
+      var P=(typeof SK_PERM!=='undefined'&&SK_PERM)?SK_PERM:{};
+      var hai=function(c){return !!((P.manager&&P.manager[c])||(P.cashier&&P.cashier[c]));};
+      var want={nvSuaHang:hai('invedit')?1:0,nvNhapHang:hai('purchase')?1:0}, cc=COKHOA()?1:0;
+      if(cc===1){want.canCa=1;QCW.lan0=0;}
+      else{QCW.lan0++; if(QCW.lan0>=2)want.canCa=0;}   /* tắt khoá ca: chờ 2 lượt cho chắc (máy vừa mở chưa tải xong DS nhân viên) */
+      var up={},co=false;
+      Object.keys(want).forEach(function(k){if(Number(d[k])!==want[k]){up[k]=want[k];co=true;}});
+      if(co)setDoc(doc(db,'users',UID,'meta','quy_ca'),up,{merge:true}).catch(function(){});
+    }catch(_){}
+  }
+
   /* ═══════ MÓC NỐI ═══════ */
 
   /* 1) Đổi tab / đổi chi nhánh / đăng nhập PIN → dựng nút + nghe đúng chi nhánh */
@@ -11830,14 +12109,22 @@ try { window.__skBusy = function(){
 
   /* 2) Chèn thẻ "Doanh thu theo nhân viên" vào cuối tab Báo cáo */
   try{ if(typeof skDrawReport==='function'){ var _dr=skDrawReport;
-    skDrawReport=function(box,offline){ var r; try{r=_dr.apply(this,arguments);}catch(e){throw e;}
+    skDrawReport=function(box,offline){ var r; if(qcAnBaoCao(box))return;   /* [QC2] */ try{r=_dr.apply(this,arguments);}catch(e){throw e;}
       try{staffCard(box);}catch(_){} return r; }; } }catch(_){}
+
+  /* [QC2] máy nhân viên đang trong ca ⇒ coi như không có quyền Báo cáo (ẩn tab Báo cáo, AI không đọc doanh thu) */
+  window.qcDangCaNV=function(){try{return MAYNV()&&!!OPENME();}catch(_){return false;}};
+  try{ if(typeof skRoleCan==='function'){ var _rc=skRoleCan, _bc=null;
+    skRoleCan=function(c){ if(c==='report'&&window.qcDangCaNV())return false; return _rc.apply(this,arguments); };
+    setInterval(function(){ var on=window.qcDangCaNV(); if(on===_bc)return; _bc=on;
+      try{skApplyPerm();}catch(_){} try{if(on&&skView==='report')skGo('sell');}catch(_){} },4000); } }catch(_){}
 
   /* 3) Khách TRẢ NỢ ở Sổ Nợ → tự chép sang sổ quỹ ca, ghi rõ AI THU */
   try{
     var _sv=window.saveTx;
     if(typeof _sv==='function'){
       window.saveTx=function(){
+        if(qcChanThuNo())return;   /* [QC2] */
         var wasEdit=null,type=null,before=null,cname='';
         try{wasEdit=editingTxId;type=currentTxType;before=(_curTxs&&_curTxs[0]&&_curTxs[0].id)||null;}catch(_){}
         try{var cc=customers.find(function(x){return x.id===currentCustomerId;});cname=(cc&&cc.name)||'';}catch(_){}
@@ -23574,11 +23861,11 @@ KTG['sk:sk-ca']={n:'Bảng 💰 Quỹ ca',kb:'Mở ca — quỹ đầu ca',done:
   if(cn){
     if(ktEmpty(cn)) return KS(cn,'Đếm '+ktB('hết tiền mặt trong két')+' (kể cả tiền lẻ) rồi gõ số đếm được vào ô này.',(window.qcLaChu&&!window.qcLaChu())?'Máy nhân viên <b>không hiện</b> số phải có và thừa / thiếu — chủ shop xem. Bạn chỉ cần đếm thật đúng.':'App tự so với số <b>phải có</b> và báo <b>khớp / thừa / thiếu</b>.','type');   /* [QC1] đếm mù */
     var d=kttx(ktq('#ca-diffbox'));
-    return KS(ktv('[data-act="ca-do-close"]',r),'Bấm '+ktB('✔ XÁC NHẬN CHỐT CA')+'.',d?('Két đang: <b>'+esc(ktcut(d,70))+'</b>. Thừa / thiếu thì ghi lý do vào ô Ghi chú chốt ca trước khi bấm.'):'','click');
+    return KS(ktv('[data-act="ca-do-close"]',r),'Gõ số '+ktB('để lại trong két cho ca sau')+' (để trống = để lại hết), rồi bấm '+ktB('✔ XÁC NHẬN CHỐT CA')+'.',d?('Két đang: <b>'+esc(ktcut(d,70))+'</b>. Thừa / thiếu thì ghi lý do vào ô Ghi chú chốt ca trước khi bấm.'):'','click');
   }
   if(am){
     if(ktEmpty(am)) return KS(am,'Gõ '+ktB('số tiền')+' vào ô này (hoặc bấm các nút +10k, +50k… bên dưới).','Ô Lý do: ghi ngắn tiền đó dùng vào việc gì.'+((window.qcLaChu&&!window.qcLaChu())?' Nộp chủ và chi vặt quá mức mỗi ca sẽ <b>chờ chủ xác nhận</b>.':''),'type');   /* [QC1] */
-    return KS(ktv('[data-act="ca-do-cash"]',r),'Bấm '+ktB('✔ Lưu vào sổ quỹ')+'.','','click');
+    return KS(ktv('[data-act="ca-do-cash"]',r),'Bấm '+ktB('✔ Lưu vào sổ quỹ')+'.',ktv('#ca-anh',r)?'Chi vặt: bấm ô <b>📷 Ảnh hoá đơn</b> chụp hoá đơn trước — không có ảnh thì phải chờ chủ shop xác nhận.':'','click');   /* [QC2] */
   }
   if(fl){
     if(KT&&KT.click&&KT.click.act==='ca-do-close'&&Date.now()-KT.click.t<9000){ KT.click=null; return {w:'fin',t:'Đã chốt ca. Kết quả thừa / thiếu của từng ca xem ở nút 🕘 Lịch sử chốt ca.'}; }
@@ -23586,12 +23873,13 @@ KTG['sk:sk-ca']={n:'Bảng 💰 Quỹ ca',kb:'Mở ca — quỹ đầu ca',done:
     if(who&&ktEmpty(who)) return KS(who,'Chọn '+ktB('người trực ca')+'.','','type');
     var kq=L.k+'|quy0'; if(KT&&KT.init&&KT.init[kq]===undefined) KT.init[kq]=ktVal(fl);
     var doiQ=!!(KT&&KT.init&&KT.init[kq]!==ktVal(fl));
-    if(!doiQ&&!ktAck(L,'quy')) return KS(fl,'Gõ '+ktB('quỹ đầu ca')+' — số tiền thối chủ giao cho người bán đầu buổi.',(ktVal(fl)?('Đang ghi sẵn <b>'+esc(ktVal(fl))+'đ</b> (bằng ca trước) — đúng thì bấm <b>Giữ số này ▶</b>. '):'Không giao tiền thối thì bấm <b>Giữ số này ▶</b> (để 0). ')+'Có thể bấm nhanh các nút +10k, +50k… ngay dưới.','type',{ack:'quy',ackT:'Giữ số này ▶'});
+    if(!doiQ&&!ktAck(L,'quy')) return KS(fl,'Gõ '+ktB('quỹ đầu ca')+' — số tiền thối chủ giao cho người bán đầu buổi.',(ktVal(fl)?('Đang ghi sẵn <b>'+esc(ktVal(fl))+'đ</b> (số ca trước để lại trong két) — đúng thì bấm <b>Giữ số này ▶</b>. '):'Không giao tiền thối thì bấm <b>Giữ số này ▶</b> (để 0). ')+'Có thể bấm nhanh các nút +10k, +50k… ngay dưới.','type',{ack:'quy',ackT:'Giữ số này ▶'});
     return KS(ktv('[data-act="ca-do-open"]',r),'Bấm '+ktB('▶️ Mở ca')+'.','Cuối buổi vào lại đây bấm <b>🔒 CHỐT CA</b> — app tự tính tiền mặt phải nộp.','click');
   }
   var close=ktv('[data-act="ca-close"]',r);
   if(close){
     var ch=[];
+    ktPush(ch,ktCh('🧮 Nhận ca: đếm tiền trong két rồi gửi số',ktv('#ca-nhanket',r)));   /* [QC2] */
     ktPush(ch,ktCh('🔒 Chốt ca (cuối buổi, đếm tiền két)',close));
     ktPush(ch,ktCh('➖ Ghi chi vặt (lấy tiền két ra chi)',ktv('[data-act="ca-cash"][data-t="expense"]',r)));
     ktPush(ch,ktCh('📤 Nộp tiền về chủ giữa ca',ktv('[data-act="ca-cash"][data-t="payout"]',r)));
@@ -26649,6 +26937,35 @@ try{
       return [{e:w19,s:top+1,h:1}].concat(r0.filter(function(r){ return r.e!==w19; })).slice(0,6);
     }catch(_){ return r0; }
   };
+}catch(e){}
+/* ═════════════ 5zj) [QC2] CẬP NHẬT TRỢ LÝ — VÁ THÊM 10 LỖ KHI GIAO CA ═════════════
+   Y cách 5zi: KHÔNG thêm bài mới (bài 🛡️ Giao ca khi chủ vắng đã có) · chỉ thêm chữ HIỂN THỊ (x.a) vào bài cũ,
+   KHÔNG đổi chỉ mục tìm kiếm (x._a) ⇒ kết quả tìm cũ y hệt · thêm từ khoá cho bộ đặt bài 🛡️ lên đầu. */
+try{
+  var w20Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w20Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Bản mới vá thêm:</b><ul>'
+    +'<li><b>💼 Tiền để lại két:</b> lúc chốt ca gõ <b>Để lại trong két cho ca sau</b>; phần còn lại là tiền <b>mang ra khỏi két</b>, chủ bấm <b>✔ Đã nhận đủ</b>. Ca sau app <b>tự điền đúng số để lại</b> vào quỹ đầu ca — gõ khác là báo chủ.</li>'
+    +'<li><b>🧮 Nhận ca:</b> người trực ca đếm tiền trong két lúc nhận ca rồi gửi số (không thấy số quỹ đầu). Khác số quỹ đầu thì chủ thấy báo đỏ.</li>'
+    +'<li><b>📷 Chi vặt:</b> nhân viên chụp ảnh hoá đơn thì trừ ngay (nếu chưa quá mức); <b>không có ảnh</b> thì chờ chủ xác nhận. Chủ bấm <b>🖼 Ảnh</b> để xem.</li>'
+    +'<li><b>💵 Thu nợ:</b> máy nhân viên <b>chưa có ca</b> thì không ghi được khách trả nợ — tiền phải vào sổ quỹ ca.</li>'
+    +'<li><b>📞 Hỏi khách:</b> trong <b>🔎 Soát ca</b>, đơn ghi nợ và khoản thu nợ có nút <b>📞</b> gọi và <b>✉️ Nhắn</b> báo khách tổng nợ để khách tự kiểm.</li>'
+    +'<li><b>🗑️ Bỏ món khỏi giỏ / xoá đơn giữ</b> trên máy nhân viên đều được ghi lại, hiện ở <b>🔎 Soát ca</b>.</li>'
+    +'<li><b>📊 Báo cáo:</b> máy nhân viên <b>đang trong ca</b> không mở được Báo cáo (để không tự cộng ra tiền phải có). Chốt ca xong xem lại được.</li>'
+    +'<li><b>🔄 Chủ mở ca đã chốt</b> ⇒ app tự tính lại từ đơn hàng và sổ quỹ; số lưu lúc chốt khác thì báo đỏ.</li>'
+    +'<li><b>🔒 Máy chủ chặn thêm</b> người rành máy: đơn phải thuộc một ca có thật, sổ quỹ không ghi số âm, nhân viên không đổi giá / tên hàng nếu chủ chưa cho quyền Sửa Kho, không ghi nhập hàng nếu chưa có quyền Nhập hàng.</li></ul>'
+    +'Bản này cần chủ dán <b>bộ luật máy chủ mới</b> (trọn bộ) sau khi cập nhật app.</div>');
+  w20Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 <b>Giao ca chặt hơn</b>: tiền để lại két được nối sang ca sau, người nhận ca đếm két, chi vặt chụp ảnh hoá đơn, máy nhân viên chưa có ca không ghi thu nợ, Soát ca có nút gọi / nhắn khách và danh sách món bị bỏ khỏi giỏ. Xem bài <b>🛡️ Giao ca khi chủ vắng</b>.</div>');
+  w20Them('Mở ca — quỹ đầu ca','<div class="snai-tip">🆕 App <b>tự điền quỹ đầu ca</b> bằng đúng số tiền ca trước <b>để lại trong két</b>. Gõ số khác thì app hỏi lại và <b>báo chủ shop</b>. Người trực ca (máy nhân viên) có ô <b>🧮 Nhận ca: đếm tiền trong két</b> — đếm rồi gửi số cho chủ.</div>');
+  w20Them('Chốt ca — tính thừa / thiếu tiền mặt','<div class="snai-tip">🆕 Có ô <b>Để lại trong két cho ca sau</b> (để trống = để lại hết). Phần còn lại là tiền <b>mang ra khỏi két</b>, chủ shop bấm <b>✔ Đã nhận đủ</b>. Chủ mở lại ca đã chốt thì app <b>tự tính lại</b> từ đơn hàng; khác số lưu lúc chốt sẽ báo đỏ để bấm <b>🔄 Tính lại ca</b>.</div>');
+  w20Them('Ghi chi vặt / nộp tiền về chủ trong ca','<div class="snai-warn">🆕 Máy nhân viên ghi <b>chi vặt</b> có ô <b>📷 Ảnh hoá đơn</b>. Có ảnh và chưa quá mức ⇒ trừ ngay; <b>không có ảnh</b> ⇒ chờ chủ xác nhận. Chủ bấm <b>🖼 Ảnh</b> cạnh khoản chi để xem.</div>');
+  w20Them('Ghi khách trả tiền (thu nợ)','<div class="snai-warn">🆕 Máy nhân viên <b>chưa có ca đang mở</b> thì không ghi được khách trả nợ — báo chủ shop mở ca rồi ghi, để tiền vào đúng sổ quỹ ca.</div>');
+  w20Them('Khóa sổ — chống sửa công nợ','<div class="snai-tip">🆕 Nhân viên sửa phiếu thu nợ trong ca thì dòng chỉnh hiện nhãn <b>Sửa phiếu</b> ở <b>🔎 Soát ca</b>. Muốn chặn hẳn, bật <b>khoá sửa sổ</b> cho tài khoản máy nhân viên.</div>');
+  w20Them('Giữ đơn (treo đơn) và mở lại','<div class="snai-tip">🆕 Máy nhân viên <b>xoá đơn giữ</b> hoặc <b>bỏ món khỏi giỏ</b> trong ca đều được ghi lại — chủ xem ở <b>💰 Quỹ / Chốt ca → 🔎 Soát ca</b>.</div>');
+  w20Them('Xem báo cáo doanh thu — lãi lỗ','<div class="snai-warn">🆕 Máy nhân viên <b>đang trong ca</b> thì tab Báo cáo tạm ẩn (kể cả khi có quyền xem) — chốt ca xong sẽ hiện lại.</div>');
+  w20Them('Phân quyền chi tiết từng thao tác','<div class="snai-tip">🆕 Quyền <b>Xem Báo cáo</b>: máy nhân viên đang trong ca vẫn không xem được. Quyền <b>Sửa Kho</b> và <b>Nhập hàng</b> nay được <b>máy chủ</b> giữ luôn: chưa cho quyền thì tài khoản nhân viên không đổi được giá, tên hàng, không ghi nhập hàng, dù rành máy.</div>');
+  w20Them('Sửa hoặc xóa sản phẩm','<div class="snai-warn">🆕 Tài khoản máy nhân viên chỉ đổi được giá / tên hàng khi chủ đã cho quyền <b>Sửa Kho</b> (👤 Nhân viên → ⚙️ Phân quyền).</div>');
+  try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du)( |$)/; }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
@@ -43430,7 +43747,7 @@ async function lamMoCa(b){
   var t0 = Date.now();
   var f = await doi(function(){ return $('ca-float'); }, 1500);
   if(!f){ var c = window.caCaCuaToi && window.caCaCuaToi(); throw new Error(c ? 'Bạn đang có ca mở rồi (' + (c.staffName || '') + ').' : 'Màn Quỹ ca chưa có ô mở ca — bạn mở ca trong app nhé.'); }
-  f.value = b.tien != null && soN(b.tien) > 0 ? Math.round(b.tien).toLocaleString('vi-VN') : '';
+  if(b.tien != null && soN(b.tien) > 0) f.value = Math.round(b.tien).toLocaleString('vi-VN');   /* [QC2] không nói số ⇒ giữ số ca trước để lại mà app đã điền sẵn */
   var w = $('ca-who');
   if(w && w.tagName === 'SELECT' && !w.value){ thuNho('Chọn người trực ca rồi bấm Mở ca — bấm đây để quay lại AI'); return { choApp: true, kq: '⏳ AI đã điền quỹ đầu ca. Bạn <b>chọn người trực ca</b> rồi bấm <b>Mở ca</b> trong app.' }; }
   bam('ca-do-open');
@@ -43464,7 +43781,7 @@ async function lamChotCa(b){
   if(!o) throw new Error('Chưa mở được màn Chốt ca (thiếu quyền chốt ca?).');
   if(b.tien != null && soN(b.tien) >= 0 && b.tien !== ''){ o.value = Math.round(b.tien).toLocaleString('vi-VN'); try{ o.dispatchEvent(new Event('input', { bubbles: true })); }catch(e){} }
   var _mu = !!(window.qcLaChu && !window.qcLaChu());   /* [QC1] máy nhân viên: đếm mù */
-  thuNho(_mu ? 'Xem lại số rồi bấm Xác nhận chốt ca — bấm đây để quay lại AI' : 'Xem chênh lệch rồi bấm Chốt ca — bấm đây để quay lại AI');
+  thuNho((_mu ? 'Xem lại số' : 'Xem chênh lệch') + ', gõ số để lại két cho ca sau (để trống = để lại hết) rồi bấm Xác nhận chốt ca — bấm đây để quay lại AI');   /* [QC2] */
   return { choApp: true, kq: '⏳ AI đã mở màn <b>Chốt ca</b>' + (b.tien != null ? ' và điền tiền đếm được <b>' + vnd(b.tien) + '</b>' : '') + (_mu ? '. Bạn xem lại số rồi tự bấm <b>Xác nhận chốt ca</b> — thừa / thiếu chỉ chủ shop xem.' : '. Bạn xem chênh lệch rồi tự bấm <b>Chốt ca</b>.') };
 }
 async function lamTraNcc(b){
@@ -43579,7 +43896,7 @@ function traLoi(c){
   if(y === 'hoi_dt'){
     var r = donTrong(c.ky || 'homnay');
     if(!r.coDon && !hangSong()) return '<div class="alg-c">Để xem doanh thu, AI cần mở màn Bán hàng 1 lần để đọc đơn.<div class="alg-ac"><button type="button" class="g" data-alg="pos-lenh" data-t="' + esc(c.raw || 'doanh thu hôm nay') + '">🛒 Mở Bán hàng rồi xem</button><button type="button" data-alg="man" data-v="bao cao">📊 Mở Báo cáo</button></div></div>';
-    if(!posQuyen('report')) return '<div class="alg-c">🔒 Tài khoản này không có quyền xem doanh thu (Báo cáo).</div>';
+    if(!posQuyen('report')) return '<div class="alg-c">🔒 '+((window.qcDangCaNV&&window.qcDangCaNV())?'Máy nhân viên đang trong ca nên không xem doanh thu — chốt ca xong sẽ xem được.':'Tài khoản này không có quyền xem doanh thu (Báo cáo).')+'</div>';
     var tien = 0, loi_ = 0, cash = 0, qr = 0, no_ = 0;
     r.ds.forEach(function(o){
       var t = soN(o.total); tien += t;
