@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-23-SN77"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-23-SN78"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -5950,16 +5950,17 @@ async function skSaveProd(){
   {const _h=skq('#sk-pf-hsd'),_b=skq('#sk-pf-hsdbao');if(_h){if(_h.validity&&_h.validity.badInput){toast('⚠️ Ngày hết hạn chưa đủ ngày / tháng / năm — chọn lại, hoặc bấm ✕ để bỏ trống');return;}const _v=String(_h.value||'').trim();if(_v&&!skHsdTT({hsd:_v})){toast('⚠️ Ngày hết hạn không đúng — chọn lại ngày');return;}data.hsd=_v;data.hsdBao=_b?Math.max(0,Math.min(3650,Math.round(skNumOf('#sk-pf-hsdbao')))):0;}}
   try{
     /* KHÔNG await: offline promise Firestore không bao giờ resolve => modal sẽ treo */
+    try{if(window.qcChuLuuGia&&skEditId)window.qcChuLuuGia(skEditId,data.name);}catch(_){}   /* [QC21] */
     try{if(window.qcSuaSP){const _cu=skEditId?skProducts.find(x=>x.id===skEditId):null;const _ga=function(p){const m={};skUnitOpts(p).forEach(function(u){m[u.name]=Math.round(Number(u.price)||0);});return m;};
       if(_cu){const a=_ga(_cu),b=_ga(data),doi=[];Object.keys(a).forEach(function(k){if(b[k]!==undefined&&b[k]!==a[k])doi.push({dv:k,truoc:a[k],sau:b[k]});else if(b[k]===undefined&&k!==(_cu.baseUnit||'cái'))doi.push({dv:k,truoc:a[k],sau:0});});
-        if(doi.length)window.qcSuaSP({kieu:'sua',productId:skEditId,productName:data.name,doi:doi});}
-      else if(!skEditId){const b=_ga(data);window.qcSuaSP({kieu:'moi',productId:'',productName:data.name,doi:Object.keys(b).map(function(k){return {dv:k,truoc:0,sau:b[k]};})});}}}catch(_){}   /* [QC19] */
+        if(doi.length){if(window.qcChoSuaGia&&!window.qcChoSuaGia())return;window.qcSuaSP({kieu:'sua',productId:skEditId,productName:data.name,doi:doi});}}
+      else if(!skEditId){if(window.qcChoSuaGia&&!window.qcChoSuaGia())return;const b=_ga(data);window.qcSuaSP({kieu:'moi',productId:'',productName:data.name,doi:Object.keys(b).map(function(k){return {dv:k,truoc:0,sau:b[k]};})});}}}catch(_){}   /* [QC19] */
     if(skEditId){updateDoc(bdoc('products',skEditId),data).catch(function(e){toast('Lỗi lưu: '+(e.message||''));});}
     else{data.stock=skNumOf('#sk-pf-stock');addDoc(bcol('products'),Object.assign({},data,{createdAt:serverTimestamp()})).catch(function(e){toast('Lỗi lưu: '+(e.message||''));});}
     skCloseModal('#sk-prod');toast('✅ Đã lưu sản phẩm');markDirty();
   }catch(e){toast('Lỗi lưu: '+(e.message||''));}
 }
-async function skDelProd(){if(!skEditId)return;try{try{if(window.qcSuaSP){const _cu=skProducts.find(x=>x.id===skEditId);window.qcSuaSP({kieu:'xoa',productId:skEditId,productName:_cu?_cu.name:'',doi:_cu?skUnitOpts(_cu).map(function(u){return {dv:u.name,truoc:Math.round(Number(u.price)||0),sau:0};}):[]});}}catch(_){}   /* [QC19] */
+async function skDelProd(){if(!skEditId)return;if(window.qcChoSuaGia&&!window.qcChoSuaGia())return;   /* [QC21] */try{try{if(window.qcSuaSP){const _cu=skProducts.find(x=>x.id===skEditId);window.qcSuaSP({kieu:'xoa',productId:skEditId,productName:_cu?_cu.name:'',doi:_cu?skUnitOpts(_cu).map(function(u){return {dv:u.name,truoc:Math.round(Number(u.price)||0),sau:0};}):[]});}}catch(_){}   /* [QC19] */
   deleteDoc(bdoc('products',skEditId)).catch(function(e){toast(e.message);});
   /* [TỰ DỌN] két ngành của sản phẩm (biến thể · bậc giá · định lượng · phòng) xoá theo — chỉ két đang mở được ở cửa hàng này */
   try{var _pidX=skEditId;['fnb','fs','kg','rm'].forEach(function(ns){if(window.SKNG&&window.SKNG.tt(ns)==='ok')deleteDoc(bdoc('pos_'+ns,_pidX)).catch(function(){});});}catch(_){}
@@ -6742,7 +6743,7 @@ async function skDoReturn(){ try{ if(window.caChoPhepBan && window.caChoPhepBan(
   var _caR=null; try{_caR=window.caCaCuaToi&&window.caCaCuaToi();}catch(_){_caR=null;}
   try{var _qcR=window.qcCaChoChu&&window.qcCaChoChu('tra');if(_qcR&&_qcR.chan){o._dangTra=false;return;}if(_qcR&&_qcR.ca!==undefined)_caR=_qcR.ca;}catch(_){}   /* [QC1] chủ hoàn tiền lúc ca NV mở ⇒ hỏi lấy từ két ca nào */
   var _nvR=''; try{_nvR=(typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ shop';}catch(_){}
-  batch.set(doc(bcol('returns')),{orderId:o.id,items:lines,refund:refund,method:o.method,customerId:o.customerId||null,customerName:o.customerName||null,shiftId:(_caR?_caR.id:''),qcV:9,staffName:(_nvR||null),at:serverTimestamp()});
+  batch.set(doc(bcol('returns')),{orderId:o.id,items:lines,refund:refund,method:o.method,customerId:o.customerId||null,customerName:o.customerName||null,shiftId:(_caR?_caR.id:''),qcV:10,staffName:(_nvR||null),at:serverTimestamp()});
   lines.forEach(l=>{if(_spMat.indexOf(l)>=0)return;batch.update(bdoc('products',l.id),{stock:increment(l.baseQty)});batch.set(doc(bcol('stock_moves')),{productId:l.id,productName:l.name,delta:+l.baseQty,reason:'return',orderId:o.id,at:serverTimestamp()});}); // trả hàng -> cộng lại tồn (increment dương) · [SN1] món đã xoá khỏi Kho thì bỏ qua
   let _snGdTra=null;   /* [SN42] dòng của khách vừa xoá / giảm / thêm ⇒ link sửa đúng dòng đó */
   if(_coKhach&&LA_NV&&NV_KHOA){   /* [SN46] máy nhân viên bị KHOÁ SỬA SỔ: không được sửa / xoá dòng Mua cũ ⇒ ghi 1 dòng "Hoàn trả hàng" MỚI, nợ giảm ĐÚNG bằng dòng đó (máy chủ đối chiếu) */
@@ -6816,7 +6817,7 @@ async function skSavePurchase(){
   const buyVal={};items.forEach(i=>{buyVal[i.id]=(buyVal[i.id]||0)+(Number(i.cost)||0)*(Number(i.qty)||0);});
   const baseCost={};pids.forEach(id=>{const p=skProducts.find(x=>x.id===id)||{};const inQ=Number(need[id])||0,inV=Number(buyVal[id])||0;const oldQ=Number(p.stock)||0,oldC=Number(p.cost)||0;const tot=oldQ+inQ;const newIn=inQ>0?(inV/inQ):oldC;baseCost[id]=Math.round((oldQ>0&&oldC>0&&tot>0)?((oldQ*oldC+inV)/tot):newIn);}); // BÌNH QUÂN GIA QUYỀN: (tồn cũ × vốn cũ + tiền nhập) / (tồn cũ + lượng nhập); tồn ≤0 hoặc chưa có vốn → lấy giá nhập mới
   const batch=writeBatch(db);
-  batch.set(doc(bcol('purchases')),{supplierId:skNp.supplierId||null,supplierName:supName,items:items,total:total,paid:paid,note:skNp.note||'',anh:(skNp._anh||null),caId:(window.qcCaCuaToiId?window.qcCaCuaToiId():''),byName:((typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ'),atMs:Date.now(),qcV:9,at:serverTimestamp()});   /* [QC4] */
+  batch.set(doc(bcol('purchases')),{supplierId:skNp.supplierId||null,supplierName:supName,items:items,total:total,paid:paid,note:skNp.note||'',anh:(skNp._anh||null),caId:(window.qcCaCuaToiId?window.qcCaCuaToiId():''),byName:((typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ'),atMs:Date.now(),qcV:10,at:serverTimestamp()});   /* [QC4] */
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(need[id]),cost:baseCost[id]});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:+need[id],reason:'purchase',note:supName,at:serverTimestamp()});}); // tồn: increment(+) offline-safe; giá vốn: bình quân gia quyền
   if(skNp.supplierId&&owe>0)batch.update(doc(db,'users',UID,'suppliers',skNp.supplierId),{debt:increment(owe)}); // nợ NCC tăng theo phần còn thiếu
   batch.commit().catch(e=>skErr(e,'Lưu phiếu nhập'));
@@ -6886,7 +6887,7 @@ async function skFinalize(method,extra){
   if(_qc&&_qc.ca!==undefined)_caMe=_qc.ca;   /* [QC1] */
   var _nvTen='',_nvId='';
   try{ if(typeof skStaff!=='undefined'&&skStaff){_nvTen=skStaff.name||'';_nvId=skStaff.id||'';} else {_nvTen='Chủ shop';} }catch(_){}
-  batch.set(orderRef,{items:items,subtotal:sub,discount:disc,total:total,method:method,staffName:(_nvTen||null),staffId:_nvId,shiftId:(_caMe?_caMe.id:''),paid:extra.paid||null,change:(extra.change!=null?extra.change:null),note:skOrderNote||'',customerId:(customer&&customer.id)||(isNew?custRef.id:null),customerName:(customer&&customer.name)||null,hdToken:hdToken,ckMa:((method==='qr'&&extra.ckMa)?String(extra.ckMa):''),chuBanHo:((_qc&&_qc.chuBanHo)?1:0),qcV:9,createdAt:serverTimestamp(),createdAtMs:Date.now()});
+  batch.set(orderRef,{items:items,subtotal:sub,discount:disc,total:total,method:method,staffName:(_nvTen||null),staffId:_nvId,shiftId:(_caMe?_caMe.id:''),paid:extra.paid||null,change:(extra.change!=null?extra.change:null),note:skOrderNote||'',customerId:(customer&&customer.id)||(isNew?custRef.id:null),customerName:(customer&&customer.name)||null,hdToken:hdToken,ckMa:((method==='qr'&&extra.ckMa)?String(extra.ckMa):''),chuBanHo:((_qc&&_qc.chuBanHo)?1:0),qcV:10,createdAt:serverTimestamp(),createdAtMs:Date.now()});
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(-need[id])});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:-need[id],reason:'sale',orderId:orderRef.id,at:serverTimestamp()});}); // bán -> trừ tồn (increment âm) offline-safe
   let _snGdBan=null;   /* [SN42] dòng Mua vừa ghi cho khách ⇒ link thêm đúng dòng đó */
   if(custRef){const noteStr=items.map(i=>i.name+' '+skN(i.qty)+i.unit).join(', ');const txRef=doc(collection(db,'users',UID,'customers',custRef.id,'transactions'));const _gdNv=LA_NV?{lastTxId:txRef.id}:{};   /* [SN46] máy nhân viên: nêu mã dòng Mua vừa ghi ⇒ máy chủ đối chiếu nợ tăng ĐÚNG bằng dòng đó */
@@ -11458,7 +11459,8 @@ try { window.__skBusy = function(){
       sua_khach:['Sửa khách (tên / số ĐT)','o'], huy_phong:['Huỷ phòng','o'], bo_ca_gio:['Bỏ cả giỏ','k'],   /* [QC11] */
       them_khach:['Thêm khách (máy nhân viên)','o'],   /* [QC12] */
       bo_don_khach:['Bỏ đơn khách tự đặt (QR bàn / online)','o'],   /* [QC14] */
-      sua_gia_sp:['Máy NV sửa giá / xoá / thêm món trong Kho','o']   /* [QC19] */
+      sua_gia_sp:['Máy NV sửa giá / xoá / thêm món trong Kho','o'],   /* [QC19] */
+      chu_luu_gia:['Chủ lưu giá món','k']   /* [QC21] */
     };
     h+='<div class="ca-note">200 thao tác gần nhất. Nhật ký ghi thêm, không ghi đè.</div>';
     h+='<div class="ca-box" style="padding:6px 13px">';
@@ -11475,6 +11477,7 @@ try { window.__skBusy = function(){
         +(a.truocLoai!==a.sauLoai?' · đổi '+(a.truocLoai==='mua'?'Mua':'Trả')+'→'+(a.sauLoai==='mua'?'Mua':'Trả'):'')
         +(a.tuoiPhut?' · giao dịch đã ghi '+khoangTG(Number(a.tuoiPhut)*60000)+' trước':'');
       else if(a.act==='bo_don_khach')mo=(a.kieu==='onl'?'Không nhận đơn online · '+esc(a.khach||'')+(a.sdt?' · '+esc(a.sdt):''):'Bỏ đơn QR bàn '+esc(a.ban||''))+(a.ma?' · '+esc(a.ma):'')+' · '+money(a.tien)+(a.mon?' · '+esc(a.mon):'');   /* [QC14] */
+      else if(a.act==='chu_luu_gia')mo=esc(a.productName||a.productId||'');   /* [QC21] */
       else if(a.act==='sua_gia_sp')mo=(a.kieu==='moi'?'Thêm ':(a.kieu==='xoa'?'Xoá ':'Sửa giá '))+esc(a.productName||'')+((a.doi&&a.doi.length)?' · '+qcSpDoi(a.doi):'');   /* [QC19] */
       else if(a.act==='them_khach')mo=esc(a.ten||'')+(a.sdt?' · '+esc(a.sdt):' · (không có số ĐT)');   /* [QC12] */
       else if(a.act==='sua_khach')mo=esc(a.cuTen||'')+(a.moiTen&&a.moiTen!==a.cuTen?' → '+esc(a.moiTen):'')+(a.moiSdt!==a.cuSdt?' · số ĐT '+esc(a.cuSdt||'(trống)')+' → '+esc(a.moiSdt||'(trống)'):'');   /* [QC11] */
@@ -12197,7 +12200,7 @@ try { window.__skBusy = function(){
      3)   Người trực ca phải đếm két lúc nhận ca rồi mới bán · quá 15 phút chưa đếm thì báo chủ
      4)   Mọi đơn / sổ quỹ / phiếu trả mang số bản qcV — máy chủ không nhận từ app bản cũ
      5)   (máy chủ) tài khoản NV chỉ tạo được ca khi chủ đã cho quyền Mở / Chốt ca */
-  var QC_V=9;   /* [QC5][QC17] nâng mỗi bản vá: máy chủ không nhận việc ghi từ app cũ hơn */
+  var QC_V=10;   /* [QC5][QC17] nâng mỗi bản vá: máy chủ không nhận việc ghi từ app cũ hơn */
   /* ---------- 1) chỉ sửa phiếu thu nợ của ca đang mở ---------- */
   function qcChanSuaThuNo(){
     try{
@@ -12760,10 +12763,12 @@ try { window.__skBusy = function(){
         doi:(o.doi||[]).slice(0,10).map(function(x){return {dv:String(x.dv||''),truoc:R(x.truoc),sau:R(x.sau)};})};
       var ha=d.doi.filter(function(x){return x.sau<x.truoc;});
       d.haGia=0;ha.forEach(function(x){d.haGia+=x.truoc-x.sau;});
+      var KH=o.khoa||ha.map(function(x){return {k:x.dv,truoc:x.truoc,sau:x.sau};});   /* [QC20][QC21] */
+      d.khoa=KH.map(function(x){return {k:String(x.k),truoc:R(x.truoc),sau:(x.sau==null?null:R(x.sau))};});
       ghiNhatKy(b,'sua_gia_sp',d);
+      try{GIAHA.ds.push(Object.assign({atMs:Date.now()},d));}catch(_){}
       if(sh){
         var up={spN:increment(1),spCuoi:{kieu:d.kieu,ten:d.productName,doi:d.doi.slice(0,3),atMs:Date.now()}};
-        var KH=o.khoa||ha.map(function(x){return {k:x.dv,truoc:x.truoc};});   /* [QC20] */
         if(KH.length){var m=Object.assign({},sh.spGia||{});
           KH.forEach(function(x){var k=qcGiaKey(d.productId,x.k);m[k]=Math.max(R(m[k]),R(x.truoc));});
           up.spGia=m; try{sh.spGia=m;}catch(_){}}
@@ -12773,7 +12778,9 @@ try { window.__skBusy = function(){
   };
   /* giá trước khi bị hạ trong các ca đang mở (0 = không bị hạ) */
   window.qcGiaTruocHa=function(pid,dv){
-    try{var k=qcGiaKey(pid,dv),g=0;OPENS().forEach(function(s){var m=s.spGia||{};if(R(m[k])>g)g=R(m[k]);});return g;}catch(_){return 0;}
+    try{var k=qcGiaKey(pid,dv),g=0;OPENS().forEach(function(s){var m=s.spGia||{};if(R(m[k])>g)g=R(m[k]);});
+      var g3=window.qcGiaHa3Ngay?window.qcGiaHa3Ngay(pid,dv):0;if(g3>g)g=g3;   /* [QC21] */
+      return g;}catch(_){return 0;}
   };
   function qcSpTen(k){return k==='moi'?'thêm món mới':(k==='xoa'?'XOÁ món':'sửa giá món');}
   function qcSpDoi(doi){return (doi||[]).map(function(x){return esc(x.dv)+' '+money(x.truoc)+' → '+money(x.sau);}).join(' · ');}
@@ -12794,12 +12801,13 @@ try { window.__skBusy = function(){
   /* ═══════ [QC20] MÁY NV SỬA GIÁ GIỜ PHÒNG · BẬC GIÁ CÂN KÝ · GIÁ SIZE/MÀU ⇒ ghi lại + chuông + "giá thấp" ═══════ */
   window.qcSuaNg=function(ns,pid,cu,moi){
     try{
-      if(ISOWNER()||!pid||!moi)return;
+      if(!pid||!moi)return;
+      if(ISOWNER()){if(('rate' in moi)||('t' in moi)||('v' in moi))window.qcChuLuuGia(pid);return;}   /* [QC21] */
       cu=cu||{};
       var p=null;try{p=(skProducts||[]).find(function(x){return x.id===pid;})||null;}catch(_){}
       var ten=(p&&p.name)||'', doi=[], khoa=[], dv=(p&&p.baseUnit)||'kg';
       if(ns==='rm'){
-        if('rate' in moi&&R(moi.rate)!==R(cu.rate)){doi.push({dv:'giá giờ phòng',truoc:R(cu.rate),sau:R(moi.rate)});if(R(moi.rate)<R(cu.rate))khoa.push({k:'rm',truoc:R(cu.rate)});}
+        if('rate' in moi&&R(moi.rate)!==R(cu.rate)){doi.push({dv:'giá giờ phòng',truoc:R(cu.rate),sau:R(moi.rate)});if(R(moi.rate)<R(cu.rate))khoa.push({k:'rm',truoc:R(cu.rate),sau:R(moi.rate)});}
         if('min' in moi&&cu.min!=null&&R(moi.min)!==R(cu.min))doi.push({dv:'số phút tính tối thiểu',truoc:R(cu.min),sau:R(moi.min)});
       }else if(ns==='kg'&&('t' in moi)){
         var a={},b={};(cu.t||[]).forEach(function(x){if(x)a[R(x.min)]=R(x.price);});(moi.t||[]).forEach(function(x){if(x)b[R(x.min)]=R(x.price);});
@@ -12812,8 +12820,51 @@ try { window.__skBusy = function(){
           if(s!==va[x.k]){doi.push({dv:String(x.k).replace('|',' · '),truoc:va[x.k],sau:s});if(s<va[x.k])khoa.push({k:'p:'+s,truoc:va[x.k]});}});
       }
       if(!doi.length)return;
+      if(!window.qcChoSuaGia())return false;   /* [QC21] chưa có ca ⇒ không cho sửa */
       window.qcSuaSP({kieu:'sua',productId:pid,productName:ten+(ns==='rm'?' (phòng)':(ns==='kg'?' (cân ký)':' (size/màu)')),doi:doi,khoa:khoa});
     }catch(_){}
+  };
+
+  /* ═══════ [QC21] SỬA GIÁ PHẢI CÓ CA · GIÁ BỊ HẠ NHỚ 3 NGÀY (mọi ca) ═══════
+     Trước: chưa mở ca vẫn hạ giá được (không chuông, Soát ca không thấy); hạ ở ca trước thì ca sau bán không hiện giá thấp. */
+  var QC_SUAGIA_CA='🔒 Máy nhân viên phải có ca đang mở mới sửa được giá, thêm hay xoá món. Báo chủ shop mở ca cho bạn (sửa số tồn kho thì vẫn làm được).';
+  window.qcChoSuaGia=function(){
+    try{ if(ISOWNER()||CUR())return true; say(QC_SUAGIA_CA); return false; }catch(_){return true;}
+  };
+  var GIAHA={t:0,ds:[],chu:{},dang:false};
+  /* chủ lưu lại giá món (máy chủ) ⇒ coi như chủ đã xem giá hiện tại, thôi báo các lần hạ trước đó */
+  window.qcChuLuuGia=function(pid,ten){
+    try{ if(!ISOWNER()||!pid)return; ghiNhatKy(BR(),'chu_luu_gia',{productId:String(pid),productName:String(ten||'')}); GIAHA.chu[pid]=Date.now(); }catch(_){}
+  };
+  function qcGiaHaTai(ep){
+    try{
+      if(GIAHA.dang||!UID)return; if(!ep&&Date.now()-GIAHA.t<10*60000)return;
+      GIAHA.dang=true; var tu=Date.now()-3*86400000;
+      getDocs(query(brCol(BR(),'pos_audit'),where('atMs','>=',tu))).then(function(s){
+        var a=[],c={};(s.docs||[]).forEach(function(d){var m=d.data()||{};if(m.act==='sua_gia_sp'&&m.productId&&Array.isArray(m.khoa)&&m.khoa.length)a.push(m);
+          if(m.act==='chu_luu_gia'&&m.productId)c[m.productId]=Math.max(c[m.productId]||0,R(m.atMs));});
+        Object.keys(GIAHA.chu).forEach(function(k){c[k]=Math.max(c[k]||0,GIAHA.chu[k]);});
+        GIAHA.ds=a;GIAHA.chu=c;GIAHA.t=Date.now();GIAHA.dang=false;
+      }).catch(function(){GIAHA.dang=false;GIAHA.t=Date.now();});
+    }catch(_){GIAHA.dang=false;}
+  }
+  function qcGiaHienTai(pid,k){
+    try{
+      var p=(skProducts||[]).find(function(x){return x.id===pid;}); if(!p)return null;
+      if(k==='rm'){var r=window.SKNG&&window.SKNG.layRM(p);return r?R(r.rate):null;}
+      if(String(k).indexOf('p:')===0)return null;
+      var u=skUnitOpts(p).find(function(x){return x.name===k;});return u?R(u.price):null;
+    }catch(_){return null;}
+  }
+  window.qcGiaHa3Ngay=function(pid,k){
+    try{
+      qcGiaHaTai(false);
+      var g=0,tu=Date.now()-3*86400000;
+      (GIAHA.ds||[]).forEach(function(m){if(m.productId!==pid||R(m.atMs)<tu||R(m.atMs)<=R(GIAHA.chu[pid]))return;(m.khoa||[]).forEach(function(x){if(!x||x.k!==k)return;
+        if(x.sau!=null){var h=qcGiaHienTai(pid,k);if(h!=null&&h!==R(x.sau))return;}   /* giá đã đổi khác giá bị hạ ⇒ thôi báo */
+        if(R(x.truoc)>g)g=R(x.truoc);});});
+      return g;
+    }catch(_){return 0;}
   };
 
   /* ═══════ MÓC NỐI ═══════ */
@@ -12894,7 +12945,7 @@ try { window.__skBusy = function(){
     var m=ME(),b=goc.branch||BR();
     var d={type:'debtpay',amount:lech,note:viec+' phiếu thu nợ: '+(cname||goc.custName||'khách')+' ('+money(da)+' → '+money(R(moi))+')',
       who:m.name,whoId:m.id,shiftId:sh.id,branch:b,cash:(goc.cash!==false),atMs:Date.now(),at:serverTimestamp(),
-      custName:cname||goc.custName||'',custId:goc.custId||'',txId:txId,chinh:true,qcV:9};
+      custName:cname||goc.custName||'',custId:goc.custId||'',txId:txId,chinh:true,qcV:10};
     try{setDoc(doc(brCol(b,'cashlog'),cid),d).catch(function(e){say('Lỗi ghi sổ quỹ: '+ec(e));});}catch(e){say('Lỗi ghi sổ quỹ: '+ec(e));}
     try{markDirty();}catch(_){}
   }
@@ -13773,7 +13824,8 @@ function layRM(p){
 /* ---------- GHI ---------- */
 async function ghi(ns,pid,data){
   if(!KHO[ns]||!pid)return false;
-  try{if((ns==='rm'||ns==='kg'||ns==='fs')&&window.qcSuaNg)window.qcSuaNg(ns,pid,(MAP[ns]||{})[pid]||{},data);}catch(_){}   /* [QC20] */
+  var _qcOk=true;try{if((ns==='rm'||ns==='kg'||ns==='fs')&&window.qcSuaNg)_qcOk=window.qcSuaNg(ns,pid,(MAP[ns]||{})[pid]||{},data);}catch(_){}   /* [QC20] */
+  if(_qcOk===false)throw {code:'qc-can-ca',message:'🔒 Máy nhân viên phải có ca đang mở mới sửa được giá. Báo chủ shop mở ca cho bạn.'};   /* [QC21] */
   await F.setDoc(F.doc(C.col(KHO[ns]),pid),data,{merge:true});
   var m=MAP[ns]||(MAP[ns]={});
   var cu=m[pid]||{}; var moi={};
@@ -27947,6 +27999,16 @@ try{
     +'<li>Bán ra sau khi bị hạ giá trong ca ⇒ Soát ca hiện <b>giá thấp</b> (cả món cân ký và tiền giờ phòng).</li></ul></div>');
   w38Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên sửa giá phòng, bậc giá cân ký, giá size/màu đều được ghi lại, có chuông báo chủ.</div>');
   try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|nhan vien sua gia)','|nhan vien sua gia|gia phong|bac gia|gia can ky|gia size|gia mau)')); }catch(_){}
+}catch(e){}
+/* ═════════════ 5zz4) [QC21] CẬP NHẬT TRỢ LÝ — SỬA GIÁ PHẢI CÓ CA ═════════════ */
+try{
+  var w39Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w39Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 20 — sửa giá ngoài ca:</b><ul>'
+    +'<li>Máy nhân viên phải <b>có ca đang mở</b> mới sửa được giá, thêm hay xoá món (cả giá phòng, bậc giá cân ký, giá size/màu). Sửa số tồn kho thì vẫn làm được.</li>'
+    +'<li>Món bị nhân viên hạ giá thì <b>3 ngày</b> sau đó, ca nào bán ra cũng hiện <b>giá thấp</b> ở Soát ca — miễn món còn để giá bị hạ. Anh muốn giữ giá mới thì vào Kho lưu lại giá đó bằng máy anh là hết báo.</li></ul></div>');
+  w39Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên phải có ca mới sửa được giá; giá bị hạ được nhớ 3 ngày để Soát ca báo giá thấp.</div>');
+  try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|gia mau)','|gia mau|sua gia ngoai ca|chua mo ca sua gia|khong sua duoc gia)')); }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
