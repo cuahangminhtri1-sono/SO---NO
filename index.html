@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN74"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN75"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6737,7 +6737,7 @@ async function skDoReturn(){ try{ if(window.caChoPhepBan && window.caChoPhepBan(
   var _caR=null; try{_caR=window.caCaCuaToi&&window.caCaCuaToi();}catch(_){_caR=null;}
   try{var _qcR=window.qcCaChoChu&&window.qcCaChoChu('tra');if(_qcR&&_qcR.chan){o._dangTra=false;return;}if(_qcR&&_qcR.ca!==undefined)_caR=_qcR.ca;}catch(_){}   /* [QC1] chủ hoàn tiền lúc ca NV mở ⇒ hỏi lấy từ két ca nào */
   var _nvR=''; try{_nvR=(typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ shop';}catch(_){}
-  batch.set(doc(bcol('returns')),{orderId:o.id,items:lines,refund:refund,method:o.method,customerId:o.customerId||null,customerName:o.customerName||null,shiftId:(_caR?_caR.id:''),qcV:6,staffName:(_nvR||null),at:serverTimestamp()});
+  batch.set(doc(bcol('returns')),{orderId:o.id,items:lines,refund:refund,method:o.method,customerId:o.customerId||null,customerName:o.customerName||null,shiftId:(_caR?_caR.id:''),qcV:7,staffName:(_nvR||null),at:serverTimestamp()});
   lines.forEach(l=>{if(_spMat.indexOf(l)>=0)return;batch.update(bdoc('products',l.id),{stock:increment(l.baseQty)});batch.set(doc(bcol('stock_moves')),{productId:l.id,productName:l.name,delta:+l.baseQty,reason:'return',orderId:o.id,at:serverTimestamp()});}); // trả hàng -> cộng lại tồn (increment dương) · [SN1] món đã xoá khỏi Kho thì bỏ qua
   let _snGdTra=null;   /* [SN42] dòng của khách vừa xoá / giảm / thêm ⇒ link sửa đúng dòng đó */
   if(_coKhach&&LA_NV&&NV_KHOA){   /* [SN46] máy nhân viên bị KHOÁ SỬA SỔ: không được sửa / xoá dòng Mua cũ ⇒ ghi 1 dòng "Hoàn trả hàng" MỚI, nợ giảm ĐÚNG bằng dòng đó (máy chủ đối chiếu) */
@@ -6811,7 +6811,7 @@ async function skSavePurchase(){
   const buyVal={};items.forEach(i=>{buyVal[i.id]=(buyVal[i.id]||0)+(Number(i.cost)||0)*(Number(i.qty)||0);});
   const baseCost={};pids.forEach(id=>{const p=skProducts.find(x=>x.id===id)||{};const inQ=Number(need[id])||0,inV=Number(buyVal[id])||0;const oldQ=Number(p.stock)||0,oldC=Number(p.cost)||0;const tot=oldQ+inQ;const newIn=inQ>0?(inV/inQ):oldC;baseCost[id]=Math.round((oldQ>0&&oldC>0&&tot>0)?((oldQ*oldC+inV)/tot):newIn);}); // BÌNH QUÂN GIA QUYỀN: (tồn cũ × vốn cũ + tiền nhập) / (tồn cũ + lượng nhập); tồn ≤0 hoặc chưa có vốn → lấy giá nhập mới
   const batch=writeBatch(db);
-  batch.set(doc(bcol('purchases')),{supplierId:skNp.supplierId||null,supplierName:supName,items:items,total:total,paid:paid,note:skNp.note||'',anh:(skNp._anh||null),caId:(window.qcCaCuaToiId?window.qcCaCuaToiId():''),byName:((typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ'),atMs:Date.now(),qcV:6,at:serverTimestamp()});   /* [QC4] */
+  batch.set(doc(bcol('purchases')),{supplierId:skNp.supplierId||null,supplierName:supName,items:items,total:total,paid:paid,note:skNp.note||'',anh:(skNp._anh||null),caId:(window.qcCaCuaToiId?window.qcCaCuaToiId():''),byName:((typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ'),atMs:Date.now(),qcV:7,at:serverTimestamp()});   /* [QC4] */
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(need[id]),cost:baseCost[id]});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:+need[id],reason:'purchase',note:supName,at:serverTimestamp()});}); // tồn: increment(+) offline-safe; giá vốn: bình quân gia quyền
   if(skNp.supplierId&&owe>0)batch.update(doc(db,'users',UID,'suppliers',skNp.supplierId),{debt:increment(owe)}); // nợ NCC tăng theo phần còn thiếu
   batch.commit().catch(e=>skErr(e,'Lưu phiếu nhập'));
@@ -6881,7 +6881,7 @@ async function skFinalize(method,extra){
   if(_qc&&_qc.ca!==undefined)_caMe=_qc.ca;   /* [QC1] */
   var _nvTen='',_nvId='';
   try{ if(typeof skStaff!=='undefined'&&skStaff){_nvTen=skStaff.name||'';_nvId=skStaff.id||'';} else {_nvTen='Chủ shop';} }catch(_){}
-  batch.set(orderRef,{items:items,subtotal:sub,discount:disc,total:total,method:method,staffName:(_nvTen||null),staffId:_nvId,shiftId:(_caMe?_caMe.id:''),paid:extra.paid||null,change:(extra.change!=null?extra.change:null),note:skOrderNote||'',customerId:(customer&&customer.id)||(isNew?custRef.id:null),customerName:(customer&&customer.name)||null,hdToken:hdToken,ckMa:((method==='qr'&&extra.ckMa)?String(extra.ckMa):''),chuBanHo:((_qc&&_qc.chuBanHo)?1:0),qcV:6,createdAt:serverTimestamp(),createdAtMs:Date.now()});
+  batch.set(orderRef,{items:items,subtotal:sub,discount:disc,total:total,method:method,staffName:(_nvTen||null),staffId:_nvId,shiftId:(_caMe?_caMe.id:''),paid:extra.paid||null,change:(extra.change!=null?extra.change:null),note:skOrderNote||'',customerId:(customer&&customer.id)||(isNew?custRef.id:null),customerName:(customer&&customer.name)||null,hdToken:hdToken,ckMa:((method==='qr'&&extra.ckMa)?String(extra.ckMa):''),chuBanHo:((_qc&&_qc.chuBanHo)?1:0),qcV:7,createdAt:serverTimestamp(),createdAtMs:Date.now()});
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(-need[id])});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:-need[id],reason:'sale',orderId:orderRef.id,at:serverTimestamp()});}); // bán -> trừ tồn (increment âm) offline-safe
   let _snGdBan=null;   /* [SN42] dòng Mua vừa ghi cho khách ⇒ link thêm đúng dòng đó */
   if(custRef){const noteStr=items.map(i=>i.name+' '+skN(i.qty)+i.unit).join(', ');const txRef=doc(collection(db,'users',UID,'customers',custRef.id,'transactions'));const _gdNv=LA_NV?{lastTxId:txRef.id}:{};   /* [SN46] máy nhân viên: nêu mã dòng Mua vừa ghi ⇒ máy chủ đối chiếu nợ tăng ĐÚNG bằng dòng đó */
@@ -7753,7 +7753,7 @@ async function skEnsureBranch(){try{const s=await getDocs(collection(db,'users',
 async function skLoadStaffOnce(){try{const s=await getDocs(collection(db,'users',UID,'staff'));skStaffList=s.docs.map(d=>Object.assign({id:d.id},d.data()));}catch(e){skStaffList=[];}
   try{const ss=await getDoc(doc(db,'users',UID,'meta','shopSettings'));skRequirePin=ss.exists()?(ss.data().requirePin!==false):true;}catch(e){skRequirePin=true;}
   try{const ps=await getDoc(doc(db,'users',UID,'meta','permissions'));skPermMerge(ps.exists()?ps.data():{});}catch(e){skPermMerge({});}}
-function skAfterReady(){skLoadCn();skRenderBranchSel();skBranchSubs();if(skStaffList&&skStaffList.length&&skRequirePin!==false){skStaffGate();}else{
+function skAfterReady(){skLoadCn();skRenderBranchSel();skBranchSubs();if(skStaffList&&skStaffList.length&&(skRequirePin!==false||(typeof LA_NV!=='undefined'&&LA_NV))){skStaffGate();}   /* [QC18] máy NV luôn chọn tên + PIN */else{
   /* [AN TOÀN TIỀN] MÁY NHÂN VIÊN (đăng nhập bằng tài khoản NV riêng) TUYỆT ĐỐI không được
      rơi vào quyền CHỦ. Trước đây shop chưa lập danh sách PIN, hoặc đã tắt hỏi PIN, thì
      nhánh này gán thẳng skRole='owner' ⇒ nhân viên mở ca / chốt ca / hủy ca thoải mái. */
@@ -8398,7 +8398,7 @@ function skRenderPinToggle(){const b=skq('#sk-pin-toggle');if(!b)return;b.textCo
 async function skTogglePin(){
   skRequirePin=!skRequirePin;skRenderPinToggle();
   setDoc(doc(db,'users',UID,'meta','shopSettings'),{requirePin:skRequirePin},{merge:true}).catch(function(e){skRequirePin=!skRequirePin;skRenderPinToggle();skErr(e,'Lưu cài đặt PIN');});
-  toast(skRequirePin?'🔒 Đã BẬT yêu cầu PIN khi mở Bán hàng':'🔓 Đã TẮT yêu cầu PIN (lần mở sau vào thẳng quyền Chủ)');
+  toast(skRequirePin?'🔒 Đã BẬT yêu cầu PIN khi mở Bán hàng':'🔓 Đã TẮT yêu cầu PIN trên máy chủ (lần mở sau vào thẳng quyền Chủ). Máy nhân viên vẫn phải chọn tên + PIN.');
 }
 
 /* ---- NHÂN VIÊN: QUẢN LÝ ---- */
@@ -10350,8 +10350,9 @@ try { window.__skBusy = function(){
   /* có khoá quyền bán theo người trực ca không?
      — chưa lập danh sách nhân viên, hoặc đã TẮT hỏi PIN ⇒ không khoá (giữ nguyên nếp cũ) */
   function COKHOA(){
-    try{ if(!(skStaffList&&skStaffList.length)) return false; }catch(_){ return false; }
-    try{ if(skRequirePin===false) return false; }catch(_){}
+    var _nv=MAYNV();   /* [QC18] máy nhân viên: LUÔN khoá, kể cả chủ tắt hỏi PIN / chưa lập danh sách */
+    try{ if(!(skStaffList&&skStaffList.length)) return _nv; }catch(_){ return _nv; }
+    try{ if(skRequirePin===false&&!_nv) return false; }catch(_){}
     return true;
   }
 
@@ -10496,8 +10497,9 @@ try { window.__skBusy = function(){
      Lỗi bất ngờ ⇒ TRẢ VỀ true (không chặn) — tuyệt đối không để shop chết máy. */
   window.caChoPhepBan=function(){
     try{
-      if(!COKHOA())return true;            /* chưa lập DS nhân viên / tắt hỏi PIN ⇒ giữ nếp cũ */
-      if(ISOWNER())return true;            /* [v8] CHỦ SHOP luôn bán được, có ca hay chưa */
+      if(!COKHOA())return true;            /* chưa lập DS nhân viên / tắt hỏi PIN ⇒ giữ nếp cũ (chỉ máy chủ) */
+      if(ISOWNER())return true;
+      if(MAYNV()&&qcKhongDsNV()){say('🔒 Chủ shop chưa lập danh sách nhân viên (tên + mã PIN) — máy nhân viên chưa bán được. Nhờ chủ shop vào 👤 Nhân viên thêm tên + PIN cho bạn.');return false;}   /* [QC18] */            /* [v8] CHỦ SHOP luôn bán được, có ca hay chưa */
       if(OPENME()){
         if(qcBanCu()){say('📲 App trên máy này là bản cũ. Đóng hẳn app rồi mở lại để lên bản mới, rồi bán tiếp.');return false;}   /* [QC3] */
         if(qcCanNhanKet(OPENME())){say('🧮 Nhận ca: đếm hết tiền trong két rồi gửi số trước khi bán — mở 💰 Quỹ / Chốt ca.');
@@ -11613,7 +11615,7 @@ try { window.__skBusy = function(){
   }
   function qcCaiDat(){
     if(!ISOWNER())return '';
-    var h=qcKhachNVHtml()+'<div class="ca-note">💸 Nhân viên tự ghi chi vặt tối đa <b>'+money(QCFG.chiTran)+'</b> mỗi ca. Quá mức này và mọi lần <b>Nộp chủ</b> đều phải chờ anh xác nhận. '
+    var h=qcPinTatHtml()+qcKhachNVHtml()+'<div class="ca-note">💸 Nhân viên tự ghi chi vặt tối đa <b>'+money(QCFG.chiTran)+'</b> mỗi ca. Quá mức này và mọi lần <b>Nộp chủ</b> đều phải chờ anh xác nhận. '
       +'<button class="ca-ck" data-act="ca-chitran" style="margin-left:4px">✏️ Đổi mức</button></div>';
     h+=qcChuongHtml();   /* [QC8] dòng chuông báo luôn hiện trên máy chủ */
     return h+qcKhoaNhac();   /* [QC3] */
@@ -12170,10 +12172,11 @@ try { window.__skBusy = function(){
       d=d||QCFG.raw||{};
       var P=(typeof SK_PERM!=='undefined'&&SK_PERM)?SK_PERM:{};
       var hai=function(c){return !!((P.manager&&P.manager[c])||(P.cashier&&P.cashier[c]));};
-      var want={nvSuaHang:hai('invedit')?1:0,nvNhapHang:hai('purchase')?1:0,nvMoCa:hai('shift')?1:0,nvChuyenKho:hai('transfer')?1:0}, cc=COKHOA()?1:0;   /* [QC4] */
+      qcTkNvTai();   /* [QC18] */
+      var want={nvSuaHang:hai('invedit')?1:0,nvNhapHang:hai('purchase')?1:0,nvMoCa:hai('shift')?1:0,nvChuyenKho:hai('transfer')?1:0}, cc=(COKHOA()||NVTKN>0)?1:0;   /* [QC4] */
       if(!(Number(d.qcV)>=QC_V))want.qcV=QC_V;   /* [QC3] máy chủ không nhận việc ghi từ app cũ hơn bản này */
       if(cc===1){want.canCa=1;QCW.lan0=0;}
-      else{QCW.lan0++; if(QCW.lan0>=2)want.canCa=0;}   /* tắt khoá ca: chờ 2 lượt cho chắc (máy vừa mở chưa tải xong DS nhân viên) */
+      else if(NVTKN===0){QCW.lan0++; if(QCW.lan0>=2)want.canCa=0;}   /* [QC18] chỉ tắt khi đã đọc chắc shop KHÔNG có tài khoản máy NV */   /* tắt khoá ca: chờ 2 lượt cho chắc (máy vừa mở chưa tải xong DS nhân viên) */
       var up={},co=false;
       Object.keys(want).forEach(function(k){if(Number(d[k])!==want[k]){up[k]=want[k];co=true;}});
       if(co)setDoc(doc(db,'users',UID,'meta','quy_ca'),up,{merge:true}).catch(function(){});
@@ -12186,7 +12189,7 @@ try { window.__skBusy = function(){
      3)   Người trực ca phải đếm két lúc nhận ca rồi mới bán · quá 15 phút chưa đếm thì báo chủ
      4)   Mọi đơn / sổ quỹ / phiếu trả mang số bản qcV — máy chủ không nhận từ app bản cũ
      5)   (máy chủ) tài khoản NV chỉ tạo được ca khi chủ đã cho quyền Mở / Chốt ca */
-  var QC_V=6;   /* [QC5][QC17] nâng mỗi bản vá: máy chủ không nhận việc ghi từ app cũ hơn */
+  var QC_V=7;   /* [QC5][QC17] nâng mỗi bản vá: máy chủ không nhận việc ghi từ app cũ hơn */
   /* ---------- 1) chỉ sửa phiếu thu nợ của ca đang mở ---------- */
   function qcChanSuaThuNo(){
     try{
@@ -12713,6 +12716,30 @@ try { window.__skBusy = function(){
     }catch(_){return '';}
   }
 
+  /* ═══════ [QC18] TẮT HỎI PIN / CHƯA LẬP DANH SÁCH NV ⇒ KHÔNG ĐƯỢC TẮT QUỸ CA TRÊN MÁY NHÂN VIÊN ═══════ */
+  var NVTKN=null;   /* số tài khoản máy nhân viên đang dùng (máy chủ đọc pos_nv) · null = chưa đọc · -1 = đang đọc */
+  function qcTkNvTai(){
+    if(NVTKN!==null||MAYNV()||!ISOWNER()||!UID)return;
+    NVTKN=-1;
+    try{getDocs(collection(db,'users',UID,'pos_nv')).then(function(s){
+      var n=0;(s.docs||[]).forEach(function(x){if((x.data()||{}).active!==false)n++;});
+      NVTKN=n;try{qcCoSync(null);}catch(_){}
+      var _canNhac=false;try{_canNhac=(n>0&&(qcKhongDsNV()||skRequirePin===false));}catch(_){}
+      if(_canNhac){try{repaint();}catch(_){}}   /* chỉ vẽ lại khi có lời nhắc — kẻo xoá ô đang gõ */
+    }).catch(function(){NVTKN=null;});}catch(_){NVTKN=null;}
+  }
+  function qcKhongDsNV(){try{return !(skStaffList&&skStaffList.length);}catch(_){return true;}}
+  function qcPinTatHtml(){
+    if(MAYNV()||!ISOWNER())return '';
+    qcTkNvTai();
+    if(!(NVTKN>0))return '';
+    if(qcKhongDsNV())return '<div class="ca-note ca-bad">⚠️ Shop có <b>'+NVTKN+'</b> tài khoản máy nhân viên nhưng <b>chưa lập danh sách nhân viên</b> (tên + mã PIN). '
+      +'Máy nhân viên chưa bán được tới khi anh vào <b>👤 Nhân viên</b> thêm tên + PIN cho từng người.</div>';
+    var pin=true;try{pin=(skRequirePin!==false);}catch(_){}
+    if(!pin)return '<div class="ca-note ca-warn">🔓 Anh đang <b>tắt hỏi PIN</b>: chỉ máy của anh vào thẳng. Máy nhân viên vẫn phải chọn tên + PIN và có ca mới bán được.</div>';
+    return '';
+  }
+
   /* ═══════ MÓC NỐI ═══════ */
 
   /* 1) Đổi tab / đổi chi nhánh / đăng nhập PIN → dựng nút + nghe đúng chi nhánh */
@@ -12791,7 +12818,7 @@ try { window.__skBusy = function(){
     var m=ME(),b=goc.branch||BR();
     var d={type:'debtpay',amount:lech,note:viec+' phiếu thu nợ: '+(cname||goc.custName||'khách')+' ('+money(da)+' → '+money(R(moi))+')',
       who:m.name,whoId:m.id,shiftId:sh.id,branch:b,cash:(goc.cash!==false),atMs:Date.now(),at:serverTimestamp(),
-      custName:cname||goc.custName||'',custId:goc.custId||'',txId:txId,chinh:true,qcV:6};
+      custName:cname||goc.custName||'',custId:goc.custId||'',txId:txId,chinh:true,qcV:7};
     try{setDoc(doc(brCol(b,'cashlog'),cid),d).catch(function(e){say('Lỗi ghi sổ quỹ: '+ec(e));});}catch(e){say('Lỗi ghi sổ quỹ: '+ec(e));}
     try{markDirty();}catch(_){}
   }
@@ -27810,6 +27837,18 @@ try{
     +'Vì sao: giữ app bản cũ (không mở lại) thì né được các lớp giữ tiền mới thêm.</div>');
   w35Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy chủ không nhận việc bán, ghi sổ quỹ từ app bản cũ nữa — máy nhân viên báo bản cũ thì đóng hẳn app rồi mở lại.</div>');
   try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|go so luong)','|go so luong|ban cu|app cu|mo lai app|khong ban duoc ban cu)')); }catch(_){}
+}catch(e){}
+/* ═════════════ 5zz) [QC18] CẬP NHẬT TRỢ LÝ — TẮT HỎI PIN KHÔNG TẮT QUỸ CA MÁY NHÂN VIÊN ═════════════ */
+try{
+  var w36Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w36Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 17 — tắt hỏi PIN:</b><ul>'
+    +'<li>Máy <b>nhân viên</b> (đăng nhập tài khoản máy nhân viên) <b>luôn</b> phải chọn tên + PIN và <b>có ca</b> mới bán được — kể cả khi chủ tắt hỏi PIN. Tắt hỏi PIN chỉ cho <b>máy chủ</b> vào thẳng.</li>'
+    +'<li>Shop có tài khoản máy nhân viên mà <b>chưa lập danh sách nhân viên</b> (tên + PIN) ⇒ máy nhân viên chưa bán được; 💰 Quỹ ca trên máy chủ nhắc cách lập.</li>'
+    +'<li>Máy chủ (luật) cũng đòi mã ca với đơn của máy nhân viên khi shop có tài khoản máy nhân viên.</li></ul>'
+    +'Vì sao: trước đây tắt hỏi PIN (1 chạm) hoặc chưa lập danh sách là máy nhân viên bán không cần ca ⇒ không có chốt ca nào để đối chiếu tiền.</div>');
+  w36Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Tắt hỏi PIN chỉ áp dụng máy chủ; máy nhân viên luôn chọn tên + PIN và có ca mới bán được.</div>');
+  try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|khong ban duoc ban cu)','|khong ban duoc ban cu|tat hoi pin|tat pin|bo pin|khong can ca|ban khong can ca|danh sach nhan vien)')); }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
