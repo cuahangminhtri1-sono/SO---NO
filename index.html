@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN72"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN73"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6307,8 +6307,8 @@ function skCartAddLine(p,u){const ratio=u.ratio||1;const key=p.id+'|'+u.name;con
   const _askPrice=function(qty){if(skAskPrice&&!skScanOn&&skRoleCan('discount')){skNum('Giá bán: '+p.name+' ('+u.name+')',u.price,function(v){_addNew(qty,v>0?v:(u.price||0));});}else{_addNew(qty,u.price);}};
   if(skAskQty&&!skScanOn){skNum('Số lượng ('+u.name+'): '+p.name,1,function(v){_askPrice(v>0?v:1);},{decimal:true});}else{_askPrice(1);}   // BẬT hỏi SL + KHÔNG quét mã → hỏi số lượng lúc thêm; để trống/≤0 = 1
 }
-function skCartInc(key){const l=skCart.find(c=>c.key===key);if(!l)return;const p=skProducts.find(x=>x.id===l.id);if(!SK_ALLOW_NEGATIVE_STOCK&&p&&(p.stock||0)<skCartBaseInCart(l.id)+l.ratio){toast('Hết tồn: '+l.name);return;}l.qty=Math.round((l.qty+1)*1e6)/1e6;l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}
-function skCartDec(key){const l=skCart.find(c=>c.key===key);if(!l)return;l.qty=Math.round((l.qty-1)*1e6)/1e6;if(l.qty<=0){try{if(window.qcBoGio)window.qcBoGio('bo_khoi_gio',Object.assign({},l,{qty:1}));}catch(_){}skCart=skCart.filter(c=>c.key!==key);}else l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}
+function skCartInc(key){const l=skCart.find(c=>c.key===key);if(!l)return;if(l.phongGio){toast('🛏️ Tiền giờ phòng tính theo đồng hồ — không sửa số lượng. Muốn bỏ thì bấm ✕.');return;}   /* [QC16] */const p=skProducts.find(x=>x.id===l.id);if(!SK_ALLOW_NEGATIVE_STOCK&&p&&(p.stock||0)<skCartBaseInCart(l.id)+l.ratio){toast('Hết tồn: '+l.name);return;}l.qty=Math.round((l.qty+1)*1e6)/1e6;l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}
+function skCartDec(key){const l=skCart.find(c=>c.key===key);if(!l)return;if(l.phongGio){toast('🛏️ Tiền giờ phòng tính theo đồng hồ — không sửa số lượng. Muốn bỏ thì bấm ✕.');return;}const _cu=l.qty;l.qty=Math.round((l.qty-1)*1e6)/1e6;if(l.qty<=0){try{if(window.qcBoGio)window.qcBoGio('bo_khoi_gio',Object.assign({},l,{qty:_cu}));}catch(_){}skCart=skCart.filter(c=>c.key!==key);}else{try{if(window.qcBoGio)window.qcBoGio('bo_khoi_gio',Object.assign({},l,{qty:Math.round((_cu-l.qty)*1e6)/1e6}));}catch(_){}l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;}   /* [QC16] bớt số lượng cũng ghi lại */skRenderCart();skRenderGrid();}
 function skCartDel(key){try{const _l=skCart.find(c=>c.key===key);if(_l&&window.qcBoGio)window.qcBoGio('bo_khoi_gio',_l);}catch(_){}skCart=skCart.filter(c=>c.key!==key);skRenderCart();skRenderGrid();}
 function skCartPrice(key){const l=skCart.find(c=>c.key===key);if(!l)return;skNum('Sửa giá: '+l.name+' ('+l.unit+')',l.price,v=>{if(v>=0){l.price=v;skRenderCart();}});}
 function skSyncAskPriceBtn(){const b=skq('#sk-askprice-btn');if(!b)return;if(skAskPrice){b.textContent='💲 Hỏi giá: BẬT';b.classList.add('on');}else{b.textContent='💲 Hỏi giá khi thêm';b.classList.remove('on');}}
@@ -6834,7 +6834,7 @@ function skQRUrl(total){if(!skShopBank||!skShopBank.bin||!skShopBank.account)ret
 function skCkMaMoi(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=A[Math.floor(Math.random()*A.length)];return s;}
 function skQrMaHien(ma){try{const t=skq('#sk-qr-total');if(!t)return;let e=skq('#sk-qr-ma');if(!e){e=document.createElement('div');e.id='sk-qr-ma';e.style.cssText='text-align:center;font-size:13px;line-height:1.5;margin:4px 0 6px;color:#3c5a50';const box=t.closest('.sk-qr-total')||t.parentNode;box.parentNode.insertBefore(e,box.nextSibling);}e.innerHTML=ma?('Nội dung chuyển khoản: <b>DH '+ma+'</b><br><small>Khách quét mã là có sẵn nội dung này — chủ shop dò tiền về theo mã này.</small>'):'';}catch(_){}}
 /* [QC1] món bán DƯỚI giá trong kho ⇒ ghi giá kho (giaGoc) vào dòng đơn để chủ soát ca */
-function skGiaThap(c){try{if(!c||!c.id)return {};if(c._kgSet!==undefined&&c._kgSet===c.price)return {};const p=skProducts.find(x=>x.id===c.id);if(!p)return {};const u=skUnitOpts(p).find(x=>x.name===c.unit);if(!u)return {};const g=Math.round(Number(u.price)||0),b=Math.round(Number(c.price)||0);return (g>0&&b<g)?{giaGoc:g}:{};}catch(_){return {};}}
+function skGiaThap(c){try{if(!c||!c.id)return {};if(c.phongGio&&Number(c.giaTinh)>0){const _b=Math.round(Number(c.price)||0),_g=Math.round(Number(c.giaTinh));return _b<_g?{giaGoc:_g}:{};}   /* [QC16] tiền giờ phòng sửa thấp hơn giờ tính */if(c._kgSet!==undefined&&c._kgSet===c.price)return {};const p=skProducts.find(x=>x.id===c.id);if(!p)return {};const u=skUnitOpts(p).find(x=>x.name===c.unit);if(!u)return {};const g=Math.round(Number(u.price)||0),b=Math.round(Number(c.price)||0);return (g>0&&b<g)?{giaGoc:g}:{};}catch(_){return {};}}
 /* [QC1] ai đang thao tác + ghi nhật ký khi kho bị GIẢM tay (xuất hủy / kiểm kho) */
 function skNguoiLam(){try{return (typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||'Nhân viên'):'Chủ';}catch(_){return '';}}
 function skCaMoDs(){try{return window.caDsCaMo?window.caDsCaMo():[];}catch(_){return [];}}
@@ -7605,7 +7605,7 @@ function skNumOk(){const raw=skq('#sk-num-input').value;skNumClose();const cb=_s
 function skNumClose(){skq('#sk-num').classList.remove('on');if(!skAnyModal())skScrim(false);}
 /* ---- Gõ số lượng trực tiếp (khỏi bấm +/− nhiều lần) ---- */
 function skNpQty(i){const it=skNp.items[i];if(!it)return;skNum('Số lượng nhập: '+it.name+' ('+it.unit+')',it.qty,function(v){if(v>0){it.qty=v;it.baseQty=Math.round(it.qty*it.ratio*1e6)/1e6;}else{skNp.items.splice(i,1);}skRenderNp();},{decimal:true});}
-function skCartQty(key){const l=skCart.find(c=>c.key===key);if(!l)return;skNum('Số lượng: '+l.name+' ('+l.unit+')',l.qty,function(v){if(v>0){const p=skProducts.find(x=>x.id===l.id);const other=skCartBaseInCart(l.id)-l.baseQty;if(!SK_ALLOW_NEGATIVE_STOCK&&p&&(p.stock||0)<other+v*l.ratio){toast('Hết tồn: '+l.name+' (còn '+skN(p.stock||0)+' '+(p.baseUnit||'')+')');return;}l.qty=v;l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}else{skCart=skCart.filter(c=>c.key!==key);skRenderCart();skRenderGrid();}},{decimal:true});}
+function skCartQty(key){const l=skCart.find(c=>c.key===key);if(!l)return;if(l.phongGio){toast('🛏️ Tiền giờ phòng tính theo đồng hồ — không sửa số lượng. Muốn bỏ thì bấm ✕.');return;}   /* [QC16] */skNum('Số lượng: '+l.name+' ('+l.unit+')',l.qty,function(v){if(v>0){const p=skProducts.find(x=>x.id===l.id);const other=skCartBaseInCart(l.id)-l.baseQty;if(!SK_ALLOW_NEGATIVE_STOCK&&p&&(p.stock||0)<other+v*l.ratio){toast('Hết tồn: '+l.name+' (còn '+skN(p.stock||0)+' '+(p.baseUnit||'')+')');return;}if(v<l.qty){try{if(window.qcBoGio)window.qcBoGio('bo_khoi_gio',Object.assign({},l,{qty:Math.round((l.qty-v)*1e6)/1e6}));}catch(_){}}   /* [QC16] */l.qty=v;l.baseQty=Math.round(l.qty*l.ratio*1e6)/1e6;skRenderCart();skRenderGrid();}else{try{if(window.qcBoGio)window.qcBoGio('bo_khoi_gio',l);}catch(_){}skCart=skCart.filter(c=>c.key!==key);skRenderCart();skRenderGrid();}},{decimal:true});}   /* [QC16] gõ 0 cũng ghi lại */
 function skSessSet(id){if(!skSession)return;const it=skSession.items[id];if(!it)return;if(skSession.mode==='count'){skNum('Số đếm thực tế: '+it.name,it.counted,function(v){it.counted=Math.max(0,v);skRenderSession();},{decimal:true});}else{skNum('Số lượng: '+it.name,it.qty,function(v){if(v>0){it.qty=v;}else{delete skSession.items[id];}skRenderSession();},{decimal:true});}}
 function skRetSet(i){const o=skRetOrder;if(!o)return;const it=(o.items||[])[i];if(!it)return;const mx=(o._max&&o._max[i]!=null)?o._max[i]:(it.qty||0);skNum('Số trả lại (tối đa '+skN(mx)+'): '+it.name,o._ret[i]||0,function(v){o._ret[i]=Math.max(0,Math.min(mx,v));skRenderReturn();},{decimal:true});}
 function numFromStr(v){const n=parseFloat(String(v).replace(/[^\d.-]/g,''));return isNaN(n)?0:n;}
@@ -14445,7 +14445,7 @@ function closeRoom(id){
   C.closeModal('#rm-sheet');
   var lines=JSON.parse(JSON.stringify(r.cart||[]));
   lines.unshift({key:p.id+'|giờ',id:p.id,name:p.name,unit:hhmm(ch.mins),ratio:0,
-                 price:ch.money,cost:0,qty:1,baseQty:0});
+                 price:ch.money,cost:0,qty:1,baseQty:0,phongGio:1,giaTinh:ch.money});   /* [QC16] khoá số lượng, giữ giá tính */
   CUR=null;bar();
   C.setCart(lines);M.go('sell');C.openCart();
   C.toast('Kiểm tra rồi bấm thanh toán');
@@ -27789,6 +27789,17 @@ try{
   w33Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Chốt ca mà còn bàn chưa tính tiền hoặc phòng còn tính giờ thì app nhắc, ghi lại cho chủ và báo cho người nhận ca sau.</div>');
   w33Them('Chốt ca — tính thừa / thiếu tiền mặt','<div class="snai-warn">🆕 Còn <b>bàn chưa tính tiền</b> hoặc <b>phòng còn tính giờ</b> lúc chốt ca: khách đã trả thì tính tiền trước khi chốt. Bàn, phòng còn mở được báo cho chủ shop và người nhận ca sau.</div>');
   try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|chan so)','|chan so|ban con mo|phong con mo|ban chua tinh tien|phong con tinh gio|chot ca con ban)')); }catch(_){}
+}catch(e){}
+/* ═════════════ 5zx) [QC16] CẬP NHẬT TRỢ LÝ — BỚT SỐ LƯỢNG TRONG GIỎ · TIỀN GIỜ PHÒNG ═════════════ */
+try{
+  var w34Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w34Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 15 — số lượng trong giỏ:</b><ul>'
+    +'<li>Dòng <b>tiền giờ phòng</b> trong giỏ khoá số lượng (không gõ 0,3 được). Sửa giá thấp hơn giờ tính ⇒ hiện ở <b>🔎 Soát ca</b> mục bán dưới giá.</li>'
+    +'<li>Mỗi lần <b>bớt số lượng</b> món trong giỏ (nút −, gõ số nhỏ hơn, gõ 0) đều ghi vào mục <b>Bỏ món</b> ở 🔎 Soát ca — trước chỉ ghi khi bấm ✕.</li></ul>'
+    +'Vì sao: khách trả đủ tiền giờ, nhân viên gõ số lượng giờ nhỏ lại rồi giữ phần chênh; hoặc khách lấy 5 món, bấm − còn 2.</div>');
+  w34Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Dòng tiền giờ phòng trong giỏ không sửa được số lượng; mọi lần bớt số lượng món trong giỏ được ghi lại cho chủ xem ở Soát ca.</div>');
+  try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|chot ca con ban)','|chot ca con ban|bot so luong|tien gio phong|sua so luong|go so luong)')); }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
