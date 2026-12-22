@@ -262,5 +262,82 @@ try{
 try{ chay(); }catch(e){ baoMang(); }
 })();
 </script>
+<!-- ═══════════════ [TK1] TRANG KHÁCH ĐẶT HÀNG — CÔNG TẮC BẢO TRÌ TỪ QUẢN TRỊ + GỬI LỖI VỀ QUẢN TRỊ (Quản Trị 5.6.60) ═══════════════
+     • Mở trang ⇒ hỏi máy chủ doc billing/trang_khach (ai cũng đọc được đúng doc này, không cần đăng nhập). Chủ phần mềm bấm Tắt ở
+       Quản Trị → Sức khoẻ app → Công tắc khẩn cấp → "Trang khách đặt hàng" ⇒ trang che bằng màn "Cửa hàng đang bảo trì".
+       Không hỏi được máy chủ (mất mạng, luật chưa dán) ⇒ trang chạy y như cũ.
+     • Lỗi trên trang (lỗi chạy / lời hứa hỏng) ⇒ gửi về kho error_logs, app 'sono_trang', KHÔNG cần đăng nhập (giữ đúng cách
+       "xem thì không cần tài khoản" của trang). Tối đa 5 lỗi / lần mở, bỏ lỗi trùng, bỏ nhiễu do Zalo / Facebook / tiện ích chèn vào.
+     • Khối thêm riêng, không đụng code cũ; lỗi trong khối thì trang vẫn chạy như cũ. -->
+<script>
+(function(){
+'use strict';
+if(window.__TK1__) return; window.__TK1__ = true;
+try{
+var DU_AN = 'so-no-cc57a', KHOA = 'AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k', BAN = '2026-12-23-TK1';
+var GOC = 'https://firestore.googleapis.com/v1/projects/' + DU_AN + '/databases/(default)/documents';
+var TRANG = String(location.pathname || '').split('/').pop() || 'trang';
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function cat(s, n){ s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
+
+/* ───────── 1) CÔNG TẮC BẢO TRÌ ───────── */
+function moBaoTri(ly){
+  if(document.getElementById('tk1-bt')) return;
+  var d = document.createElement('div'); d.id = 'tk1-bt';
+  d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
+  d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#f6f7f9;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  d.innerHTML = '<div style="max-width:420px;text-align:center;color:#1f2937">'
+    + '<div style="font-size:56px;line-height:1">🛠</div>'
+    + '<h2 style="margin:14px 0 8px;font-size:22px">Cửa hàng đang bảo trì</h2>'
+    + '<p style="margin:0 0 18px;font-size:16px;line-height:1.5">' + esc(ly || 'Cửa hàng tạm ngưng nhận đơn trên mạng một lúc. Mời bạn quay lại sau ít phút.') + '</p>'
+    + '<button type="button" id="tk1-lai" style="font-size:17px;font-weight:700;padding:12px 26px;border:0;border-radius:12px;background:#0f766e;color:#fff">Thử lại</button></div>';
+  (document.body || document.documentElement).appendChild(d);
+  var b = document.getElementById('tk1-lai'); if(b) b.onclick = function(){ location.reload(); };
+}
+try{
+  fetch(GOC + '/billing/trang_khach?key=' + KHOA, { cache:'no-store', credentials:'omit' })
+    .then(function(r){ return r.status === 200 ? r.json() : null; })
+    .then(function(j){
+      var t = j && j.fields && j.fields.tat && j.fields.tat.mapValue; if(!t) return;
+      var f = t.fields || {}, ly = (f.ly && typeof f.ly.stringValue === 'string') ? f.ly.stringValue : '';
+      if(document.body) moBaoTri(ly); else document.addEventListener('DOMContentLoaded', function(){ moBaoTri(ly); });
+    })['catch'](function(){});
+}catch(e){}
+
+/* ───────── 2) GỬI LỖI VỀ QUẢN TRỊ ───────── */
+var NHIEU = /zalojsv2|zalojavascriptinterface|zalojs|jsbridge|fbquacamera|fb_?native|fb_?iab|reactnativewebview|webkit\.messagehandlers|__gcrweb|instantsearchsdkjsbridge|resizeobserver loop|chrome-extension:|moz-extension:|safari-extension:|failed to fetch|networkerror|load failed|network request failed|^script error\.?$/i;
+var daGui = {}, soGui = 0;
+function chuoi(v){ return { stringValue: String(v == null ? '' : v) }; }
+function gui(loai, msg, stk, nguon, dong, cot){
+  try{
+    msg = cat(msg || 'Lỗi không rõ', 500); stk = cat(stk || '', 1800);
+    if(NHIEU.test(msg) || NHIEU.test(stk)) return;
+    var k = msg + '|' + (dong || '');
+    if(daGui[k] || soGui >= 5) return; daGui[k] = 1; soGui++;
+    var f = { app: chuoi('sono_trang'), version: chuoi(BAN), build: chuoi(BAN), type: chuoi(cat(loai, 20)), message: chuoi(msg), stack: chuoi(stk),
+      source: chuoi(cat(nguon || TRANG, 300)), path: chuoi(cat(location.pathname, 200)), ua: chuoi(cat(navigator.userAgent, 300)),
+      resolved: { booleanValue: false }, tsClient: { integerValue: String(Date.now()) } };
+    if(dong != null && isFinite(dong)) f.line = { integerValue: String(dong | 0) };
+    if(cot != null && isFinite(cot)) f.col = { integerValue: String(cot | 0) };
+    var ten = 'projects/' + DU_AN + '/databases/(default)/documents/error_logs/tk1_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    fetch(GOC + ':commit?key=' + KHOA, { method:'POST', credentials:'omit', keepalive:true, headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ writes: [{ update: { name: ten, fields: f }, currentDocument: { exists: false },
+        updateTransforms: [{ fieldPath: 'ts', setToServerValue: 'REQUEST_TIME' }] }] }) })['catch'](function(){});
+  }catch(e){}
+}
+window.addEventListener('error', function(e){
+  try{
+    var t = e && e.target;
+    if(t && t !== window && (t.src || t.href)) return;   /* ảnh / file hỏng: không tính */
+    gui('error', e && e.message, e && e.error && e.error.stack, e && e.filename, e && e.lineno, e && e.colno);
+  }catch(x){}
+}, true);
+window.addEventListener('unhandledrejection', function(e){
+  try{ var r = e && e.reason; gui('promise', r && (r.message || r.code) ? (r.code ? r.code + ': ' : '') + (r.message || '') : String(r), r && r.stack, TRANG); }catch(x){}
+});
+}catch(e){}
+})();
+</script>
+<!-- ═══════════════ HẾT [TK1] ═══════════════ -->
 </body>
 </html>
