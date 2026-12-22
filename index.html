@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN67"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN68"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -4301,6 +4301,7 @@ window.saveEditCust=function(){
   var phone=g('ec-phone').value.trim(), addr=g('ec-addr').value.trim();
   var oName=c.name||'', oPhone=c.phone||'', oAddr=c.address||'';
   if(name===oName&&phone===oPhone&&addr===oAddr){ closeModal('modal-edit-cust'); return; }
+  if(LA_NV&&oPhone&&phone!==oPhone){ alert('🔒 Máy nhân viên không đổi được số điện thoại của khách đã có số.\n\nNhờ chủ shop đổi trên máy chủ shop.'); g('ec-phone').value=oPhone; return; }   /* [QC11] */
   if(name.toLowerCase()!==oName.toLowerCase()){
     var dup=customers.some(function(x){ return x.id!==id && String(x.name||'').trim().toLowerCase()===name.toLowerCase(); });
     if(dup && !confirm('⚠️ Trong sổ đã có khách tên "'+name+'".\n\nVẫn lưu tên này chứ?')) return;
@@ -4314,6 +4315,7 @@ window.saveEditCust=function(){
       renderList();
     }catch(e){}
   };
+  try{ if(LA_NV&&(name!==oName||phone!==oPhone)&&window.qcSuaKhach) window.qcSuaKhach(id,oName,name,oPhone,phone); }catch(_){}   /* [QC11] ghi lại cho chủ */
   updateDoc(doc(db,'users',UID,'customers',id),{name:name,phone:phone,address:addr}).catch(function(err){
     var cc=customers.find(function(x){return x.id===id;})||c;
     if((cc.name||'')===name&&(cc.phone||'')===phone&&(cc.address||'')===addr){
@@ -11432,7 +11434,8 @@ try { window.__skBusy = function(){
       kiem_kho_ca:['Kiểm kho cuối ca','k'],
       tra_hang:['Trả hàng / hoàn tiền','o'], giam_kho:['Giảm kho bằng tay','o'],
       duyet_quy:['Chủ xác nhận khoản quỹ','k'],   /* [QC1] */
-      bo_khoi_gio:['Bỏ món khỏi giỏ','k'], xoa_don_giu:['Xoá đơn giữ','o']   /* [QC2] */
+      bo_khoi_gio:['Bỏ món khỏi giỏ','k'], xoa_don_giu:['Xoá đơn giữ','o'],   /* [QC2] */
+      sua_khach:['Sửa khách (tên / số ĐT)','o'], huy_phong:['Huỷ phòng','o'], bo_ca_gio:['Bỏ cả giỏ','k']   /* [QC11] */
     };
     h+='<div class="ca-note">200 thao tác gần nhất. Nhật ký ghi thêm, không ghi đè.</div>';
     h+='<div class="ca-box" style="padding:6px 13px">';
@@ -11448,6 +11451,8 @@ try { window.__skBusy = function(){
         +' ('+(Number(a.lechTien)>0?'+':'')+money(a.lechTien)+')'
         +(a.truocLoai!==a.sauLoai?' · đổi '+(a.truocLoai==='mua'?'Mua':'Trả')+'→'+(a.sauLoai==='mua'?'Mua':'Trả'):'')
         +(a.tuoiPhut?' · giao dịch đã ghi '+khoangTG(Number(a.tuoiPhut)*60000)+' trước':'');
+      else if(a.act==='sua_khach')mo=esc(a.cuTen||'')+(a.moiTen&&a.moiTen!==a.cuTen?' → '+esc(a.moiTen):'')+(a.moiSdt!==a.cuSdt?' · số ĐT '+esc(a.cuSdt||'(trống)')+' → '+esc(a.moiSdt||'(trống)'):'');   /* [QC11] */
+      else if(a.act==='huy_phong')mo=esc(a.phong||'')+' · '+R(a.phut)+' phút · '+money(a.tien)+(a.lyDo?' · '+esc(a.lyDo):'');
       else if(a.act==='tao_tk_nhanvien'||a.act==='go_tk_nhanvien')mo=esc(a.email||a.nvUid||'—');
       else if(a.act==='kiem_kho_ca')mo='Ca '+esc(a.staffName||'—')+' · đếm '+R(a.soDem)+' mặt hàng · thiếu '+R(a.soThieu)
         +(R(a.giaTriThieu)?' ('+money(a.giaTriThieu)+')':'')+' · thừa '+R(a.soThua);
@@ -12081,7 +12086,7 @@ try { window.__skBusy = function(){
   async function qcBoGioTai(sh){
     try{
       var s=await getDocs(query(brCol(sh.branch||BR(),'pos_audit'),where('caId','==',sh.id)));
-      var a=[];s.docs.forEach(function(d){var m=d.data()||{};if(m.act==='bo_khoi_gio'||m.act==='xoa_don_giu'||m.act==='bo_ca_gio'||m.act==='huy_phong')a.push(m);   /* [QC5] */});
+      var a=[];s.docs.forEach(function(d){var m=d.data()||{};if(m.act==='bo_khoi_gio'||m.act==='xoa_don_giu'||m.act==='bo_ca_gio'||m.act==='huy_phong'||m.act==='sua_khach')a.push(m);   /* [QC11] */   /* [QC5] */});
       a.sort(function(x,y){return (Number(x.atMs)||0)-(Number(y.atMs)||0);});
       return a;
     }catch(_){return null;}
@@ -12093,7 +12098,9 @@ try { window.__skBusy = function(){
     h+='<div class="ca-bt">🗑️ Bỏ món · xoá đơn giữ · huỷ phòng ('+bo.length+(bo.length?' lần · '+money(tong):'')+')</div>';
     if(!bo.length)return h+'<div class="ca-empty" style="padding:10px">Không có.</div></div>';
     bo.forEach(function(m){
-      var g=(m.act==='xoa_don_giu'), hp=(m.act==='huy_phong'), cg=(m.act==='bo_ca_gio');   /* [QC5] */
+      var g=(m.act==='xoa_don_giu'), hp=(m.act==='huy_phong'), cg=(m.act==='bo_ca_gio'), sk=(m.act==='sua_khach');   /* [QC5][QC11] */
+      if(sk){ h+='<div class="ca-row"><span class="ca-tag o">Sửa khách</span><div class="ca-rm"><div class="ca-rn">'+esc(m.cuTen||'')+(m.moiTen&&m.moiTen!==m.cuTen?' → '+esc(m.moiTen):'')
+        +(m.moiSdt!==m.cuSdt?' · số ĐT '+esc(m.cuSdt||'(trống)')+' → '+esc(m.moiSdt||'(trống)'):'')+'</div><div class="ca-rs">'+esc(m.byName||'')+' · '+TM(m.atMs)+'</div></div><div class="ca-rv"></div></div>'; return; }
       h+='<div class="ca-row"><span class="ca-tag '+((g||hp||cg)?'o':'k')+'">'+(hp?'Huỷ phòng':(cg?'Bỏ cả giỏ':(g?'Xoá đơn giữ':'Bỏ khỏi giỏ')))+'</span>'
         +'<div class="ca-rm"><div class="ca-rn">'+(hp?(esc(m.phong||'')+' · '+R(m.phut)+' phút'+(R(m.soMon)?' · '+R(m.soMon)+' món':'')+(m.lyDo?' · lý do: '+esc(m.lyDo):''))
           :(cg?((m.viec?esc(m.viec)+' · ':'')+R(m.soMon)+' món'):(g?((m.giuCho?esc(m.giuCho)+' · ':'')+R(m.soMon)+' món'):(esc(m.productName||'')+' ×'+NUM(m.qty)))))+'</div>'
@@ -12464,6 +12471,7 @@ try { window.__skBusy = function(){
     (shifts||[]).forEach(function(s){
       if(!s||!s.id)return; ds[s.id]=s;
       if(LADUNGNGUOI(s))return;
+      if(s.status==='open')qc11Chuong(s,ten);   /* [QC11] */
       if(typeof s.lechBanGiao==='number'&&R(s.lechBanGiao)!==0&&!st.ids['b'+s.id]){
         st.ids['b'+s.id]=now;doi=true;var t=Number(s.openAtMs)||0;
         if(t>=tao&&now-t<=gio){var lc=R(s.lechBanGiao);
@@ -12485,6 +12493,23 @@ try { window.__skBusy = function(){
       qcThongBao('↩️ '+(r.staffName||s.staffName||'Nhân viên')+ten+' hoàn tiền mặt '+money(r.refund)+' cho khách (trả hàng'+(r.customerName?(' — '+r.customerName):'')+', đơn #'+String(r.orderId||'').slice(-6).toUpperCase()+'). Lấy từ két, anh hỏi lại nếu thấy lạ.');
     });
     return doi;
+  }
+
+  /* ═══════ [QC11] MÁY NHÂN VIÊN SỬA KHÁCH (tên / số ĐT) ⇒ ghi lại + chuông ═══════ */
+  window.qcSuaKhach=function(cid,cuTen,moiTen,cuSdt,moiSdt){
+    try{
+      if(ISOWNER())return;
+      var sh=CUR(), b=(sh&&sh.branch)||BR();
+      ghiNhatKy(b,'sua_khach',{caId:sh?sh.id:'',custId:String(cid||''),cuTen:String(cuTen||''),moiTen:String(moiTen||''),cuSdt:String(cuSdt||''),moiSdt:String(moiSdt||'')});
+      if(sh){ try{ updateDoc(brDoc(b,'shifts',sh.id),{suaKhachN:increment(1),suaKhachCuoi:{cuTen:String(cuTen||''),moiTen:String(moiTen||''),cuSdt:String(cuSdt||''),moiSdt:String(moiSdt||''),atMs:Date.now()}}).catch(function(){}); }catch(_){} }
+    }catch(_){}
+  };
+  function qc11Chuong(s,ten){
+    var n=Number(s.suaKhachN)||0, k='sk'+s.id;
+    if(BAO[k]==null){BAO[k]=n;return;}
+    if(n>BAO[k]){BAO[k]=n;var c=s.suaKhachCuoi||{};
+      qcThongBao('✏️ '+(s.staffName||'Nhân viên')+ten+' vừa sửa khách '+(c.cuTen||'')+(c.moiTen&&c.moiTen!==c.cuTen?(' → tên mới '+c.moiTen):'')
+        +(c.moiSdt!==c.cuSdt?(' · số ĐT '+(c.cuSdt||'(trống)')+' → '+(c.moiSdt||'(trống)')):'')+'. Xem ở 🔎 Soát ca.');}
   }
 
   /* ═══════ MÓC NỐI ═══════ */
@@ -23515,7 +23540,7 @@ try{
     {s:'#modal-detail [onclick="openEditCust()"]',t:'Bấm nút <b>✏️ Sửa tên</b> ở hàng nút phía trên.',
      skip:function(){ return openM('#modal-edit-cust.active'); },miss:M_KHOA},
     {s:'#ec-name',w:'see',t:'Chạm vào ô này, sửa lại <b>tên khách</b> cho đúng.',
-     sm:'Hai ô bên dưới là <b>Số điện thoại</b> và <b>Địa chỉ / Ghi chú</b> — cần thì sửa luôn.'},
+     sm:'Hai ô bên dưới là <b>Số điện thoại</b> và <b>Địa chỉ / Ghi chú</b> — cần thì sửa luôn. Máy <b>nhân viên</b> không đổi được số điện thoại khách đã có số.'},   /* [QC11] */
     {s:'#modal-edit-cust .btn-save',t:'Bấm <b>Lưu</b>.'}],
     done:'Tên mới hiện ngay trong danh sách. Số nợ và mọi giao dịch của khách giữ nguyên.'};
   var _t5={
@@ -27481,6 +27506,18 @@ try{
   w28Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Chuông báo thêm: nhận ca chênh tiền, hoàn tiền mặt khi trả hàng, số tiền nhân viên mang về cho chủ lúc chốt ca.</div>');
   w28Them('Trả hàng / hoàn tiền cho khách','<div class="snai-warn">🆕 Máy nhân viên hoàn <b>tiền mặt</b> cho khách thì máy chủ shop <b>reo chuông</b> báo số tiền, tên khách và mã đơn.</div>');
   w28Them('Mở ca — quỹ đầu ca','<div class="snai-warn">🆕 Ghi tiền đầu ca <b>khác</b> số ca trước để lại, hoặc đếm két ra số khác ⇒ máy chủ shop <b>reo chuông</b> báo khoản chênh.</div>');
+}catch(e){}
+/* ═════════════ 5zs) [QC11] CẬP NHẬT TRỢ LÝ — NHÂN VIÊN SỬA KHÁCH ═════════════ */
+try{
+  var w29Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w29Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 10 — sổ khách:</b><ul>'
+    +'<li><b>📞 Số điện thoại khách:</b> máy nhân viên <b>không đổi được</b> số của khách đã có số (máy chủ cũng chặn). Khách chưa có số thì vẫn điền được.</li>'
+    +'<li>Mỗi lần nhân viên <b>sửa tên / số ĐT khách</b>: ghi vào <b>🔎 Soát ca</b>, <b>📋 Nhật ký thao tác</b> và <b>chuông báo</b> về máy chủ.</li></ul>'
+    +'Vì sao: đổi số khách cũ thành số người quen thì lúc chủ gọi hỏi lại khoản ghi nợ, người quen nghe máy nói "đúng rồi".</div>');
+  w29Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên không đổi được số điện thoại khách đã có số; mọi lần sửa tên / số khách được ghi lại và báo chuông cho chủ.</div>');
+  w29Them('Sửa tên, số điện thoại, địa chỉ của khách (✏️ Sửa tên)','<div class="snai-warn">🆕 Máy <b>nhân viên</b> không đổi được số điện thoại của khách đã có số — nhờ chủ shop đổi trên máy chủ. Lần sửa tên / số được ghi lại cho chủ xem.</div>');
+  try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du|khoa sua so|ban cu|doi ngay dien thoai|sua phieu thu no|anh phieu giao hang|phieu giao hang|huy phong|bo ca gio|ly do huy|don giu con treo|don treo|co van an|bao chot ca|chuong chot ca|bat chuong|thu chuong|khong co chuong|chuong bi chan|doi so dien thoai|doi so khach|sua so khach)( |$)/; }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
