@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN73"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN74"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6737,7 +6737,7 @@ async function skDoReturn(){ try{ if(window.caChoPhepBan && window.caChoPhepBan(
   var _caR=null; try{_caR=window.caCaCuaToi&&window.caCaCuaToi();}catch(_){_caR=null;}
   try{var _qcR=window.qcCaChoChu&&window.qcCaChoChu('tra');if(_qcR&&_qcR.chan){o._dangTra=false;return;}if(_qcR&&_qcR.ca!==undefined)_caR=_qcR.ca;}catch(_){}   /* [QC1] chủ hoàn tiền lúc ca NV mở ⇒ hỏi lấy từ két ca nào */
   var _nvR=''; try{_nvR=(typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ shop';}catch(_){}
-  batch.set(doc(bcol('returns')),{orderId:o.id,items:lines,refund:refund,method:o.method,customerId:o.customerId||null,customerName:o.customerName||null,shiftId:(_caR?_caR.id:''),qcV:5,staffName:(_nvR||null),at:serverTimestamp()});
+  batch.set(doc(bcol('returns')),{orderId:o.id,items:lines,refund:refund,method:o.method,customerId:o.customerId||null,customerName:o.customerName||null,shiftId:(_caR?_caR.id:''),qcV:6,staffName:(_nvR||null),at:serverTimestamp()});
   lines.forEach(l=>{if(_spMat.indexOf(l)>=0)return;batch.update(bdoc('products',l.id),{stock:increment(l.baseQty)});batch.set(doc(bcol('stock_moves')),{productId:l.id,productName:l.name,delta:+l.baseQty,reason:'return',orderId:o.id,at:serverTimestamp()});}); // trả hàng -> cộng lại tồn (increment dương) · [SN1] món đã xoá khỏi Kho thì bỏ qua
   let _snGdTra=null;   /* [SN42] dòng của khách vừa xoá / giảm / thêm ⇒ link sửa đúng dòng đó */
   if(_coKhach&&LA_NV&&NV_KHOA){   /* [SN46] máy nhân viên bị KHOÁ SỬA SỔ: không được sửa / xoá dòng Mua cũ ⇒ ghi 1 dòng "Hoàn trả hàng" MỚI, nợ giảm ĐÚNG bằng dòng đó (máy chủ đối chiếu) */
@@ -6811,7 +6811,7 @@ async function skSavePurchase(){
   const buyVal={};items.forEach(i=>{buyVal[i.id]=(buyVal[i.id]||0)+(Number(i.cost)||0)*(Number(i.qty)||0);});
   const baseCost={};pids.forEach(id=>{const p=skProducts.find(x=>x.id===id)||{};const inQ=Number(need[id])||0,inV=Number(buyVal[id])||0;const oldQ=Number(p.stock)||0,oldC=Number(p.cost)||0;const tot=oldQ+inQ;const newIn=inQ>0?(inV/inQ):oldC;baseCost[id]=Math.round((oldQ>0&&oldC>0&&tot>0)?((oldQ*oldC+inV)/tot):newIn);}); // BÌNH QUÂN GIA QUYỀN: (tồn cũ × vốn cũ + tiền nhập) / (tồn cũ + lượng nhập); tồn ≤0 hoặc chưa có vốn → lấy giá nhập mới
   const batch=writeBatch(db);
-  batch.set(doc(bcol('purchases')),{supplierId:skNp.supplierId||null,supplierName:supName,items:items,total:total,paid:paid,note:skNp.note||'',anh:(skNp._anh||null),caId:(window.qcCaCuaToiId?window.qcCaCuaToiId():''),byName:((typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ'),atMs:Date.now(),qcV:5,at:serverTimestamp()});   /* [QC4] */
+  batch.set(doc(bcol('purchases')),{supplierId:skNp.supplierId||null,supplierName:supName,items:items,total:total,paid:paid,note:skNp.note||'',anh:(skNp._anh||null),caId:(window.qcCaCuaToiId?window.qcCaCuaToiId():''),byName:((typeof skStaff!=='undefined'&&skStaff)?(skStaff.name||''):'Chủ'),atMs:Date.now(),qcV:6,at:serverTimestamp()});   /* [QC4] */
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(need[id]),cost:baseCost[id]});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:+need[id],reason:'purchase',note:supName,at:serverTimestamp()});}); // tồn: increment(+) offline-safe; giá vốn: bình quân gia quyền
   if(skNp.supplierId&&owe>0)batch.update(doc(db,'users',UID,'suppliers',skNp.supplierId),{debt:increment(owe)}); // nợ NCC tăng theo phần còn thiếu
   batch.commit().catch(e=>skErr(e,'Lưu phiếu nhập'));
@@ -6881,7 +6881,7 @@ async function skFinalize(method,extra){
   if(_qc&&_qc.ca!==undefined)_caMe=_qc.ca;   /* [QC1] */
   var _nvTen='',_nvId='';
   try{ if(typeof skStaff!=='undefined'&&skStaff){_nvTen=skStaff.name||'';_nvId=skStaff.id||'';} else {_nvTen='Chủ shop';} }catch(_){}
-  batch.set(orderRef,{items:items,subtotal:sub,discount:disc,total:total,method:method,staffName:(_nvTen||null),staffId:_nvId,shiftId:(_caMe?_caMe.id:''),paid:extra.paid||null,change:(extra.change!=null?extra.change:null),note:skOrderNote||'',customerId:(customer&&customer.id)||(isNew?custRef.id:null),customerName:(customer&&customer.name)||null,hdToken:hdToken,ckMa:((method==='qr'&&extra.ckMa)?String(extra.ckMa):''),chuBanHo:((_qc&&_qc.chuBanHo)?1:0),qcV:5,createdAt:serverTimestamp(),createdAtMs:Date.now()});
+  batch.set(orderRef,{items:items,subtotal:sub,discount:disc,total:total,method:method,staffName:(_nvTen||null),staffId:_nvId,shiftId:(_caMe?_caMe.id:''),paid:extra.paid||null,change:(extra.change!=null?extra.change:null),note:skOrderNote||'',customerId:(customer&&customer.id)||(isNew?custRef.id:null),customerName:(customer&&customer.name)||null,hdToken:hdToken,ckMa:((method==='qr'&&extra.ckMa)?String(extra.ckMa):''),chuBanHo:((_qc&&_qc.chuBanHo)?1:0),qcV:6,createdAt:serverTimestamp(),createdAtMs:Date.now()});
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(-need[id])});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:-need[id],reason:'sale',orderId:orderRef.id,at:serverTimestamp()});}); // bán -> trừ tồn (increment âm) offline-safe
   let _snGdBan=null;   /* [SN42] dòng Mua vừa ghi cho khách ⇒ link thêm đúng dòng đó */
   if(custRef){const noteStr=items.map(i=>i.name+' '+skN(i.qty)+i.unit).join(', ');const txRef=doc(collection(db,'users',UID,'customers',custRef.id,'transactions'));const _gdNv=LA_NV?{lastTxId:txRef.id}:{};   /* [SN46] máy nhân viên: nêu mã dòng Mua vừa ghi ⇒ máy chủ đối chiếu nợ tăng ĐÚNG bằng dòng đó */
@@ -12186,7 +12186,7 @@ try { window.__skBusy = function(){
      3)   Người trực ca phải đếm két lúc nhận ca rồi mới bán · quá 15 phút chưa đếm thì báo chủ
      4)   Mọi đơn / sổ quỹ / phiếu trả mang số bản qcV — máy chủ không nhận từ app bản cũ
      5)   (máy chủ) tài khoản NV chỉ tạo được ca khi chủ đã cho quyền Mở / Chốt ca */
-  var QC_V=5;   /* [QC5] */
+  var QC_V=6;   /* [QC5][QC17] nâng mỗi bản vá: máy chủ không nhận việc ghi từ app cũ hơn */
   /* ---------- 1) chỉ sửa phiếu thu nợ của ca đang mở ---------- */
   function qcChanSuaThuNo(){
     try{
@@ -12791,7 +12791,7 @@ try { window.__skBusy = function(){
     var m=ME(),b=goc.branch||BR();
     var d={type:'debtpay',amount:lech,note:viec+' phiếu thu nợ: '+(cname||goc.custName||'khách')+' ('+money(da)+' → '+money(R(moi))+')',
       who:m.name,whoId:m.id,shiftId:sh.id,branch:b,cash:(goc.cash!==false),atMs:Date.now(),at:serverTimestamp(),
-      custName:cname||goc.custName||'',custId:goc.custId||'',txId:txId,chinh:true,qcV:5};
+      custName:cname||goc.custName||'',custId:goc.custId||'',txId:txId,chinh:true,qcV:6};
     try{setDoc(doc(brCol(b,'cashlog'),cid),d).catch(function(e){say('Lỗi ghi sổ quỹ: '+ec(e));});}catch(e){say('Lỗi ghi sổ quỹ: '+ec(e));}
     try{markDirty();}catch(_){}
   }
@@ -27800,6 +27800,16 @@ try{
     +'Vì sao: khách trả đủ tiền giờ, nhân viên gõ số lượng giờ nhỏ lại rồi giữ phần chênh; hoặc khách lấy 5 món, bấm − còn 2.</div>');
   w34Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Dòng tiền giờ phòng trong giỏ không sửa được số lượng; mọi lần bớt số lượng món trong giỏ được ghi lại cho chủ xem ở Soát ca.</div>');
   try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|chot ca con ban)','|chot ca con ban|bot so luong|tien gio phong|sua so luong|go so luong)')); }catch(_){}
+}catch(e){}
+/* ═════════════ 5zy) [QC17] CẬP NHẬT TRỢ LÝ — MÁY CHỦ KHÔNG NHẬN APP BẢN CŨ ═════════════ */
+try{
+  var w35Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w35Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 16 — app bản cũ:</b> chủ shop mở app bản mới 1 lần là máy chủ <b>không nhận</b> đơn bán, sổ quỹ, phiếu trả hàng, phiếu nhập từ app cũ hơn bản này. '
+    +'Máy nhân viên còn bản cũ sẽ báo <i>"App trên máy này là bản cũ — đóng hẳn app rồi mở lại"</i>: đóng hẳn app rồi mở lại là lên bản mới.<br>'
+    +'Vì sao: giữ app bản cũ (không mở lại) thì né được các lớp giữ tiền mới thêm.</div>');
+  w35Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy chủ không nhận việc bán, ghi sổ quỹ từ app bản cũ nữa — máy nhân viên báo bản cũ thì đóng hẳn app rồi mở lại.</div>');
+  try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|go so luong)','|go so luong|ban cu|app cu|mo lai app|khong ban duoc ban cu)')); }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
