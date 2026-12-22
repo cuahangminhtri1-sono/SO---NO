@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN66"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN67"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -11669,7 +11669,7 @@ try { window.__skBusy = function(){
   function qcChuongHtml(){
     var st='';
     try{ st=('Notification' in window)?String(Notification.permission||''):'khong'; }catch(_){ st='khong'; }
-    var nd='Chuông reo (cho <b>mọi cửa hàng</b> của anh) khi nhân viên <b>chốt ca</b>, có khoản <b>chờ anh duyệt</b>, <b>huỷ phòng</b>, chưa đếm két, máy nhân viên <b>mất tín hiệu</b>. App cần đang mở hoặc chạy nền.';
+    var nd='Chuông reo (cho <b>mọi cửa hàng</b> của anh) khi nhân viên <b>chốt ca</b>, <b>nhận ca chênh tiền</b>, <b>hoàn tiền mặt</b>, có khoản <b>chờ anh duyệt</b>, <b>huỷ phòng</b>, chưa đếm két, máy nhân viên <b>mất tín hiệu</b>. App cần đang mở hoặc chạy nền.';
     if(st==='granted')
       return '<div class="ca-note">🔔 <b>Chuông báo: đang bật</b>. '+nd+' <button class="ca-ck" data-act="ca-baothu" style="margin-left:4px">🔔 Thử chuông</button></div>';
     if(st==='default')
@@ -12381,6 +12381,7 @@ try { window.__skBusy = function(){
       var d=R(s.diff), m='🔒 '+(s.staffName||'Nhân viên')+' vừa chốt ca: '+(d<0?('THIẾU '+money(-d)):(d>0?('THỪA '+money(d)):'khớp tiền'));
       if(R(s.sumCho))m+=' · '+money(s.sumCho)+' đang chờ anh duyệt';
       if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';
+      if(R(s.mangDi))m+=' · mang về cho anh '+money(s.mangDi);if(Number(s.chotOffline)===1)m+=' · chốt lúc MẤT MẠNG';   /* [QC10] */
       qcThongBao(m+'. Xem ở 💰 Quỹ ca → 🔎 Soát ca.');
     });
     (LOGS||[]).forEach(function(l){
@@ -12389,6 +12390,7 @@ try { window.__skBusy = function(){
       if(dau||now-(Number(l.atMs)||0)>24*3600000)return;
       qcThongBao('⏳ '+(l.who||'Nhân viên')+' ghi '+(l.type==='payout'?'Nộp chủ':'Chi vặt')+' '+money(l.amount)+(l.note?(' — '+l.note):'')+'. Đang chờ anh xác nhận ở 💰 Quỹ ca.');
     });
+    try{ if(qc10Kiem(SHIFTS,(typeof skReturns!=='undefined'&&skReturns)?skReturns:[],'',st,Number(st.tao)||0,now))doi=true; }catch(_){}   /* [QC10] */
     if(doi||dau)qc7Ghi(st);
   };
   try{ setInterval(window.qcBaoChuChay,30000); }catch(_){}
@@ -12399,7 +12401,7 @@ try { window.__skBusy = function(){
   var QC9={};
   function qc9Ten(b){var n=b;try{n=skBranchName(b);}catch(_){}if(!n||n===b)n=(b==='main'?'cửa hàng chính':String(b));return n;}
   function qc9DS(){var a=['main'];try{(skBranches||[]).forEach(function(x){if(x&&x.id&&a.indexOf(x.id)<0)a.push(x.id);});}catch(_){}return a.slice(0,11);}
-  function qc9Bo(b){var x=QC9[b];if(!x)return;try{x.u1&&x.u1();}catch(_){}try{x.u2&&x.u2();}catch(_){}delete QC9[b];}
+  function qc9Bo(b){var x=QC9[b];if(!x)return;try{x.u1&&x.u1();}catch(_){}try{x.u2&&x.u2();}catch(_){}try{x.u3&&x.u3();}catch(_){}delete QC9[b];}
   function qc9Kiem(b){
     var x=QC9[b]; if(!x)return;
     try{ if(!RDY||!ISOWNER())return; }catch(_){ return; }
@@ -12414,6 +12416,7 @@ try { window.__skBusy = function(){
         var d=R(s.diff), m='🔒 '+(s.staffName||'Nhân viên')+ten+' vừa chốt ca: '+(d<0?('THIẾU '+money(-d)):(d>0?('THỪA '+money(d)):'khớp tiền'));
         if(R(s.sumCho))m+=' · '+money(s.sumCho)+' đang chờ anh duyệt';
         if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';
+      if(R(s.mangDi))m+=' · mang về cho anh '+money(s.mangDi);if(Number(s.chotOffline)===1)m+=' · chốt lúc MẤT MẠNG';   /* [QC10] */
         qcThongBao(m+'. Mở cửa hàng đó → 💰 Quỹ ca → 🔎 Soát ca để xem.');
         return;
       }
@@ -12434,6 +12437,7 @@ try { window.__skBusy = function(){
       var t=Number(l.atMs)||0; if(t<tao||now-t>24*3600000)return;
       qcThongBao('⏳ '+(l.who||'Nhân viên')+ten+' ghi '+(l.type==='payout'?'Nộp chủ':'Chi vặt')+' '+money(l.amount)+(l.note?(' — '+l.note):'')+'. Đang chờ anh xác nhận.');
     });
+    try{ if(qc10Kiem(x.shifts,x.rets||[],ten,st,tao,now))doi=true; }catch(_){}   /* [QC10] */
     if(doi)qc7Ghi(st);
   }
   window.qcBaoChuNhieuCh=function(){
@@ -12443,7 +12447,9 @@ try { window.__skBusy = function(){
     Object.keys(QC9).forEach(function(b){if(muon.indexOf(b)<0)qc9Bo(b);});
     muon.forEach(function(b){
       if(QC9[b]){qc9Kiem(b);return;}
-      var x=QC9[b]={shifts:[],cho:[]};
+      var x=QC9[b]={shifts:[],cho:[],rets:[]};
+      try{x.u3=onSnapshot(query(brCol(b,'returns'),orderBy('at','desc'),limit(5)),function(s){   /* [QC10] */
+        x.rets=s.docs.map(function(d){return Object.assign({id:d.id},d.data());});qc9Kiem(b);},function(){});}catch(_){}
       try{x.u1=onSnapshot(query(brCol(b,'shifts'),orderBy('openAtMs','desc'),limit(5)),function(s){
         x.shifts=s.docs.map(function(d){return Object.assign({id:d.id},d.data());});qc9Kiem(b);},function(){});}catch(_){}
       try{x.u2=onSnapshot(query(brCol(b,'cashlog'),where('cho','==',1),limit(20)),function(s){
@@ -12451,6 +12457,35 @@ try { window.__skBusy = function(){
     });
   };
   try{ setInterval(window.qcBaoChuNhieuCh,30000); setTimeout(window.qcBaoChuNhieuCh,4000); }catch(_){}
+
+  /* ═══════ [QC10] THÊM CHUÔNG: nhận ca chênh tiền · hoàn tiền mặt khi trả hàng ═══════ */
+  function qc10Kiem(shifts,rets,ten,st,tao,now){
+    var doi=false, gio=24*3600000, ds={};
+    (shifts||[]).forEach(function(s){
+      if(!s||!s.id)return; ds[s.id]=s;
+      if(LADUNGNGUOI(s))return;
+      if(typeof s.lechBanGiao==='number'&&R(s.lechBanGiao)!==0&&!st.ids['b'+s.id]){
+        st.ids['b'+s.id]=now;doi=true;var t=Number(s.openAtMs)||0;
+        if(t>=tao&&now-t<=gio){var lc=R(s.lechBanGiao);
+          qcThongBao('🔁 '+(s.staffName||'Nhân viên')+ten+' mở ca: ghi tiền đầu ca '+money(s.openFloat)+', ca trước để lại '+money(s.banGiaoTruoc)+' (chênh '+(lc>0?'+':'−')+money(Math.abs(lc))+'). Hỏi lại nhân viên.');}
+      }
+      if(s.nhanKet!=null&&!st.ids['n'+s.id]){
+        var goc=(s.banGiaoTruoc!=null)?R(s.banGiaoTruoc):R(s.openFloat), dem=R(s.nhanKet);
+        st.ids['n'+s.id]=now;doi=true;
+        var t2=Number(s.nhanKetAtMs)||Number(s.openAtMs)||0;
+        if(dem!==goc&&t2>=tao&&now-t2<=gio)
+          qcThongBao('🧮 '+(s.staffName||'Nhân viên')+ten+' đếm két lúc nhận ca được '+money(dem)+', nhưng '+(s.banGiaoTruoc!=null?'ca trước để lại ':'tiền đầu ca ghi ')+money(goc)+' (chênh '+(dem-goc>0?'+':'−')+money(Math.abs(dem-goc))+').');
+      }
+    });
+    (rets||[]).forEach(function(r){
+      if(!r||!r.id||r.method!=='cash'||!(R(r.refund)>0))return;
+      var s=ds[r.shiftId]; if(!s||LADUNGNGUOI(s))return;
+      var k='r'+r.id; if(st.ids[k])return; st.ids[k]=now; doi=true;
+      var t=anyMs(r.at)||0; if(t&&(t<tao||now-t>gio))return;
+      qcThongBao('↩️ '+(r.staffName||s.staffName||'Nhân viên')+ten+' hoàn tiền mặt '+money(r.refund)+' cho khách (trả hàng'+(r.customerName?(' — '+r.customerName):'')+', đơn #'+String(r.orderId||'').slice(-6).toUpperCase()+'). Lấy từ két, anh hỏi lại nếu thấy lạ.');
+    });
+    return doi;
+  }
 
   /* ═══════ MÓC NỐI ═══════ */
 
@@ -27434,6 +27469,18 @@ try{
   w27Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',w27);
   w27Them('Thêm và chuyển chi nhánh',w27);
   w27Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Chuông báo Quỹ ca nay báo cho mọi cửa hàng, kèm tên cửa hàng.</div>');
+}catch(e){}
+/* ═════════════ 5zr) [QC10] CẬP NHẬT TRỢ LÝ — CHUÔNG NHẬN CA CHÊNH · HOÀN TIỀN MẶT · TIỀN MANG VỀ ═════════════ */
+try{
+  var w28Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w28Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 9 — chuông báo thêm:</b><ul>'
+    +'<li><b>🔁 Nhận ca chênh tiền:</b> người nhận ca ghi tiền đầu ca khác số ca trước để lại, hoặc <b>đếm két</b> ra số khác ⇒ máy chủ reo, ghi rõ chênh bao nhiêu.</li>'
+    +'<li><b>↩️ Hoàn tiền mặt</b> khi nhân viên làm trả hàng ⇒ máy chủ reo, ghi số tiền, tên khách, mã đơn.</li>'
+    +'<li><b>🔒 Chốt ca</b>: chuông nói thêm số tiền nhân viên <b>mang về cho anh</b> và ca có chốt lúc <b>mất mạng</b> không. Nhận đủ tiền thì bấm <b>Đã nhận đủ</b> trong ca đó.</li></ul></div>');
+  w28Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Chuông báo thêm: nhận ca chênh tiền, hoàn tiền mặt khi trả hàng, số tiền nhân viên mang về cho chủ lúc chốt ca.</div>');
+  w28Them('Trả hàng / hoàn tiền cho khách','<div class="snai-warn">🆕 Máy nhân viên hoàn <b>tiền mặt</b> cho khách thì máy chủ shop <b>reo chuông</b> báo số tiền, tên khách và mã đơn.</div>');
+  w28Them('Mở ca — quỹ đầu ca','<div class="snai-warn">🆕 Ghi tiền đầu ca <b>khác</b> số ca trước để lại, hoặc đếm két ra số khác ⇒ máy chủ shop <b>reo chuông</b> báo khoản chênh.</div>');
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
