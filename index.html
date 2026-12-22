@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN63"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN64"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6833,7 +6833,8 @@ function skPayCash(){if(!skCart.length)return;const t=skCartTotals();skq('#sk-ca
 function gdTienNhanh(tot){const box=skq('#gd-nhanh');if(!box)return;tot=Math.round(Number(tot)||0);if(tot<=0){box.innerHTML='';return;}const S=[];const add=v=>{v=Math.round(v);if(v>tot&&S.indexOf(v)<0&&S.length<2)S.push(v);};[10000,20000,50000,100000,500000,1000000].forEach(m=>add(Math.ceil(tot/m)*m));const b=[['du',tot,'Đủ '+fmt(tot)]].concat(S.map(v=>['',v,fmt(v)]));box.innerHTML=b.map(x=>'<button type="button" class="'+x[0]+'" data-gdv="'+x[1]+'">'+x[2]+'</button>').join('');box.querySelectorAll('button').forEach(bt=>bt.onclick=function(e){e.preventDefault();e.stopPropagation();const i=skq('#sk-cash-given');if(!i)return;i.value=String(this.getAttribute('data-gdv'));try{i.dispatchEvent(new Event('input',{bubbles:true}));}catch(_){skCashInput();}});}
 function skCashInput(){const t=skCartTotals();const g=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;const ch=g-t.total;const el=skq('#sk-cash-change');el.textContent=g?(ch>=0?'Thối lại '+fmt(ch):'Còn thiếu '+fmt(-ch)):'—';el.className='sk-change '+(g&&ch<0?'neg':'pos');}
 function skCashConfirm(){const t=skCartTotals();const _g0=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;if(_g0>0&&_g0<t.total){toast('⚠️ Khách đưa '+fmt(_g0)+' — còn thiếu '+fmt(t.total-_g0)+'. Gõ lại số tiền khách đưa (đưa vừa đủ thì để trống).');return;}const g=_g0||t.total;skCloseModal('#sk-pay-cash');   /* [SN44] khách đưa THIẾU ⇒ không chốt đơn (trước vẫn lưu như đã thu đủ, tới chốt ca mới lộ) */skFinalize('cash',{paid:g,change:g-t.total});}
-function skPayQR(){if(!skCart.length)return;const t=skCartTotals();window._skCkMa=skCkMaMoi();const url=skQRUrl(t.total,window._skCkMa);const img=skq('#sk-qr-img');if(url){img.src=url;img.style.display='';skq('#sk-qr-msg').textContent='';}else{img.style.display='none';skq('#sk-qr-msg').innerHTML='Chưa cấu hình ngân hàng. Vào ⚙️ → “Cấu hình nhận tiền”.';}skq('#sk-qr-total').textContent=fmt(t.total);skQrMaHien(window._skCkMa);skModalOpen('#sk-pay-qr');}
+function skCkMaOnl(){try{const n=String(skOrderNote||'');const m=n.match(/DH-([A-Z0-9]{6})/);return (m&&/Khách chuyển khoản/.test(n))?m[1]:'';}catch(_){return '';}}window.skCkMaOnl=skCkMaOnl;   /* [QC7] đơn online khách đã chuyển khoản trước */
+function skPayQR(){if(!skCart.length)return;const t=skCartTotals();window._skCkMa=skCkMaOnl()||skCkMaMoi();const url=skQRUrl(t.total,window._skCkMa);const img=skq('#sk-qr-img');if(url){img.src=url;img.style.display='';skq('#sk-qr-msg').textContent='';}else{img.style.display='none';skq('#sk-qr-msg').innerHTML='Chưa cấu hình ngân hàng. Vào ⚙️ → “Cấu hình nhận tiền”.';}skq('#sk-qr-total').textContent=fmt(t.total);skQrMaHien(window._skCkMa);skModalOpen('#sk-pay-qr');}
 function skQRConfirm(){skCloseModal('#sk-pay-qr');const _ma=window._skCkMa||'';window._skCkMa='';skFinalize('qr',{ckMa:_ma});}
 function skPayDebt(){if(!skCart.length)return;const el=skq('#sk-cust');if(el&&!el._sbound){const si=skq('#sk-cust-search');if(si){si.addEventListener('input',skRenderCustChips);el._sbound=true;}}const sc=skq('#sk-cust-search');if(sc)sc.value='';skRenderCustChips();skq('#sk-cust-name').value='';skModalOpen('#sk-cust');}
 function skKD(s){s=(s||'').toString().toLowerCase().normalize('NFD');var o='';for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);if(c>=768&&c<=879)continue;o+=s[i];}return o.replace(/đ/g,'d').trim();}
@@ -12342,6 +12343,35 @@ try { window.__skBusy = function(){
     return h+luc+'<div class="ca-note" style="margin:6px 0">Đơn giữ là món đã bấm nhưng <b>chưa thu tiền</b>. Treo lâu mà khách đã lấy hàng thì có thể đã thu tiền mà không tính — anh hỏi lại nhân viên.</div></div>';
   }
   window.qcGiuDem=function(){try{var sh=CUR();if(!sh)return 0;return qcGiuTrongCa(sh,(typeof skHeld!=='undefined'&&skHeld)?skHeld:[]).length;}catch(_){return 0;}};
+
+  /* ═══════ [QC7] VÁ THÊM — chuông báo về máy chủ khi ca nhân viên chốt và khi có khoản chờ duyệt ═══════
+     Lần đầu chạy: ghi nhớ hết những gì đã có (không reo dồn) · về sau chỉ reo cái MỚI. Nhớ trong máy (localStorage). */
+  var QC7K='qcDaBao_v7';
+  var QC7MEM=null;   /* máy không cho ghi nhớ (chế độ ẩn danh…) ⇒ nhớ tạm trong lúc app mở */
+  function qc7Doc(){var v=null;try{v=JSON.parse(window.localStorage.getItem(QC7K)||'null');}catch(_){v=null;}return (v&&typeof v==='object')?v:QC7MEM;}
+  function qc7Ghi(o){QC7MEM=o;try{var k=Object.keys(o.ids||{});if(k.length>400){k.sort(function(a,b){return o.ids[a]-o.ids[b];});k.slice(0,k.length-300).forEach(function(x){delete o.ids[x];});}window.localStorage.setItem(QC7K,JSON.stringify(o));}catch(_){}}
+  window.qcBaoChuChay=function(){
+    try{ if(!RDY||!ISOWNER())return; }catch(_){ return; }
+    var st=qc7Doc(), dau=!st; if(!st)st={ids:{}};
+    var now=Date.now(), doi=false;
+    (SHIFTS||[]).forEach(function(s){
+      if(!s||s.status!=='closed'||LADUNGNGUOI(s))return;
+      var k='c'+s.id; if(st.ids[k])return; st.ids[k]=now; doi=true;
+      if(dau||now-(Number(s.closeAtMs)||0)>24*3600000)return;
+      var d=R(s.diff), m='🔒 '+(s.staffName||'Nhân viên')+' vừa chốt ca: '+(d<0?('THIẾU '+money(-d)):(d>0?('THỪA '+money(d)):'khớp tiền'));
+      if(R(s.sumCho))m+=' · '+money(s.sumCho)+' đang chờ anh duyệt';
+      if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';
+      qcThongBao(m+'. Xem ở 💰 Quỹ ca → 🔎 Soát ca.');
+    });
+    (LOGS||[]).forEach(function(l){
+      if(!l||Number(l.cho)!==1||l.tuChoi||l.duyetBy)return;
+      var k='l'+l.id; if(st.ids[k])return; st.ids[k]=now; doi=true;
+      if(dau||now-(Number(l.atMs)||0)>24*3600000)return;
+      qcThongBao('⏳ '+(l.who||'Nhân viên')+' ghi '+(l.type==='payout'?'Nộp chủ':'Chi vặt')+' '+money(l.amount)+(l.note?(' — '+l.note):'')+'. Đang chờ anh xác nhận ở 💰 Quỹ ca.');
+    });
+    if(doi||dau)qc7Ghi(st);
+  };
+  try{ setInterval(window.qcBaoChuChay,30000); }catch(_){}
 
   /* ═══════ MÓC NỐI ═══════ */
 
@@ -23989,6 +24019,7 @@ KTG['sk:sk-pay-qr']={n:'Bảng 🏦 Chuyển khoản VietQR',kb:'Thanh toán chu
   var img=ktq('#sk-qr-img'),co=img&&visEl(img),ok=ktv('[data-act="qr-ok"]',L.el);
   if(!co) return KS(ktv('#sk-qr-msg'),'Chưa có '+ktB('số tài khoản ngân hàng')+' nên chưa hiện mã QR.','Bấm <b>Hủy</b> → chọn Tiền mặt / Ghi nợ cho đơn này. Sau đó cài số tài khoản: về <b>📒 SỔ NỢ</b> → <b>⚙️ Cài đặt</b> → <b>🏦 Số tài khoản</b>.','info',{ch:ktTours(['so-tk'])});
   if(!ktAck(L,'quet')) return KS(img,'Đưa khách '+ktB('quét mã QR')+' này bằng app ngân hàng của khách.','Số tiền <b>'+esc(kttx(ktq('#sk-qr-total')))+'</b> đã điền sẵn. Khách quét + chuyển xong thì bấm <b>Xong, tiếp ▶</b>.','see',{ack:'quet'});
+  if(window.skCkMaOnl&&window.skCkMaOnl()) return KS(ok,'Đơn online này '+ktB('khách đã chuyển khoản trước')+'. Xem tài khoản có tiền nội dung <b>DH '+esc(window.skCkMaOnl())+'</b> rồi bấm '+ktB('Khách đã CK')+'.','Không cần đưa khách quét lại. Chưa thấy tiền thì gọi khách hỏi, đừng bấm vội.','click');   /* [QC7] */
   return KS(ok,'Khi thấy '+ktB('tiền đã vào tài khoản')+' (xem app ngân hàng / tin nhắn báo), bấm '+ktB('Khách đã CK')+'.','Chưa thấy tiền thì đợi thêm chút, đừng bấm vội.','click');
 }};
 KTG['sk:sk-cust']={n:'Bảng 📒 Ghi nợ cho khách',kb:'Ghi nợ cho khách khi bán hàng',done:'Đã ghi nợ — bên Sổ Nợ số nợ của khách tự cộng lên.',st:function(L){
@@ -27289,6 +27320,18 @@ try{
   w24Them('Chốt ca — tính thừa / thiếu tiền mặt','<div class="snai-tip">🆕 Còn <b>đơn giữ chưa tính tiền</b> trong ca thì app nhắc trước khi chốt. Khách đã lấy hàng thì tính tiền đơn đó trước.</div>');
   w24Them('Cố vấn kinh doanh là gì? Nằm ở đâu?','<div class="snai-warn">🆕 Máy nhân viên <b>đang trong ca</b> không mở được tab Cố vấn (có doanh thu hôm nay — để tiền két được đếm thật). Chốt ca xong sẽ xem lại được. Máy chủ shop xem bình thường.</div>');
   try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du|khoa sua so|ban cu|doi ngay dien thoai|sua phieu thu no|anh phieu giao hang|phieu giao hang|huy phong|bo ca gio|ly do huy|don giu con treo|don treo|co van an)( |$)/; }catch(_){}
+}catch(e){}
+/* ═════════════ 5zo) [QC7] CẬP NHẬT TRỢ LÝ — CHUÔNG BÁO CHỦ KHI CHỐT CA · ĐƠN ONLINE TRẢ TRƯỚC ═════════════ */
+try{
+  var w25Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w25Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 7:</b><ul>'
+    +'<li><b>🔔 Chuông báo về máy chủ</b> ngay khi nhân viên <b>chốt ca</b> (thiếu / thừa bao nhiêu, bao nhiêu tiền đang chờ duyệt, mấy đơn giữ còn treo) và mỗi khi có khoản <b>Nộp chủ / Chi vặt</b> mới chờ anh xác nhận. Cần bật chuông ở 💰 Quỹ ca; app phải đang mở hoặc chạy nền.</li>'
+    +'<li><b>🌐 Đơn online khách đã chuyển khoản trước</b>: lúc tính tiền ở quầy, mã đơn trên mã QR <b>trùng đúng mã khách đã chuyển</b> (DH …) ⇒ chủ dò tài khoản ngân hàng là khớp.</li></ul></div>');
+  w25Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Chuông báo về máy chủ khi nhân viên chốt ca và khi có khoản chờ duyệt · đơn online khách chuyển khoản trước dùng đúng mã đơn khách đã chuyển.</div>');
+  w25Them('Chốt ca — tính thừa / thiếu tiền mặt','<div class="snai-tip">🆕 Nhân viên chốt ca xong, <b>máy chủ shop reo chuông</b> báo thiếu / thừa bao nhiêu (bật chuông ở 💰 Quỹ ca trên máy chủ).</div>');
+  w25Them('Thanh toán chuyển khoản VietQR','<div class="snai-tip">🆕 Đơn online khách đã chuyển khoản trước (trong 🗂️ Đơn giữ): bấm tính tiền bằng chuyển khoản thì mã đơn hiện ra <b>trùng mã khách đã chuyển</b>. Xem tài khoản có tiền với nội dung đó rồi bấm <b>Khách đã CK</b>.</div>');
+  try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du|khoa sua so|ban cu|doi ngay dien thoai|sua phieu thu no|anh phieu giao hang|phieu giao hang|huy phong|bo ca gio|ly do huy|don giu con treo|don treo|co van an|bao chot ca|chuong chot ca)( |$)/; }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
