@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN64"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN65"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -11247,6 +11247,7 @@ try { window.__skBusy = function(){
     if(a==='ca-tuchoi'){qcDuyet(id,false);return;}
     if(a==='ca-chitran'){qcSuaTran();return;}
     if(a==='ca-baobat'){qcXinBao();return;}
+    if(a==='ca-baothu'){qcThuChuong();return;}   /* [QC8] */
     /* [QC2] */
     if(a==='ca-nhanmang'){qcNhanMang(id);return;}
     if(a==='ca-nhanket'){qcNhanKet();return;}
@@ -11592,8 +11593,7 @@ try { window.__skBusy = function(){
     if(!ISOWNER())return '';
     var h='<div class="ca-note">💸 Nhân viên tự ghi chi vặt tối đa <b>'+money(QCFG.chiTran)+'</b> mỗi ca. Quá mức này và mọi lần <b>Nộp chủ</b> đều phải chờ anh xác nhận. '
       +'<button class="ca-ck" data-act="ca-chitran" style="margin-left:4px">✏️ Đổi mức</button></div>';
-    try{ if(('Notification' in window)&&Notification.permission==='default')
-      h+='<button class="sk-btn ghost wide" data-act="ca-baobat" style="margin-bottom:8px">🔔 Bật chuông báo khi máy nhân viên mất tín hiệu</button>'; }catch(_){}
+    h+=qcChuongHtml();   /* [QC8] dòng chuông báo luôn hiện trên máy chủ */
     return h+qcKhoaNhac();   /* [QC3] */
   }
   function qcTomSoat(sh){
@@ -11665,6 +11665,26 @@ try { window.__skBusy = function(){
     });
   }
   try{ setInterval(qcBaoMat,60000); }catch(_){}
+  /* [QC8] trạng thái chuông báo: luôn cho chủ thấy — bật được thì có nút, bị chặn thì chỉ cách mở */
+  function qcChuongHtml(){
+    var st='';
+    try{ st=('Notification' in window)?String(Notification.permission||''):'khong'; }catch(_){ st='khong'; }
+    var nd='Chuông reo khi nhân viên <b>chốt ca</b>, có khoản <b>chờ anh duyệt</b>, <b>huỷ phòng</b>, chưa đếm két, máy nhân viên <b>mất tín hiệu</b>. App cần đang mở hoặc chạy nền.';
+    if(st==='granted')
+      return '<div class="ca-note">🔔 <b>Chuông báo: đang bật</b>. '+nd+' <button class="ca-ck" data-act="ca-baothu" style="margin-left:4px">🔔 Thử chuông</button></div>';
+    if(st==='default')
+      return '<button class="sk-btn ghost wide" data-act="ca-baobat" style="margin-bottom:6px">🔔 Bật chuông báo về máy này</button><div class="ca-note" style="margin-top:0">'+nd+'</div>';
+    if(st==='denied')
+      return '<div class="ca-note ca-bad">🔕 <b>Chuông báo đang bị chặn</b> trên máy này nên anh sẽ không nghe báo. Cách mở:<br>'
+        +'• Mở app bằng <b>trình duyệt Chrome</b>: bấm <b>ổ khoá</b> cạnh địa chỉ trang → <b>Quyền</b> (hoặc Cài đặt trang web) → <b>Thông báo</b> → <b>Cho phép</b>.<br>'
+        +'• App đã <b>cài ra màn hình</b>: giữ tay lên biểu tượng app → <b>Thông tin ứng dụng</b> → <b>Thông báo</b> → bật lên.<br>'
+        +'Xong mở lại 💰 Quỹ ca, dòng này sẽ đổi thành "đang bật".</div>';
+    return '<div class="ca-note">🔕 Máy này <b>không hỗ trợ chuông báo</b>. Anh mở app bằng <b>Chrome</b> (hoặc cài app ra màn hình từ Chrome) để nghe báo.</div>';
+  }
+  function qcThuChuong(){
+    try{ if(!('Notification' in window)||Notification.permission!=='granted'){render();return;} }catch(_){ return; }
+    qcThongBao('🔔 Thử chuông: nếu anh thấy thông báo này hiện trên điện thoại là chuông đã chạy.');
+  }
   function qcXinBao(){
     try{ if(!('Notification' in window)){say('Máy này không hỗ trợ chuông báo');return;}
       Notification.requestPermission().then(function(p){say(p==='granted'?'✅ Đã bật chuông báo (app cần đang mở hoặc chạy nền)':'Chưa bật được chuông báo');render();});
@@ -24164,6 +24184,7 @@ KTG['sk:sk-ca']={n:'Bảng 💰 Quỹ ca',kb:'Mở ca — quỹ đầu ca',done:
     var ch=[];
     ktPush(ch,ktCh('🧮 Nhận ca: đếm tiền trong két rồi gửi số',ktv('#ca-nhanket',r)));   /* [QC2] */
     ktPush(ch,ktCh('🔒 Bật khoá sửa sổ cho máy nhân viên',ktv('[data-act="ca-khoaso"]',r)));   /* [QC3] */
+    ktPush(ch,ktCh('🔔 Bật chuông báo về máy chủ',ktv('[data-act="ca-baobat"]',r)));   /* [QC8] */
     ktPush(ch,ktCh('🔒 Chốt ca (cuối buổi, đếm tiền két)',close));
     ktPush(ch,ktCh('➖ Ghi chi vặt (lấy tiền két ra chi)',ktv('[data-act="ca-cash"][data-t="expense"]',r)));
     ktPush(ch,ktCh('📤 Nộp tiền về chủ giữa ca',ktv('[data-act="ca-cash"][data-t="payout"]',r)));
@@ -27332,6 +27353,20 @@ try{
   w25Them('Chốt ca — tính thừa / thiếu tiền mặt','<div class="snai-tip">🆕 Nhân viên chốt ca xong, <b>máy chủ shop reo chuông</b> báo thiếu / thừa bao nhiêu (bật chuông ở 💰 Quỹ ca trên máy chủ).</div>');
   w25Them('Thanh toán chuyển khoản VietQR','<div class="snai-tip">🆕 Đơn online khách đã chuyển khoản trước (trong 🗂️ Đơn giữ): bấm tính tiền bằng chuyển khoản thì mã đơn hiện ra <b>trùng mã khách đã chuyển</b>. Xem tài khoản có tiền với nội dung đó rồi bấm <b>Khách đã CK</b>.</div>');
   try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du|khoa sua so|ban cu|doi ngay dien thoai|sua phieu thu no|anh phieu giao hang|phieu giao hang|huy phong|bo ca gio|ly do huy|don giu con treo|don treo|co van an|bao chot ca|chuong chot ca)( |$)/; }catch(_){}
+}catch(e){}
+/* ═════════════ 5zp) [QC8] CẬP NHẬT TRỢ LÝ — DÒNG CHUÔNG BÁO Ở QUỸ CA ═════════════ */
+try{
+  var w26Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  var w26='<div class="snai-tip">🔔 <b>Chuông báo về máy chủ:</b> trên máy chủ shop, mở <b>💰 Quỹ ca</b> sẽ thấy dòng <b>Chuông báo</b>:<ul>'
+    +'<li><b>Chưa bật</b> → bấm <b>🔔 Bật chuông báo về máy này</b> rồi bấm <b>Cho phép</b>.</li>'
+    +'<li><b>Đang bật</b> → bấm <b>🔔 Thử chuông</b> để chắc chắn thông báo hiện lên điện thoại.</li>'
+    +'<li><b>Bị chặn</b> → làm theo cách mở ghi ngay ở dòng đó (Chrome: ổ khoá cạnh địa chỉ → Quyền → Thông báo → Cho phép; app cài ra màn hình: giữ tay lên biểu tượng → Thông tin ứng dụng → Thông báo).</li></ul>'
+    +'Chuông reo khi nhân viên chốt ca, có khoản chờ duyệt, huỷ phòng, chưa đếm két, máy nhân viên mất tín hiệu. App cần đang mở hoặc chạy nền.</div>';
+  w26Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',w26);
+  w26Them('Chốt ca — tính thừa / thiếu tiền mặt',w26);
+  w26Them('Mở ca — quỹ đầu ca',w26);
+  w26Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Quỹ ca trên máy chủ luôn hiện dòng <b>Chuông báo</b>: bật, thử chuông, hoặc cách mở khi bị chặn.</div>');
+  try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du|khoa sua so|ban cu|doi ngay dien thoai|sua phieu thu no|anh phieu giao hang|phieu giao hang|huy phong|bo ca gio|ly do huy|don giu con treo|don treo|co van an|bao chot ca|chuong chot ca|bat chuong|thu chuong|khong co chuong|chuong bi chan)( |$)/; }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
