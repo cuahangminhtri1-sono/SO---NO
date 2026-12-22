@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN69"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN70"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -3989,7 +3989,12 @@ window.saveTx=async()=>{
     _savedAttP=(upd.att&&upd.att.p)||null;
     batch.update(doc(db,'users',UID,'customers',currentCustomerId,'transactions',editingTxId),upd);
     _snGd={kieu:'sua',id:editingTxId,tx:upd};   /* [SN42] */
-    if(_quaHan&&(_doiTien||_doiLoai)){
+    var _nvSua=false;try{_nvSua=!!(LA_NV||(window.qcLaChu&&!window.qcLaChu()));}catch(_){_nvSua=!!LA_NV;}   /* [QC13] */
+    if(_nvSua&&(_doiTien||_doiLoai)){
+      try{if(window.qcSuaNo)window.qcSuaNo({txId:editingTxId,customerId:currentCustomerId,customerName:(c&&c.name)||'',
+        truocTien:Math.round(_cuTien),sauTien:Math.round(amount),lechTien:Math.round(amount-_cuTien),truocLoai:_cuLoai,sauLoai:currentTxType,
+        ghiChu:note||'',tuoiPhut:Math.round((_tuoi===Infinity?0:_tuoi)/60000)});}catch(_){}
+    }else if(_quaHan&&(_doiTien||_doiLoai)){
       try{ghiNhatKy(skBranch,'sua_giao_dich_no',{
         txId:editingTxId, customerId:currentCustomerId, customerName:(c&&c.name)||'',
         truocTien:Math.round(_cuTien), sauTien:Math.round(amount), lechTien:Math.round(amount-_cuTien),
@@ -8464,7 +8469,7 @@ async function nvAccCreate(){
      vì tài khoản đã tồn tại mà chưa liên kết thì đăng nhập vào sẽ ra shop rỗng. */
   try{
     await setDoc(doc(db,'nv_map',nvUid),{shopUid:UID,email:email,createdAt:serverTimestamp()});
-    await setDoc(doc(db,'users',UID,'pos_nv',nvUid),{email:email,active:true,createdAt:serverTimestamp()});
+    await setDoc(doc(db,'users',UID,'pos_nv',nvUid),{email:email,active:true,khoa:true,createdAt:serverTimestamp()});   /* [QC13] bật sẵn Khoá sửa sổ */
   }catch(e){
     set('Đã tạo tài khoản nhưng CHƯA liên kết được với shop ('+((e&&e.code)||'lỗi')+'). '
        +'Hãy kiểm tra mạng rồi bấm Tạo lại với ĐÚNG email và mật khẩu vừa nhập.','#c0392b');
@@ -12101,7 +12106,7 @@ try { window.__skBusy = function(){
   async function qcBoGioTai(sh){
     try{
       var s=await getDocs(query(brCol(sh.branch||BR(),'pos_audit'),where('caId','==',sh.id)));
-      var a=[];s.docs.forEach(function(d){var m=d.data()||{};if(m.act==='bo_khoi_gio'||m.act==='xoa_don_giu'||m.act==='bo_ca_gio'||m.act==='huy_phong'||m.act==='sua_khach')a.push(m);   /* [QC11] */   /* [QC5] */});
+      var a=[];s.docs.forEach(function(d){var m=d.data()||{};if(m.act==='bo_khoi_gio'||m.act==='xoa_don_giu'||m.act==='bo_ca_gio'||m.act==='huy_phong'||m.act==='sua_khach'||m.act==='sua_giao_dich_no')a.push(m);   /* [QC11][QC13] */   /* [QC5] */});
       a.sort(function(x,y){return (Number(x.atMs)||0)-(Number(y.atMs)||0);});
       return a;
     }catch(_){return null;}
@@ -12114,6 +12119,8 @@ try { window.__skBusy = function(){
     if(!bo.length)return h+'<div class="ca-empty" style="padding:10px">Không có.</div></div>';
     bo.forEach(function(m){
       var g=(m.act==='xoa_don_giu'), hp=(m.act==='huy_phong'), cg=(m.act==='bo_ca_gio'), sk=(m.act==='sua_khach');   /* [QC5][QC11] */
+      if(m.act==='sua_giao_dich_no'){ h+='<div class="ca-row"><span class="ca-tag o">Sửa dòng nợ</span><div class="ca-rm"><div class="ca-rn">'+esc(m.customerName||'—')+' · '+qcLoaiTen(m.truocLoai)+' '+money(m.truocTien)+' → '+qcLoaiTen(m.sauLoai)+' '+money(m.sauTien)
+        +'</div><div class="ca-rs">'+esc(m.byName||'')+' · '+TM(m.atMs)+'</div></div><div class="ca-rv"></div>'+qcNutKhach(m.customerId,'cửa hàng vừa sửa sổ nợ của anh/chị')+'</div>'; return; }   /* [QC13] */
       if(sk){ h+='<div class="ca-row"><span class="ca-tag o">Sửa khách</span><div class="ca-rm"><div class="ca-rn">'+esc(m.cuTen||'')+(m.moiTen&&m.moiTen!==m.cuTen?' → '+esc(m.moiTen):'')
         +(m.moiSdt!==m.cuSdt?' · số ĐT '+esc(m.cuSdt||'(trống)')+' → '+esc(m.moiSdt||'(trống)'):'')+'</div><div class="ca-rs">'+esc(m.byName||'')+' · '+TM(m.atMs)+'</div></div><div class="ca-rv"></div></div>'; return; }
       h+='<div class="ca-row"><span class="ca-tag '+((g||hp||cg)?'o':'k')+'">'+(hp?'Huỷ phòng':(cg?'Bỏ cả giỏ':(g?'Xoá đơn giữ':'Bỏ khỏi giỏ')))+'</span>'
@@ -12200,8 +12207,7 @@ try { window.__skBusy = function(){
     if(MAYNV()||!ISOWNER())return '';
     qcKhoaTai();
     if(!NVKHOA||!NVKHOA.length)return '';
-    return '<div class="ca-note ca-warn">🔓 <b>'+NVKHOA.length+'</b> tài khoản máy nhân viên chưa bật <b>Khoá sửa sổ</b> — nhân viên vẫn sửa được phiếu thu nợ cũ, '
-      +'người rành máy sửa được cả số nợ của khách. Nên bật để máy chủ giữ sổ. '
+    return '<div class="ca-note ca-warn">🔓 <b>'+NVKHOA.length+'</b> tài khoản máy nhân viên chưa bật <b>Khoá sửa sổ</b> — người rành máy vẫn tự sửa được số nợ của khách (bớt nợ rồi giữ tiền khách trả). Nên bật để máy chủ giữ sổ. '
       +'<button class="ca-ck" data-act="ca-khoaso" style="margin-left:4px">🔒 Bật cho tất cả</button></div>';
   }
   function qcKhoaHet(){
@@ -12488,6 +12494,7 @@ try { window.__skBusy = function(){
       if(!s||!s.id)return; ds[s.id]=s;
       if(LADUNGNGUOI(s))return;
       if(s.status==='open')qc11Chuong(s,ten);   /* [QC11] */
+      if(s.status==='open')qc13Chuong(s,ten);   /* [QC13] */
       if(typeof s.lechBanGiao==='number'&&R(s.lechBanGiao)!==0&&!st.ids['b'+s.id]){
         st.ids['b'+s.id]=now;doi=true;var t=Number(s.openAtMs)||0;
         if(t>=tao&&now-t<=gio){var lc=R(s.lechBanGiao);
@@ -12585,6 +12592,42 @@ try { window.__skBusy = function(){
     return doi;
   }
 
+  /* ═══════ [QC13] MÁY NHÂN VIÊN SỬA DÒNG NỢ ═══════
+     Trước: tài khoản NV chưa bật Khoá sửa sổ sửa được dòng "Mua" cũ (bớt số / đổi thành "Trả") ⇒ nợ khách giảm,
+     không có khoản thu nợ nào vào quỹ ca ⇒ giữ tiền khách trả. Nay: chỉ sửa được dòng ghi trong ca mình đang mở,
+     mỗi lần sửa ghi lại (Soát ca, Nhật ký) + chuông về máy chủ. */
+  function qcChanSuaNoCu(){
+    try{
+      if(!editingTxId||ISOWNER())return false;
+      var cu=null;(_curTxs||[]).forEach(function(t){if(t&&t.id===editingTxId)cu=t;});
+      if(!cu)return false;   /* không thấy dòng gốc ⇒ saveTx tự báo, không lưu */
+      if(cu.type==='tra')return false;   /* phiếu thu nợ ⇒ qcChanSuaThuNo lo (Mua → Trả cũng do qcChanSuaThuNo chặn) */
+      var giuTien=false;
+      try{ giuTien=!!(_txAmtGoc&&_txAmtGoc.id===editingTxId&&String(document.getElementById('tx-amount').value||'').trim()===_txAmtGoc.s); }catch(_){giuTien=false;}
+      if(giuTien&&cu.type===currentTxType)return false;   /* chỉ sửa ghi chú / ngày ⇒ nợ không đổi */
+      var sh=CUR(), t=Number(cu.createdAtMs)||0;
+      if(sh&&t>0&&t>=(Number(sh.openAtMs)||0))return false;
+      alert('🔒 Dòng nợ này ghi trước ca bạn đang mở.\n\nNhân viên chỉ sửa được số tiền / loại (Mua, Trả) của dòng ghi trong ca của mình. Dòng cũ hơn nhờ chủ shop sửa.');
+      return true;
+    }catch(_){return false;}
+  }
+  window.qcSuaNo=function(o){
+    try{
+      if(ISOWNER())return;
+      var sh=CUR(), b=(sh&&sh.branch)||BR();
+      var d=Object.assign({caId:sh?sh.id:''},o||{});
+      ghiNhatKy(b,'sua_giao_dich_no',d);
+      if(sh){ try{ updateDoc(brDoc(b,'shifts',sh.id),{suaNoN:increment(1),suaNoCuoi:{ten:String(d.customerName||''),truoc:R(d.truocTien),sau:R(d.sauTien),truocLoai:String(d.truocLoai||''),sauLoai:String(d.sauLoai||''),atMs:Date.now()}}).catch(function(){}); }catch(_){} }
+    }catch(_){}
+  };
+  function qcLoaiTen(l){return l==='tra'?'Trả':'Mua';}
+  function qc13Chuong(s,ten){
+    var n=Number(s.suaNoN)||0, k='sn'+s.id;
+    if(BAO[k]==null){BAO[k]=n;return;}
+    if(n>BAO[k]){BAO[k]=n;var c=s.suaNoCuoi||{};
+      qcThongBao('✏️ '+(s.staffName||'Nhân viên')+ten+' vừa sửa dòng nợ của khách '+(c.ten||'')+': '+qcLoaiTen(c.truocLoai)+' '+money(c.truoc)+' → '+qcLoaiTen(c.sauLoai)+' '+money(c.sau)+'. Xem ở 🔎 Soát ca.');}
+  }
+
   /* ═══════ MÓC NỐI ═══════ */
 
   /* 1) Đổi tab / đổi chi nhánh / đăng nhập PIN → dựng nút + nghe đúng chi nhánh */
@@ -12609,7 +12652,7 @@ try { window.__skBusy = function(){
     var _sv=window.saveTx;
     if(typeof _sv==='function'){
       window.saveTx=function(){
-        if(qcChanThuNo()||qcChanSuaThuNo())return;   /* [QC2][QC3] */
+        if(qcChanThuNo()||qcChanSuaThuNo()||qcChanSuaNoCu())return;   /* [QC2][QC3][QC13] */
         var wasEdit=null,type=null,before=null,cname='';
         try{wasEdit=editingTxId;type=currentTxType;before=(_curTxs&&_curTxs[0]&&_curTxs[0].id)||null;}catch(_){}
         try{var cc=customers.find(function(x){return x.id===currentCustomerId;});cname=(cc&&cc.name)||'';}catch(_){}
@@ -24037,7 +24080,7 @@ KTG['sn:modal-tx']={n:function(){ return 'Bảng '+ktcut(kttx(ktq('#tx-title'))|
   if(!v) return KS(am,'Gõ '+ktB('số tiền')+' khách '+(isTra?'vừa trả':'mua chịu')+' vào ô này.','Chỉ gõ số, VD <b>150000</b> (gõ 150.000 cũng được). Đang chọn: '+kind+' — chọn nhầm thì bấm nút kia ở phía trên.','type');
   if(!(n>0)) return KS(am,'Số tiền «'+esc(ktcut(v,20))+'» chưa đúng.','Chỉ gõ chữ số, VD <b>150000</b>. Xoá chữ cái, dấu phẩy thừa đi rồi gõ lại.','type',{loi:1});
   if(!isTra&&!sua&&ktEmpty(ktq('#tx-note'))&&!ktAck(L,'note')) return KS(ktq('#tx-note'),'Ghi '+ktB('món hàng')+' khách mua (không bắt buộc).','VD: <i>2 bao gạo</i>. Muốn kèm ảnh hoá đơn thì bấm <b>Chọn tệp</b> ở dưới. Không cần thì bấm <b>Bỏ qua ▶</b>.','type',{ack:'note',ackT:'Bỏ qua ▶'});
-  return KS(ktv('#modal-tx .btn-save'),'Bấm '+ktB('Lưu')+'.',(sua?'Đang <b>SỬA</b> một lần ghi cũ. ':'')+'Sẽ ghi: '+kind+' <b>'+ktFmt(Math.round(n))+'</b>. Đúng rồi thì bấm Lưu.','click');
+  return KS(ktv('#modal-tx .btn-save'),'Bấm '+ktB('Lưu')+'.',(sua?'Đang <b>SỬA</b> một lần ghi cũ. Máy <b>nhân viên</b> chỉ sửa được số tiền / loại của dòng ghi trong ca mình đang mở. ':'')+'Sẽ ghi: '+kind+' <b>'+ktFmt(Math.round(n))+'</b>. Đúng rồi thì bấm Lưu.','click');
 }};
 KTG['sn:modal-edit-cust']={n:'Bảng ✏️ Sửa tên khách',kb:'Sửa tên, số điện thoại, địa chỉ của khách (✏️ Sửa tên)',done:'Tên mới đã hiện trong danh sách. Số nợ và giao dịch giữ nguyên.',st:function(L){
   var nm=ktq('#ec-name');
@@ -27604,6 +27647,20 @@ try{
   w30Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Khách do máy nhân viên thêm phải được chủ bấm ✔ Xác nhận khách (ở 💰 Quỹ ca) thì mới bán ghi nợ được; nhân viên thêm khách thì có chuông báo cho chủ.</div>');
   w30Them('Thêm khách hàng mới','<div class="snai-warn">🆕 Thêm khách trên máy <b>nhân viên</b>: khách vào sổ ngay, nhưng muốn <b>bán ghi nợ</b> cho khách đó thì chủ shop phải bấm <b>✔ Xác nhận khách</b> ở 💰 Quỹ ca trước. Khách trả tiền mặt / chuyển khoản thì bán bình thường.</div>');
   try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|sua so khach)','|sua so khach|xac nhan khach|khach nhan vien them|nhan vien them khach|khach gia|khach cho xac nhan)')); }catch(_){}
+}catch(e){}
+/* ═════════════ 5zu) [QC13] CẬP NHẬT TRỢ LÝ — NHÂN VIÊN SỬA DÒNG NỢ ═════════════ */
+try{
+  var w31Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  w31Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
+    '<div class="snai-tip">🆕 <b>Vá thêm lần 12 — nhân viên sửa dòng nợ:</b><ul>'
+    +'<li>Máy nhân viên chỉ sửa được <b>số tiền / loại (Mua, Trả)</b> của dòng nợ ghi <b>trong ca mình đang mở</b>. Dòng cũ hơn nhờ chủ shop sửa. Chỉ sửa ghi chú thì vẫn được.</li>'
+    +'<li>Mỗi lần nhân viên sửa dòng nợ: ghi vào <b>🔎 Soát ca</b>, <b>📋 Nhật ký thao tác</b> và <b>chuông báo</b> về máy chủ.</li>'
+    +'<li>Tài khoản máy nhân viên <b>tạo mới</b> tự bật sẵn <b>Khoá sửa sổ</b>. Tài khoản cũ: vào 💰 Quỹ ca bấm <b>🔒 Bật cho tất cả</b>.</li></ul>'
+    +'Vì sao: khách trả tiền mặt, nhân viên sửa dòng "Mua" cũ cho nợ tụt xuống thay vì ghi "Trả" ⇒ không có khoản thu nợ vào quỹ ca, tiền bỏ túi mà chốt ca vẫn khớp.</div>');
+  w31Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên chỉ sửa được dòng nợ ghi trong ca mình đang mở; mọi lần sửa được ghi lại và báo chuông cho chủ. Tài khoản máy nhân viên tạo mới tự bật Khoá sửa sổ.</div>');
+  w31Them('Sửa lại một giao dịch đã ghi','<div class="snai-warn">🆕 Trên máy <b>nhân viên</b>: chỉ sửa được số tiền / loại của dòng ghi trong ca đang mở (dòng cũ hơn nhờ chủ shop sửa); lần sửa được ghi lại cho chủ xem.</div>');
+  w31Them('Khóa sổ — chống sửa công nợ','<div class="snai-tip">🆕 Tài khoản máy nhân viên <b>tạo mới</b> tự bật sẵn <b>Khoá sửa sổ</b>. Tài khoản tạo trước đó: vào 💰 Quỹ ca bấm <b>🔒 Bật cho tất cả</b>.</div>');
+  try{ W19_LUAT=new RegExp(W19_LUAT.source.replace('|khach cho xac nhan)','|khach cho xac nhan|sua dong no|sua giao dich|bot no|sua no cu|doi mua thanh tra)')); }catch(_){}
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
