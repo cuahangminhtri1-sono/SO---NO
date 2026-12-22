@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-22-SN65"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-22-SN66"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -11669,7 +11669,7 @@ try { window.__skBusy = function(){
   function qcChuongHtml(){
     var st='';
     try{ st=('Notification' in window)?String(Notification.permission||''):'khong'; }catch(_){ st='khong'; }
-    var nd='Chuông reo khi nhân viên <b>chốt ca</b>, có khoản <b>chờ anh duyệt</b>, <b>huỷ phòng</b>, chưa đếm két, máy nhân viên <b>mất tín hiệu</b>. App cần đang mở hoặc chạy nền.';
+    var nd='Chuông reo (cho <b>mọi cửa hàng</b> của anh) khi nhân viên <b>chốt ca</b>, có khoản <b>chờ anh duyệt</b>, <b>huỷ phòng</b>, chưa đếm két, máy nhân viên <b>mất tín hiệu</b>. App cần đang mở hoặc chạy nền.';
     if(st==='granted')
       return '<div class="ca-note">🔔 <b>Chuông báo: đang bật</b>. '+nd+' <button class="ca-ck" data-act="ca-baothu" style="margin-left:4px">🔔 Thử chuông</button></div>';
     if(st==='default')
@@ -12372,7 +12372,7 @@ try { window.__skBusy = function(){
   function qc7Ghi(o){QC7MEM=o;try{var k=Object.keys(o.ids||{});if(k.length>400){k.sort(function(a,b){return o.ids[a]-o.ids[b];});k.slice(0,k.length-300).forEach(function(x){delete o.ids[x];});}window.localStorage.setItem(QC7K,JSON.stringify(o));}catch(_){}}
   window.qcBaoChuChay=function(){
     try{ if(!RDY||!ISOWNER())return; }catch(_){ return; }
-    var st=qc7Doc(), dau=!st; if(!st)st={ids:{}};
+    var st=qc7Doc(), dau=!st; if(!st)st={ids:{},tao:Date.now()};   /* [QC9] nhớ lúc bắt đầu */
     var now=Date.now(), doi=false;
     (SHIFTS||[]).forEach(function(s){
       if(!s||s.status!=='closed'||LADUNGNGUOI(s))return;
@@ -12392,6 +12392,65 @@ try { window.__skBusy = function(){
     if(doi||dau)qc7Ghi(st);
   };
   try{ setInterval(window.qcBaoChuChay,30000); }catch(_){}
+
+  /* ═══════ [QC9] CHUÔNG BÁO CHO MỌI CỬA HÀNG ═══════
+     Máy chủ shop chỉ nghe cửa hàng đang mở ⇒ nay nghe thêm các cửa hàng còn lại (tối đa 10):
+     5 ca mới nhất + các khoản đang chờ duyệt. Chỉ đọc khi có thay đổi (onSnapshot) nên tốn rất ít lượt đọc. */
+  var QC9={};
+  function qc9Ten(b){var n=b;try{n=skBranchName(b);}catch(_){}if(!n||n===b)n=(b==='main'?'cửa hàng chính':String(b));return n;}
+  function qc9DS(){var a=['main'];try{(skBranches||[]).forEach(function(x){if(x&&x.id&&a.indexOf(x.id)<0)a.push(x.id);});}catch(_){}return a.slice(0,11);}
+  function qc9Bo(b){var x=QC9[b];if(!x)return;try{x.u1&&x.u1();}catch(_){}try{x.u2&&x.u2();}catch(_){}delete QC9[b];}
+  function qc9Kiem(b){
+    var x=QC9[b]; if(!x)return;
+    try{ if(!RDY||!ISOWNER())return; }catch(_){ return; }
+    var ten=' ở '+qc9Ten(b), now=Date.now();
+    var st=qc7Doc(); if(!st)st={ids:{},tao:now};
+    var tao=Number(st.tao)||0, doi=false;
+    (x.shifts||[]).forEach(function(s){
+      if(!s||LADUNGNGUOI(s))return;
+      if(s.status==='closed'){
+        var k='c'+s.id; if(st.ids[k])return; st.ids[k]=now; doi=true;
+        var t=Number(s.closeAtMs)||0; if(t<tao||now-t>24*3600000)return;
+        var d=R(s.diff), m='🔒 '+(s.staffName||'Nhân viên')+ten+' vừa chốt ca: '+(d<0?('THIẾU '+money(-d)):(d>0?('THỪA '+money(d)):'khớp tiền'));
+        if(R(s.sumCho))m+=' · '+money(s.sumCho)+' đang chờ anh duyệt';
+        if(R(s.giuTreoN))m+=' · còn '+R(s.giuTreoN)+' đơn giữ chưa tính tiền';
+        qcThongBao(m+'. Mở cửa hàng đó → 💰 Quỹ ca → 🔎 Soát ca để xem.');
+        return;
+      }
+      if(s.status!=='open')return;
+      var n=Number(s.huyPhongN)||0, kh='hp'+s.id;
+      if(BAO[kh]==null){BAO[kh]=n;}
+      else if(n>BAO[kh]){BAO[kh]=n;var c=s.huyPhongCuoi||{};
+        qcThongBao('🛏️ '+(s.staffName||'Nhân viên')+ten+' vừa huỷ phòng '+(c.phong||'')+' (tạm tính '+money(c.tien)+')'+(c.lyDo?(' — lý do: '+c.lyDo):'')+'.');}
+      if(qcCanNhanKet(s)&&now-(Number(s.openAtMs)||now)>15*60000&&!BAO['k'+s.id]){BAO['k'+s.id]=1;
+        qcThongBao('🧮 '+(s.staffName||'Nhân viên')+ten+' chưa đếm két lúc nhận ca (mở ca '+khoangTG(now-Number(s.openAtMs))+' trước).');}
+      var tr=nhipTre(s);
+      if(tr>10*60000){ if(!BAO[s.id]){BAO[s.id]=1;qcThongBao('📵 Máy của '+(s.staffName||'nhân viên')+ten+' chưa có tín hiệu '+khoangTG(tr)+' — có thể đang bán lúc mất mạng.');} }
+      else if(BAO[s.id])delete BAO[s.id];
+    });
+    (x.cho||[]).forEach(function(l){
+      if(!l||Number(l.cho)!==1||l.tuChoi||l.duyetBy)return;
+      var k='l'+l.id; if(st.ids[k])return; st.ids[k]=now; doi=true;
+      var t=Number(l.atMs)||0; if(t<tao||now-t>24*3600000)return;
+      qcThongBao('⏳ '+(l.who||'Nhân viên')+ten+' ghi '+(l.type==='payout'?'Nộp chủ':'Chi vặt')+' '+money(l.amount)+(l.note?(' — '+l.note):'')+'. Đang chờ anh xác nhận.');
+    });
+    if(doi)qc7Ghi(st);
+  }
+  window.qcBaoChuNhieuCh=function(){
+    var la=false; try{ la=!!(RDY&&ISOWNER()); }catch(_){ la=false; }
+    var cur=''; try{cur=BR();}catch(_){}
+    var muon=la?qc9DS().filter(function(b){return b!==cur;}):[];
+    Object.keys(QC9).forEach(function(b){if(muon.indexOf(b)<0)qc9Bo(b);});
+    muon.forEach(function(b){
+      if(QC9[b]){qc9Kiem(b);return;}
+      var x=QC9[b]={shifts:[],cho:[]};
+      try{x.u1=onSnapshot(query(brCol(b,'shifts'),orderBy('openAtMs','desc'),limit(5)),function(s){
+        x.shifts=s.docs.map(function(d){return Object.assign({id:d.id},d.data());});qc9Kiem(b);},function(){});}catch(_){}
+      try{x.u2=onSnapshot(query(brCol(b,'cashlog'),where('cho','==',1),limit(20)),function(s){
+        x.cho=s.docs.map(function(d){return Object.assign({id:d.id},d.data());});qc9Kiem(b);},function(){});}catch(_){}
+    });
+  };
+  try{ setInterval(window.qcBaoChuNhieuCh,30000); setTimeout(window.qcBaoChuNhieuCh,4000); }catch(_){}
 
   /* ═══════ MÓC NỐI ═══════ */
 
@@ -27367,6 +27426,14 @@ try{
   w26Them('Mở ca — quỹ đầu ca',w26);
   w26Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Quỹ ca trên máy chủ luôn hiện dòng <b>Chuông báo</b>: bật, thử chuông, hoặc cách mở khi bị chặn.</div>');
   try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du|khoa sua so|ban cu|doi ngay dien thoai|sua phieu thu no|anh phieu giao hang|phieu giao hang|huy phong|bo ca gio|ly do huy|don giu con treo|don treo|co van an|bao chot ca|chuong chot ca|bat chuong|thu chuong|khong co chuong|chuong bi chan)( |$)/; }catch(_){}
+}catch(e){}
+/* ═════════════ 5zq) [QC9] CẬP NHẬT TRỢ LÝ — CHUÔNG BÁO CHO MỌI CỬA HÀNG ═════════════ */
+try{
+  var w27Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(_){} };
+  var w27='<div class="snai-tip">🆕 <b>Có nhiều cửa hàng:</b> máy chủ shop reo chuông cho <b>tất cả cửa hàng</b> (tối đa 11), không chỉ cửa hàng đang mở — mỗi lần báo có ghi <b>tên cửa hàng</b>. Muốn xem chi tiết thì chuyển sang cửa hàng đó → <b>💰 Quỹ ca</b> → <b>🔎 Soát ca</b>.</div>';
+  w27Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',w27);
+  w27Them('Thêm và chuyển chi nhánh',w27);
+  w27Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Chuông báo Quỹ ca nay báo cho mọi cửa hàng, kèm tên cửa hàng.</div>');
 }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
