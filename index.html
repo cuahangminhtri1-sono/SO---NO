@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-24-SN87"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-24-SN88"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6866,7 +6866,7 @@ function bnXong(o){const x=skq('#bn-xong');if(!x)return skShowReceipt(o);
   const cau=o.method==='debt'?('Đã ghi nợ '+escHtml(o.customerName||'khách')+' '+fmt(o.total)):o.method==='qr'?('Xong đơn '+fmt(o.total)+', chuyển khoản'):('Xong đơn '+fmt(o.total));
   x.innerHTML='<div class="bn-x1"><span>✓ '+cau+'</span><button type="button" data-act="bn-cat" aria-label="Cất">✕</button></div>'+(thoi>0?'<div class="bn-x2">Thối lại <b>'+fmt(thoi)+'</b></div>':'')
     +'<div class="bn-x3"><button type="button" data-act="rc-print">🖨 In</button><button type="button" data-act="bn-hd">Xem, gửi hoá đơn</button></div>';
-  x.classList.add('on');clearTimeout(_bnHen);_bnHen=setTimeout(bnCat,thoi>0?60000:9000);}
+  x.classList.add('on');clearTimeout(_bnHen);_bnHen=setTimeout(bnCat,thoi>0?60000:20000);}
 function skCashInput(){const t=skCartTotals();const g=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;const ch=g-t.total;const el=skq('#sk-cash-change');el.textContent=g?(ch>=0?'Thối lại '+fmt(ch):'Còn thiếu '+fmt(-ch)):'—';el.className='sk-change '+(g&&ch<0?'neg':'pos');}
 function skCashConfirm(){const t=skCartTotals();const _g0=parseFloat(String(skq('#sk-cash-given').value).replace(/[^\d]/g,''))||0;if(_g0>0&&_g0<t.total){toast('⚠️ Khách đưa '+fmt(_g0)+' — còn thiếu '+fmt(t.total-_g0)+'. Gõ lại số tiền khách đưa (đưa vừa đủ thì để trống).');return;}const g=_g0||t.total;skCloseModal('#sk-pay-cash');   /* [SN44] khách đưa THIẾU ⇒ không chốt đơn (trước vẫn lưu như đã thu đủ, tới chốt ca mới lộ) */skFinalize('cash',{paid:g,change:g-t.total});}
 function skCkMaOnl(){try{const n=String(skOrderNote||'');const m=n.match(/DH-([A-Z0-9]{6})/);return (m&&/Khách chuyển khoản/.test(n))?m[1]:'';}catch(_){return '';}}window.skCkMaOnl=skCkMaOnl;   /* [QC7] đơn online khách đã chuyển khoản trước */
@@ -7629,6 +7629,11 @@ function skParseDec(raw){var s=String(raw==null?'':raw).trim().replace(/[^\d.,-]
 function skNum(title,value,cb,opts){opts=opts||{};_skNumCb=cb;_skNumText=!!opts.text;_skNumDec=!!opts.decimal;_skNumTextCb=opts.onText||null;skq('#sk-num-title').textContent=title;const inp=skq('#sk-num-input');inp.type=opts.text?'text':(opts.decimal?'text':'tel');inp.setAttribute('inputmode',opts.text?'text':(opts.decimal?'decimal':'numeric'));inp.value=(value==null?'':String(value).trim());const _ko=bnSoNhanh(opts.sl);skModalOpen('#sk-num');if(!_ko)setTimeout(()=>{inp.focus();try{inp.select();}catch(e){}},60);}
 /* [BN1] BÁN NHANH — hỏi số lượng: hàng số bấm 1 cái là xong (khỏi gõ, khỏi OK). Hàng đếm cái/lon/gói trên điện thoại: không bật bàn phím che nút;
    hàng cân (kg, lít, mét…): vẫn bật bàn phím như cũ để gõ số lẻ. Trả về true = đừng bật bàn phím */
+/* chạm đúp: bảng vừa đóng / mở thì trong 0,4 giây không nhận chạm kế vào món, Tiền mặt, tờ tiền, Hoàn tất ở ngay dưới ngón tay — khỏi dính thêm món, khỏi chốt nhầm đơn */
+let _bnLuc=0;document.addEventListener('click',function(e){if(!e.isTrusted||!e.target||!e.target.closest)return;const b=e.target.closest('[data-act],[data-gdv]');if(!b||!b.closest('#pos-screen'))return;
+  const a=b.hasAttribute('data-gdv')?'to':b.dataset.act,n=Date.now();
+  if(n-_bnLuc<400&&/^(cart-add|pay-cash|pay-qr|pay-debt|cart-open|to|cash-ok|num-ok|num-nhanh)$/.test(a)){e.preventDefault();e.stopImmediatePropagation();return;}
+  if(/^(num-nhanh|num-ok|pay-cash|to|cash-ok)$/.test(a))_bnLuc=n;},true);
 function bnTay(){try{return !!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);}catch(e){return false;}}
 function bnSoNhanh(dv){const b=skq('#bn-sl');if(!b)return false;if(!dv){b.innerHTML='';b.style.display='none';return false;}
   const can=/^(kg|kí|ký|ki|ky|kilo|kilogam|g|gr|gam|gram|lạng|lang|l|lít|lit|ml|m|mét|met|tấc|tạ|yến|tấn)$/i.test(String(dv).trim());
@@ -18328,7 +18333,7 @@ Chọn <b>1 trong 3 nút</b> ở cuối giỏ:
 <li><b>📝 Ghi nợ</b> — khách lấy hàng chưa trả tiền, chuyển thẳng qua Sổ Nợ.</li>
 </ul>
 <b>🪜 BƯỚC 6 — Xong</b>
-<div class="snai-ok">✅ App <b>tự trừ tồn kho</b> và <b>tự lưu đơn</b> — bạn không phải làm gì thêm. Màn hình hiện <b>hóa đơn</b>, tại đó bạn có thể bấm <b>🖨 In</b> để in bill, hoặc <b>🔗 Gửi link</b> để gửi hóa đơn cho khách qua Zalo.</div>
+<div class="snai-ok">✅ App <b>tự trừ tồn kho</b> và <b>tự lưu đơn</b> — bạn không phải làm gì thêm. Bán xong, dưới màn hình hiện <b>dải xanh</b>: bấm <b>🖨 In</b> để in bill, hoặc <b>Xem, gửi hoá đơn</b> để gửi hóa đơn cho khách qua Zalo.</div>
 <div class="snai-tip">💡 <b>Chưa có hàng nào trong kho?</b> Phải <b>thêm sản phẩm vào kho trước</b> đã (tab <b>Kho</b> → <b>➕ Thêm sản phẩm</b>), rồi mới bán được.</div>`},
 
 {c:'bh',t:'Quét mã vạch để bán',k:'quet ma vach barcode camera scan may quet ban bang ma vach',
@@ -18551,7 +18556,7 @@ a:`<b class="snai-h">🔗 Gửi link hóa đơn</b>
 <b>🪜 Làm từng bước:</b>
 <ol>
 <li>Bán hàng và <b>thanh toán xong</b> như bình thường.</li>
-<li>Màn hình hiện <b>bảng hóa đơn</b>. <b>Đừng vội tắt bảng này.</b></li>
+<li>Dưới màn hình hiện <b>dải xanh</b> → bấm <b>Xem, gửi hoá đơn</b>. Dải cất rồi thì vào <b>Mục khác → Đơn &amp; trả hàng</b>, bấm vào đơn đó.</li>
 <li>Trong bảng hóa đơn, tìm nút <b>🔗 Gửi link &amp; ký nhận</b> → bấm vào.</li>
 <li>Bảng chia sẻ của điện thoại hiện ra → chọn <b>Zalo</b>, hoặc <b>SMS</b>, hoặc <b>Sao chép link</b>.</li>
 <li>Chọn tên khách → gửi.</li>
@@ -19681,8 +19686,7 @@ a:`<b class="snai-h">🖨️ In bill nhiệt</b>
 <b>🪜 Làm từng bước:</b>
 <ol>
 <li>Bán hàng và <b>thanh toán xong</b>.</li>
-<li>Màn hình hiện <b>bảng hóa đơn</b> — đừng tắt đi.</li>
-<li>Bấm nút <b>🖨 In</b>.</li>
+<li>Dưới màn hình hiện <b>dải xanh</b> → bấm nút <b>🖨 In</b>. Dải cất rồi thì vào <b>Mục khác → Đơn &amp; trả hàng</b>, bấm vào đơn đó.</li>
 <li><b>Chọn 1 trong 2 cách in:</b>
 <ul>
 <li><b>🖨️ In nhiệt qua trình duyệt (58/80mm)</b>
@@ -19727,7 +19731,7 @@ a:`<b class="snai-h">🖨️ Hóa đơn A4 / A5</b>
 <b>🪜 Làm từng bước:</b>
 <ol>
 <li>Bán hàng và <b>thanh toán xong</b>.</li>
-<li>Ở <b>bảng hóa đơn</b> hiện ra, tìm nút <b>🖨️ Máy tính — Hóa đơn A4/A5</b> → bấm vào.</li>
+<li>Dưới màn hình hiện <b>dải xanh</b> → bấm <b>🖨 In</b> → tìm nút <b>🖨️ Máy tính — Hóa đơn A4/A5</b> → bấm vào.</li>
 <li><b>Chọn khổ giấy</b> ở hàng nút bên dưới:
 <ul>
 <li><b>A4</b> — tờ giấy lớn tiêu chuẩn.</li>
@@ -20502,7 +20506,7 @@ a:`<b class="snai-h">📄 Gửi hóa đơn khi không có máy in</b>
 <b>👉 Tình huống:</b> shop chưa có máy in bill nhưng khách muốn có cái để đối chiếu.
 <b>🅰️ Cách 1 — Sao chép thành chữ (đơn giản nhất):</b>
 <ol>
-<li>Thanh toán xong, bảng <b>hóa đơn</b> hiện ra.</li>
+<li>Thanh toán xong, dưới màn hình hiện <b>dải xanh</b> → bấm <b>Xem, gửi hoá đơn</b>.</li>
 <li>Bấm nút <b>Sao chép</b> ở dưới bảng.</li>
 <li>Mở <b>Zalo</b> (hoặc Tin nhắn), vào cuộc trò chuyện với khách.</li>
 <li><b>Bấm giữ</b> vào ô soạn tin → chọn <b>Dán</b> → bấm gửi.</li>
