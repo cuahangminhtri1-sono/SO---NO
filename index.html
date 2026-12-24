@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-24-SN84"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-24-SN85"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -13799,7 +13799,7 @@ var API={
     modal:skModalOpen,closeModal:skCloseModal,dirty:markDirty,err:skErr,
     products:function(){return skProducts;},
     orders:function(){return skOrders;},
-    returns:function(){return skReturns;},retCost:function(r,li){return skReturnLineCost(r,li);},cost:function(i){return skCogsLine(i);},khach:function(){return customers;},   /* [KM1] Trang chủ đọc số sẵn có trong máy */
+    returns:function(){return skReturns;},retCost:function(r,li){return skReturnLineCost(r,li);},cost:function(i){return skCogsLine(i);},khach:function(){return customers;},canPin:function(){return !!(skStaffList&&skStaffList.length)&&skRequirePin!==false;},   /* [KM1] Trang chủ đọc số sẵn có trong máy */
     cart:function(){return skCart;},
     totals:function(){return skCartTotals();},
     uid:function(){return (typeof UID!=='undefined')?UID:null;},
@@ -50515,17 +50515,34 @@ document.addEventListener('click',function(e){
 /* gõ chữ trên điện thoại: cất thanh nút dưới để khỏi đội lên trên bàn phím */
 var TAY=false; try{ TAY=window.matchMedia('(pointer:coarse)').matches; }catch(e){}
 function laO(x){ try{ return !!x&&((/^(TEXTAREA)$/.test(x.tagName))||(x.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|range|date|color)$/i.test(x.type||''))); }catch(e){ return false; } }
+/* bấm nút Trở về để cất bàn phím thì ô vẫn còn "đang chọn" ⇒ phải nhìn chiều cao màn hình mới biết bàn phím đã cất chưa, kẻo mất luôn thanh nút dưới */
+var CAO=0, RONG=0;
+function caoMan(){ var v=window.visualViewport; try{ return v&&v.height?v.height*(v.scale||1):0; }catch(e){ return 0; } }
+function xetGo(){
+  var h=caoMan(), w=window.innerWidth||0, f=laO(document.activeElement);
+  if(w!==RONG){ RONG=w; CAO=0; }
+  if(h>CAO) CAO=h;
+  document.body.classList.toggle('km-go', f&&(!h||h<CAO*0.82));
+}
 if(TAY){
-  document.addEventListener('focusin',function(e){ if(laO(e.target)) document.body.classList.add('km-go'); });
-  document.addEventListener('focusout',function(){ setTimeout(function(){ if(!laO(document.activeElement)) document.body.classList.remove('km-go'); },80); });
+  caoMan()&&xetGo();
+  document.addEventListener('focusin',function(){ setTimeout(xetGo,60); });
+  document.addEventListener('focusout',function(){ setTimeout(xetGo,80); });
+  try{ window.visualViewport.addEventListener('resize',xetGo); }catch(e){}
 }
 
 /* ───────── KHỞI ĐỘNG + NHỊP ───────── */
 function hoiNhanVien(u){                      /* chưa biết shop có danh sách nhân viên không ⇒ xem 1 lượt, chỉ để quyết có hiện tiền bán hay không */
   try{
-    if(nv()||lsG('km_pin_'+u)!=null||navigator.onLine===false) return;
+    var cu=lsG('km_pin_'+u);
+    if(nv()||cu==='1'||navigator.onLine===false) return;
     var f=M().fb; f.getDocs(f.query(f.collection(f.db,'users',u,'staff'),f.limit(1))).then(function(s){
-      if(lsG('km_pin_'+u)==null) lsS('km_pin_'+u,(s.docs&&s.docs.length)?'1':'0'); veHome();
+      var co=!!(s.docs&&s.docs.length);
+      if(!co||cu==null){ if(uid()===u&&lsG('km_pin_'+u)===cu) lsS('km_pin_'+u,co?'1':'0'); veHome(); return; }
+      /* máy này nhớ "không có mã PIN" mà nay shop đã có nhân viên (thêm ở máy khác): còn hỏi PIN thì cất số tiền bán */
+      return f.getDoc(f.doc(f.db,'users',u,'meta','shopSettings')).then(function(d){
+        if(!(d.exists()&&d.data().requirePin===false)&&uid()===u){ lsS('km_pin_'+u,'1'); veHome(); }
+      });
     }).catch(function(){});
   }catch(e){}
 }
@@ -50548,6 +50565,7 @@ function nhip(){
     if(u!==U){ U=u; BOOT=0; CONG_LUC=false; CHO=null; boY(); XEM='home'; lop(); if(u) hoiNhanVien(u); }
     if(!u) return;
     if(document.body.classList.contains('km-pos')!==posMo()) lop();
+    try{ if(C().canPin&&C().canPin()) lsS('km_pin_'+u,'1'); }catch(e){}      /* chủ vừa thêm nhân viên đầu tiên trên chính máy này */
     if(YDINH&&Date.now()-YDINH.t>180000) boY();
     veHome();
   }catch(e){ try{ console.warn('[km] nhịp',e); }catch(x){} }
