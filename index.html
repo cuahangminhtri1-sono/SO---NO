@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN99"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN100"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -28398,6 +28398,7 @@ try{
     sua('Thêm sản phẩm mới vào kho',function(a){ return a+'<div class="snai-tip">📋 <b>Có nhiều món?</b> Khỏi gõ từng món: trong Kho bấm <b>Thêm nhiều hàng</b>, chọn tệp Excel hoặc đọc cả danh sách.</div>'; });
     sua('Gửi link hóa đơn & xin chữ ký nhận hàng',function(a){ return a+'<div class="snai-warn">⚠️ Đây là hóa đơn bán hàng gửi cho khách xem, <b>không phải hóa đơn điện tử nộp cho thuế</b>.</div>'; });
     sua('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app',function(a){ return a+'<div class="snai-tip">💵 <b>Nói tiền cho gọn cũng được:</b> <i>hai lăm nghìn</i> là 25.000đ, <i>một triệu hai trăm</i> là 1.200.000đ. Riêng <i>1 triệu 50</i> có hai cách hiểu nên app hỏi lại: 1.050.000đ hay 1.500.000đ, bạn chọn đúng số rồi hãy ghi.</div>'; });
+    sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">🛒 <b>Nói nhiều món một câu:</b> <i>bán mười lon Tiger và hai chai dầu ăn cho anh Tư thiếu</i> là cả đơn ghi nợ anh Tư. <b>Kiểm kho:</b> <i>kiểm kho coca còn mười hai lon</i>. Nhìn lại số lượng trên thẻ rồi hãy bấm.</div>'; });
     sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Thêm nhiều hàng một lượt</b>: chọn tệp Excel, hoặc đọc / dán cả danh sách là hàng vào kho.</div>'; });
   })();
   TOURS['them-nhieu']={n:'Thêm nhiều hàng một lượt',e:'Thêm nhiều hàng một lượt (từ Excel, đọc hoặc dán danh sách)',g:'pos',st:[S_POS,S_TAB('kho','Kho'),
@@ -42852,6 +42853,7 @@ function readNum(T, i, ngu){
     }
     var s = scaleOf(t);
     if(s === 'muoi'){
+      if(t.o === 'mười' && got && lastTok !== 'scale') break;   /* [SN100] "gạo ST25 mười lon coca" */
       if(pend != null){ cur += pend * 10; pend = null; }
       else if(lastTok === 'dig'){ }
       else if(lastTok === 'scale' || !got){ cur += 10; }
@@ -43317,9 +43319,9 @@ function findProds(T, a, b, PI, opt){
       /* đoạn chỉ gồm số / đơn vị ⇒ không phải tên hàng (trừ tên hàng là số: "333" ngay sau đơn vị) */
       var content = q.some(function(x){ return x.t === 'w' && !isUnitQ(x); });
       if(!content){
-        if(!(L === 1 && q[0].t === 'num' && /^\d{3,}$/.test(q[0].o) && T[s - 1] && isUnitQ(T[s - 1]) && !(T[s + 1] && (scaleOf(T[s + 1]) || isCur(T[s + 1]))))) continue;
+        if(!(L === 1 && q[0].t === 'num' && /^\d{3,}$/.test(q[0].o) && T[s - 1] && isUnitQ(T[s - 1]) && !(T[s + 1] && ((scaleOf(T[s + 1]) && scaleOf(T[s + 1]) !== 'muoi') || isCur(T[s + 1]))))) continue;
       }
-      if(q[q.length - 1].t === 'num' && T[s + L] && (scaleOf(T[s + L]) || isCur(T[s + L]))) break;   /* "… 200k" là tiền */
+      if(q[q.length - 1].t === 'num' && T[s + L] && ((scaleOf(T[s + L]) && scaleOf(T[s + L]) !== 'muoi') || isCur(T[s + L]))) break;   /* "… 200k" là tiền */
       var allStop = !q.some(function(x){ return x.t === 'num' && x.n.length >= 3; }) && q.every(function(x){ return x.t !== 'w' || isStop(x) || isUnitQ(x); });
       var mien = allStop && L === 1 && opt.cu !== true && chuRieng(q[0]) && !keTen(T, s - 1, opt) && !keTen(T, s + 1, opt) && !(T[s - 1] && isHon(T[s - 1])) && (opt.cu !== 'sl' || (T[s - 1] && (T[s - 1].t === 'num' || isUnitQ(T[s - 1]))));   /* [SN23] tên hàng 1 chữ CÓ DẤU đứng riêng: "2 ký tỏi", "2 bịch đá", "3 gói muối" */
       if(mien) allStop = false;
@@ -43538,7 +43540,7 @@ function tailInfo(T, j, end, used, it){
       i++; continue;
     }
     if(t.t === 'num' && laNgaySo(T, i)){ i++; continue; }   /* [SN23] "ngày 25" là ngày */
-    var r2 = (t.t === 'num' || digitOf(t, false) != null || scaleOf(t) === 100 || t.n === 'chuc' || t.n === 'nua') ? readNum(T, i, 'sl') : null;
+    var r2 = (t.t === 'num' || digitOf(t, false) != null || scaleOf(t) === 100 || t.n === 'chuc' || t.n === 'nua' || (t.t === 'w' && (t.o === 'mười' || (!t.a && t.n === 'muoi' && T[i + 1] && (isUnitQ(T[i + 1]) || digitOf(T[i + 1], true) != null))))) ? readNum(T, i, 'sl') : null;   /* [SN100] mười */
     if(r2 && !r2.pct){
       var after = T[r2.j];
       if(r2.sc || r2.cur || (after && after.t === 'per')){
@@ -43679,7 +43681,14 @@ function parseClause(T, ctx, prev){
   var y = intentOf(s, { hoi: hoi });
   if(y === 'chivat' && T[0] && T[0].o === 'chi'){ var kc = pickCust(T, T.length, ctx, {}); if(kc && kc.s === 0 && kc.e >= 2 && / (no|tra|thieu|ghi|dong|chuyen|dua|gui|chiu|ck|gop|lay|mua) /.test(' ' + T.slice(kc.e).map(function(t){ return t.n; }).join(' ') + ' ')) y = intentOf(s.replace(/^ chi /, ' ch '), { hoi: hoi }); }   /* [SN99] chi hoa tra 50k = chị Hoa */
   var used = {};
-  var isQ = hoi || QW.test(s);
+  var isQ = hoi || QW.test(' ' + T.map(function(t, i){   /* [SN100] "dầu ăn", "sữa chua", "máy" là tên hàng, không phải đâu / chưa / mấy */
+    if(t.t !== 'w' || !/^(may|khong|chua|nao|sao|gi|dau|hong|ha|hen)$/.test(t.n)) return t.i;
+    if(t.a) return /^(mấy|không|chưa|nào|gì|đâu|hông|hả|hén|sao)$/.test(t.o) ? t.i : '_';
+    if(ACCM) return /^(chua|may|dau)$/.test(t.n) ? '_' : t.i;
+    var a = T[i + 1] ? T[i + 1].n : '', b = T[i - 1] ? T[i - 1].n : '';
+    if(t.n === 'dau' && /^(an|hao|goi|tam|xa|phong|nanh|xanh|den|do|lua|phu|hu|nhot|dua|me)$/.test(a)) return '_';
+    if(t.n === 'chua' && (/^(sua|tom|cu|ca|kim|nem|canh)$/.test(b) || a === 'cay')) return '_';
+    return t.i; }).join(' ') + ' ');
 
   /* ── [NK1] "thêm nhiều hàng một lượt", "nhập hàng từ excel" ⇒ mở bảng thêm nhiều hàng ── */
   if(!/ (khach|no|cong no) /.test(s) && !/ (xuat|tai|luu) (ra )?(file |tep )?excel /.test(s) && (/ (them|nhap|dua|bo|tao) (rat |that )?(nhieu|ca loat|hang loat) (hang|mon|san pham|sp|mat hang)( |$)/.test(s) || / (them|nhap|dua|tao) (hang|mon|san pham|sp|danh sach)( hang| mon)?( vao kho| vao)? (mot luot|1 luot|mot lan|1 lan|hang loat|(bang|tu) (file |tep )?(excel|danh sach))( |$)/.test(s) || / (them|nhap|dua) (danh sach|file|tep|excel)( hang| excel| san pham)*( vao kho| vao app| vao)? $/.test(s))){
@@ -44070,8 +44079,8 @@ function parse(raw, ctx){
     var r = parseClause(cl, ctx, prev);
     if(merged.length){
       var pv = merged[merged.length - 1];
-      var clNoVerb = !hasVerb(cl.filter(function(t){ return !(t.n === 'ghi' || t.n === 'no' || t.n === 'chiu'); }));
-      var traTien = pv.r.y === 'ban' && / (thu tien|tien mat|chuyen khoan|ck|ghi no|ghi so|no|khach dua|quet ma|qr|thanh toan) /.test(joinI(cl, 0, cl.length)) && !(r.ds && r.ds.length) && (!r.kh || r.keThua || (pv.r.kh && r.kh.ds[0].c === pv.r.kh.ds[0].c)) && !r.tien;
+      var clNoVerb = !hasVerb(cl.filter(function(t){ return !(t.n === 'ghi' || t.n === 'no' || t.n === 'chiu' || t.n === 'thieu'); }));   /* [SN100] "bán A và B thiếu": cả hai món đều ghi nợ */
+      var traTien = pv.r.y === 'ban' && / (thu tien|tien mat|chuyen khoan|ck|ghi no|ghi so|no|thieu|chiu|khach dua|quet ma|qr|thanh toan) /.test(joinI(cl, 0, cl.length)) && !(r.ds && r.ds.length) && (!r.kh || r.keThua || (pv.r.kh && r.kh.ds[0].c === pv.r.kh.ds[0].c)) && !r.tien;
       if((pv.r.y === 'ban' || pv.r.y === 'nhap' || pv.r.y === 'kiemkho' || pv.r.y === 'xuathuy') && (traTien || ((r.y === 'ban' || r.y === 'hoi_ton' || r.y === 'hoi_gia' || r.y === 'hoi_kh' || r.y === null || r.y === 'ghino' && (!r.kh || r.keThua) && !r.ten) && clNoVerb))){
         var all = pv.T.concat(cl);
         var r2 = parseClause(all, ctx, merged.length > 1 ? merged[merged.length - 2].r : null);
