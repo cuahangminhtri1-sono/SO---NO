@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-24-SN96"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN97"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -28387,7 +28387,7 @@ try{
       k:'them nhieu hang mot luot nhieu mon cung luc hang loat nhap hang tu excel tep file danh sach hang doc danh sach bang mieng dan danh sach dua hang vao kho nhanh chuyen tu app khac sang moi mo tiem vai tram mon',
       a:'<b class="snai-h">📋 Thêm nhiều hàng một lượt</b><b>👉 Dùng khi nào:</b> mới xài app, trong tiệm có cả trăm món, không muốn gõ từng món.<ol>'
        +'<li>Vào <b>Bán hàng</b> → <b>Kho</b> → bấm nút xanh <b>📋 Thêm nhiều hàng</b>.</li>'
-       +'<li>Chọn một cách:<ul><li><b>Chọn tệp Excel:</b> tệp danh sách hàng có sẵn trong máy, hoặc tệp tải từ app khác. App tự tìm cột tên, giá, tồn. Hàng có nhiều màu, nhiều cỡ thì app ghép màu, cỡ vào tên.</li>'
+       +'<li>Chọn một cách:<ul><li><b>Chọn tệp Excel:</b> tệp danh sách hàng có sẵn trong máy, hoặc tệp tải từ app khác. App tự tìm cột tên, giá, tồn. Hàng có nhiều màu, nhiều cỡ thì app ghép màu, cỡ vào tên. Trang có 2 bảng đặt cạnh nhau thì app đọc cả hai.</li>'
        +'<li><b>Đọc hoặc dán danh sách:</b> mỗi món một dòng, ví dụ <i>Mì Hảo Hảo 4.500 còn 60</i>. Muốn đọc thì chạm vào ô, bấm hình micro trên bàn phím.</li></ul></li>'
        +'<li>App cho <b>xem lại</b>. Món màu đỏ là chưa có giá, chạm vào để ghi. Món nào sai cũng chạm vào để sửa.</li>'
        +'<li>Bấm <b>Thêm … món vào kho</b>. Xong là bán được liền.</li></ol>'
@@ -51264,7 +51264,7 @@ function gon(s){ return String(s==null?'':s).normalize('NFC').replace(/[\u00a0\u
 /* số trong ô bảng: số thật giữ nguyên · "12.000" "12,000đ" ⇒ 12000 · "12k" ⇒ 12000 · trống / chữ ⇒ null */
 function soO(v){
   if(typeof v==='number') return isFinite(v)?v:null;
-  var s=gon(v).toLowerCase().replace(/\s/g,'').replace(/(vnđ|vnd|đồng|đ|₫)$/,'').replace(/\/.*$/,'').replace(/(vnđ|vnd|đồng|đ|₫)$/,''), m;
+  var s=gon(v).toLowerCase().replace(/\s/g,'').replace(/^[~≈]/,'').replace(/(vnđ|vnd|đồng|đ|₫)$/,'').replace(/\/.*$/,'').replace(/(vnđ|vnd|đồng|đ|₫)$/,''), m;
   if(!s) return null;
   if(/^-?\d+$/.test(s)) return +s;
   if(/^-?\d{1,3}([.,]\d{3})+$/.test(s)) return +s.replace(/[.,]/g,'');
@@ -51290,6 +51290,10 @@ function chuSo(s){
       else if(S===1000&&x.length===1&&!n&&!new RegExp('^\\s+(?:'+DVB+')(?!['+CH+'])','iu').test(ca.slice(cho+all.length))) v+=y*100;   /* mười hai ngàn năm = 12.500 */
       else du=' '+y+(n||''); }
     return d+v+'đ'+du; });
+  /* bàn phím nghe rồi ghi "4 nghìn 5" "4 nghìn 5 trăm" "1 triệu 2" ⇒ 4500, 1200000; còn "4 nghìn 5 gói" thì 5 là số gói */
+  s=s.replace(new RegExp('(\\d+)\\s*(nghìn|ngàn|triệu)\\s+(\\d)(\\s*trăm)?(?=$|[\\s,;.đ])(?![.,]\\d)(?!\\s*(?:'+DVB+'|up)(?!['+CH+']))','giu'),function(a,n,b,d,t){ return /^tr/i.test(b)?(+n*1e6+ +d*1e5)+'đ':(+n*1000+ +d*100)+'đ'; });
+  /* còn hai mươi lon ⇒ còn 20 lon */
+  s=s.replace(new RegExp('(^|[\\s,;])(còn\\s*lại|còn|tồn\\s*kho|tồn|số\\s*lượng|có\\s*sẵn)\\s+((?:'+W+'\\s+)*'+W+')(?=$|[\\s,;.])','giu'),function(a,d,k,w){ return d+k+' '+nho(w.trim().toLowerCase().split(/\s+/)); });
   return s.replace(/(\d+(?:[.,]\d+)?)\s*(nghìn|ngàn|k|triệu|tr)\s+rưỡi/giu,function(a,n,b){ return Math.round((+n.replace(',','.')+.5)*(/^tr/i.test(b)?1e6:1000))+'đ'; });
 }
 
@@ -51322,7 +51326,10 @@ function docDong(goc){                                                    /* 1 d
       if(!x&&t&&!con.replace(t[0],'').trim()) ten='';
       moi(ten); if(ds.length===1){ var t3=RT.exec(' '+truoc); if(t3&&tenSach((' '+truoc).replace(t3[0],' '))){ x.ton=soT(t3[1]); x.dv=(t3[2]||'').toLowerCase(); x.ten=tenSach((' '+truoc).replace(t3[0],' ')); } }
     }
-    if(dv&&!x.dv) x.dv=dv.toLowerCase();
+    if(!nhan&&x.gia!=null&&x.dv&&dv&&dv.toLowerCase()!==x.dv&&x.gc) continue;                          /* 4.500đ/gói, 110.000đ/thùng: giữ giá đơn vị nhỏ ghi trước */
+    if(!nhan&&x.gia===v&&x.von==null&&x.g0){ x.ten+=' '+x.g0; x.g0=''; continue; }                       /* thẻ cào 100k 100.000: 100k là tên */
+    if(dv&&!x.dv){ x.dv=dv.toLowerCase(); x.gc=1; }
+    if(!nhan&&x.gia==null&&!dv&&/k$/i.test(m[2]||'')) x.g0=m[2];
     if(laVon) x.von=v; else if(nhan) { x.gia=v; x.chac=1; } else if(x.gia==null) x.gia=v; else if(x.von==null){ if(!x.chac&&v>x.gia){ x.von=x.gia; x.gia=v; } else x.von=v; }
   }
   var r=s.slice(cuoi);
@@ -51330,7 +51337,7 @@ function docDong(goc){                                                    /* 1 d
     var t5=/^(.*[^\d\s.,].*?)[\s,;:=\-–—]+(\d{1,3}(?:[.,]\d)?)\s*$/u.exec(y); x.ten=tenSach(y); if(t5){ x.duoi=soT(t5[2]); x.tenD=tenSach(t5[1]); } }
   else{
     var t6=RT.exec(' '+r); if(t6){ x.ton=soT(t6[1]); if(t6[2]&&!x.dv) x.dv=t6[2].toLowerCase(); r=(' '+r).replace(t6[0],' '); }
-    else{ var t7=new RegExp('^[\\s,;x×\\-]*(\\d{1,5}(?:[.,]\\d{1,2})?)\\s?('+DVB+')?[\\s,;.]*$','iu').exec(r); if(t7&&x.ton==null){ x.ton=soT(t7[1]); if(t7[2]&&!x.dv) x.dv=t7[2].toLowerCase(); r=''; } }
+    else{ var t7=new RegExp('^[\\s,;x×\\-]*(\\d{1,5}(?:[.,]\\d{1,2})?)[\\s,;]*('+DVB+')?[\\s,;.]*$','iu').exec(r); if(t7&&x.ton==null){ x.ton=soT(t7[1]); if(t7[2]&&!x.dv) x.dv=t7[2].toLowerCase(); r=''; } }
     r=tenSach(r.replace(/\s\.\s*$/,'')); if(/[a-zà-ỹđ]{2}/iu.test(r)){ if(!x.ten) x.ten=r; else x.ten+=' '+r; }
   }
   ds.forEach(function(z){ z.ten=tra(z.ten); if(z.tenD) z.tenD=tra(z.tenD); });
@@ -51340,6 +51347,8 @@ function tra(s){ return String(s||'').replace(/[\uE000-\uE009]/g,function(c){ re
 function docChu(txt){
   var L=String(txt||'').split(/\r?\n/), tab=L.filter(function(l){ return l.indexOf('\t')>=0; });
   if(tab.length>=2&&tab.length>=L.filter(function(l){ return l.trim(); }).length*0.6) return docBang(L.map(function(l){ return l.split('\t'); }));   /* chép từ bảng tính dán vào */
+  var co=L.filter(function(l){ return l.trim(); }), tt=co.map(function(l){ var q=/^\s*(\d{1,4})[\s.)]+\S/.exec(l); return q?+q[1]:-1; });          /* 1 Mì tôm · 2 Mì gà · 3 Mì bò: số thứ tự, không phải tên */
+  if(co.length>=3&&tt.every(function(v,k){ return v>0&&(!k||v===tt[k-1]+1); })) L=co.map(function(l){ return l.replace(/^\s*\d{1,4}[\s.)]+/,''); });
   var ds=[]; L.forEach(function(l){ docDong(l).forEach(function(x){ ds.push(x); }); });
   /* cả danh sách ghi giá tắt ở cuối dòng ("mì hảo hảo 4") ⇒ số cuối là giá; lẻ tẻ một hai dòng thì coi là tên hàng */
   var tr=ds.filter(function(x){ return x.duoi!==''&&x.duoi!=null; }), kg=ds.filter(function(x){ return x.gia==null; });
@@ -51352,7 +51361,7 @@ var COT={
   ten:['ten hang hoa dich vu','ten hang hoa','ten san pham','ten mat hang','ten hang','ten sp','ten mon','ten vat tu','ten hh','mat hang','san pham','hang hoa','dien giai','product name','item name','ten','name','mon'],
   gia:['gia ban le','gia ban','don gia ban','gia le','gia niem yet','ban le','don gia','selling price','gia','price'],
   von:['gia von','gia nhap','don gia nhap','gia mua','gia goc','don gia von','gia von khoi tao','von','cost'],
-  ton:['ton kho hien tai','so luong ton kho','so luong ton','ton kho','ton hien tai','ton cuoi','ton thuc te','ton dau','ton kho ban dau','ton dau ky','so luong','sl ton','ton','sl','con lai','stock','quantity'],
+  ton:['ton kho hien tai','so luong ton kho','so luong ton','ton kho','ton hien tai','ton cuoi ky','ton cuoi','ton thuc te','ton dau','ton kho ban dau','so luong','sl ton','ton','sl','con lai','stock','quantity'],
   dv:['don vi tinh','dvt','don vi goc','don vi co ban','don vi','unit'],
   ma:['ma vach','barcode','bar code'],
   sku:['ma hang hoa','ma hang','ma san pham','ma sp','sku','ma hh','ma vat tu','ma'],
@@ -51391,6 +51400,10 @@ function docBang(R,cot){
     var k2=khopCot(H2.map(dauCot)); if(k2.ten!=null&&k2.gia!=null){ if(!cot) tim=k2; H=H2; h++; } }
   var than=R.slice(h+1).filter(function(x){ return x.some(function(v){ return gon(v); }); }), c=cot||(h>=0?tim:doanCot(than)); if(!c||c.ten==null) return {ds:[],cot:null};
   function o(x,k){ return c[k]==null||c[k]<0?'':x[c[k]]; }
+  function maV(v){ var m=maS(v).replace(/\s/g,''); return m.length<3||!/\d/.test(m)||/^0+$/.test(m)||/^\d+([.,]\d+)?e\+?\d+$/i.test(m)?'':m; }   /* "0", "-", "không", "8.93E+12" không phải mã vạch: nhận vào thì mấy món khác nhau bị coi là trùng */
+  function tonS(v,it){ var n=soO(v), m; if(n!=null) return n; m=/^(?:còn|tồn|~|≈)?\s*(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*([a-zà-ỹđ]{1,12})?\.?$/iu.exec(gon(v)); if(!m) return null; if(m[2]&&!it.dv) it.dv=m[2].toLowerCase(); return soT(m[1]); }
+  /* 2 bảng đặt cạnh nhau trong một trang: đọc tiếp bảng bên phải */
+  if(h>=0&&c.gia!=null){ var tT=dauCot(H[c.ten]), tG=dauCot(H[c.gia]), goc0=than; if(tT) for(i=c.ten+1;i<H.length;i++) if(dauCot(H[i])===tT&&dauCot(H[c.gia+i-c.ten])===tG) than=than.concat(goc0.map(function(x){ return x.slice(i-c.ten); }).filter(function(x){ return gon(x[c.ten]); })); }
   function maS(v){ if(typeof v==='number') return v>0?String(Math.round(v)):''; return gon(v).replace(/^'/,''); }
   function thuoc(x){                                                       /* áo thun MÀU:Đỏ|SIZE:M ⇒ "Đỏ M": kẻo mấy cỡ trùng một tên */
     var a=[], t=gon(o(x,'tt')); if(t.indexOf(':')>0) t.split('|').forEach(function(q){ a.push(gon(q.slice(q.indexOf(':')+1))); });
@@ -51398,11 +51411,12 @@ function docBang(R,cot){
   var ds=[], theoMa={}, dvi=[], cha=null, trong=0;
   than.forEach(function(x){
     var ten=gon(o(x,'ten')), th=thuoc(x);
+    if(ten&&h>=0&&dauCot(ten)===dauCot(H[c.ten])) return;                /* tiêu đề lặp lại ở đầu trang sau */
     if(!ten&&cha&&th.length){ ten=cha.ten; if(!gon(o(x,'dv'))&&c.dv!=null) x[c.dv]=cha.dv; if(!gon(o(x,'nhom'))&&c.nhom!=null) x[c.nhom]=cha.nhom; } else if(ten) cha={ten:ten,dv:o(x,'dv'),nhom:o(x,'nhom')};
     if(!ten&&soO(o(x,'gia'))>0&&!x.some(function(v){ return /^(tổng|cộng)/i.test(gon(v)); })) trong++;
     if(!ten||/^(tổng|tổng cộng|cộng|total|a|b)\b\s*:?$/i.test(ten)||/^\d{1,2}$/.test(ten)) return;
     th=th.filter(function(g){ return (' '+kdTen(ten)+' ').indexOf(' '+kdTen(g)+' ')<0; }); if(th.length) ten+=' '+th.join(' ');
-    var it={ten:ten,gia:soO(o(x,'gia')),von:soO(o(x,'von')),ton:soO(o(x,'ton')),dv:gon(o(x,'dv')),ma:maS(o(x,'ma')),sku:maS(o(x,'sku')),nhom:gon(o(x,'nhom')).split('>>')[0].trim(),min:soO(o(x,'min')),units:[]};
+    var it={ten:ten,gia:soO(o(x,'gia')),von:soO(o(x,'von')),ton:null,dv:gon(o(x,'dv')),ma:maV(o(x,'ma')),sku:maS(o(x,'sku')),nhom:gon(o(x,'nhom')).split('>>')[0].trim(),min:soO(o(x,'min')),units:[]}; it.ton=tonS(o(x,'ton'),it);
     if(gon(o(x,'goc'))&&soO(o(x,'qd'))>1){ dvi.push([maS(o(x,'goc')),it,soO(o(x,'qd'))]); return; }      /* dòng thùng / lốc của món đã có dòng gốc */
     ds.push(it); if(it.sku&&!theoMa[it.sku]) theoMa[it.sku]=it;
   });
