@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN107"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN108"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -28407,6 +28407,8 @@ try{
     sua('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app',function(a){ return a+'<div class="snai-tip">🔁 <b>Tiền đi ngược:</b> <i>mình nợ cô Bảy 50 nghìn</i> là nợ của cô Bảy giảm 50.000đ. <i>Thối lại cô Bảy 50 nghìn</i> thì AI không ghi vào sổ nợ. <i>Cô Bảy đặt cọc 200 nghìn</i> là khách đưa tiền trước. <b>Quỹ ca:</b> <i>thu 50 nghìn tiền ve chai</i>, <i>rút két 500 nghìn</i>.</div>'; });
     sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">📥 <b>Nhập hàng, kiểm kho cho lẹ:</b> <i>nhập 10 thùng Tiger của Hùng Phát giá 380 nghìn nợ lại</i>, <i>Hùng Phát giao 10 thùng Tiger</i>, <i>nhập một tạ gạo ST25 hết 1 triệu 2</i>. <b>Kiểm kho:</b> <i>kiểm kho Tiger còn 3 thùng 5 lon, Coca còn 20</i>, <i>kiểm kho Tiger hết</i>. <b>Bể, nhà dùng:</b> <i>trứng gà bể 3 quả</i>, <i>nhà ăn 5 gói mì Hảo Hảo</i> thì app trừ kho, không tính là bán. <b>Món chưa có trong Kho</b> thì thẻ sẽ nhắc là chưa tính, bạn thêm món đó vào Kho trước.</div>'; });
     sua('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app',function(a){ return a+'<div class="snai-tip">🚚 <b>Trả tiền nhà cung cấp:</b> <i>trả Hùng Phát 2 triệu</i>, <i>trả tiền hàng Hùng Phát 500 nghìn</i>. Nói <i>mai trả</i> hay <i>chưa trả</i> thì AI chưa ghi gì. Tên nhà cung cấp phải có sẵn trong app thì AI mới nhận ra.</div>'; });
+    sua('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app',function(a){ return a+'<div class="snai-tip">📇 <b>Sửa thông tin khách:</b> <i>số của cô Bảy là 0912 345 678</i>, <i>địa chỉ cô Bảy là 12 Lê Lợi, phường 3</i>. <b>Sửa số nợ:</b> <i>sửa nợ cô Bảy thành 500 nghìn</i> thì AI tự tính phần chênh lệch. Lỡ ghi nhầm thì nói <i>hoàn tác</i>.</div>'; });
+    sua('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app',function(a){ return a+'<div class="snai-tip">💸 <b>Tiền chi, tiền két:</b> <i>trả tiền điện 300 nghìn</i>, <i>trả lương cho Lan 3 triệu</i>, <i>mua đá 50 nghìn</i> là tiền chi của tiệm. <i>Bỏ vào két 1 triệu</i>, <i>lấy 100 nghìn trong két đi chợ</i>, <i>đưa chủ 2 triệu</i> là ghi vào Quỹ ca.</div>'; });
     sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Thêm nhiều hàng một lượt</b>: chọn tệp Excel, hoặc đọc / dán cả danh sách là hàng vào kho.</div>'; });
   })();
   TOURS['them-nhieu']={n:'Thêm nhiều hàng một lượt',e:'Thêm nhiều hàng một lượt (từ Excel, đọc hoặc dán danh sách)',g:'pos',st:[S_POS,S_TAB('kho','Kho'),
@@ -43706,6 +43708,90 @@ function monLa(T, PI){
   }
   return O;
 }
+/* ── [SN108] sửa thông tin khách, tiền két, tiền chi, sửa nợ, khách trả hàng ── */
+/* "0912 345 678", "0912.345.678", "không chín một hai…" ⇒ một số điện thoại liền */
+var SO_DOC = { 'không':0,'khong':0,'một':1,'mốt':1,'mot':1,'hai':2,'ba':3,'bốn':4,'bon':4,'tư':4,'năm':5,'nam':5,'lăm':5,'sáu':6,'sau':6,'bảy':7,'bẩy':7,'bay':7,'tám':8,'tam':8,'chín':9,'chin':9 };
+function ghepSo(raw){
+  var x = String(raw == null ? '' : raw); try{ x = x.normalize('NFC'); }catch(e){}
+  x = x.replace(/(^|[^\d.,])((?:\+?84|0)[ .\-]?\d{1,4}(?:[ .\-]\d{2,4}){1,4})(?![\d]|[.,]\d)/g, function(a, t, b){ var d = b.replace(/\D/g, ''); if(/^84\d{9}$/.test(d)) d = '0' + d.slice(2); return /^0\d{9}$/.test(d) ? t + d : a; });
+  var W = x.split(/(\s+)/), i, j;
+  for(i = 0; i < W.length; i += 2){
+    if(SO_DOC[W[i].toLowerCase()] !== 0) continue;
+    var d = '', k = i; for(j = i; j < W.length && d.length < 10; j += 2){ var w = W[j].toLowerCase().replace(/[,.]+$/, ''), v = SO_DOC[w]; if(v == null && /^\d$/.test(w)) v = w; if(v == null) break; d += v; k = j; }
+    if(d.length === 10) W.splice(i, k - i + 1, d);
+  }
+  return W.join('');
+}
+function ghiChuBoTien(T, mo, tu){ return cap1(rawOf(T.filter(function(t, z){ return t.t !== 'sep' && z >= (tu || 0) && !(mo && z >= mo.i && z < mo.j); }))); }
+function sauKhach(r, T, s, ctx, prev){
+  var y = r.y, raw = String(r.raw || ''), D = r.ds || [], n = T.length, k, m, K = r.kh || null, acc = ACCM;
+  var co = function(re){ return re.test(' ' + raw.toLowerCase() + ' '); };
+  /* ── thông tin khách ── */
+  if(/^(hoi_kh|ghino_hoi|tien_kh|suakhach|ghino|thuno|hoi_ton)$/.test(y || '') || !y || (y === 'chivat' && /^ chi /.test(s) && (phoneOf(T, 0, n) || / (doi|chuyen|don) nha (ve|qua|sang) | dia chi /.test(s)))){
+    if(!K) K = pickCust(T, n, ctx, {});
+    if(K && !r.keThua){
+      var ph = phoneOf(T, 0, n), cn = -1;
+      if(ph && !/^(ghino|thuno|suakhach)$/.test(y || '') && (/ (so|sdt|dt|dien thoai|phone|zalo|doi|moi|cap nhat|them|luu) /.test(s) || T.every(function(t, z){ return t.t === 'sep' || (z >= K.s && z < K.e) || (z >= ph.s && z < ph.e); }))) return { raw: r.raw, y: 'suakhach', kh: K, sdt: ph.v };
+      for(k = 0; k < n - 1; k++) if(T[k].n === 'dia' && T[k + 1].n === 'chi' && (!T[k].a || T[k].o === 'địa') && (!T[k + 1].a || T[k + 1].o === 'chỉ')) cn = k;
+      var tu = -1;
+      if(cn >= 0){ tu = Math.max(K.e, cn + 2); for(k = tu; k < n; k++) if(T[k].n === 'la' && (!T[k].a || T[k].o === 'là')){ tu = k; break; } }
+      else for(k = K.e; k < n - 2; k++) if(T[k + 1].o.replace('nha', 'nhà') === 'nhà' && /^(dời|chuyển|dọn)$/.test(T[k].o) || (!acc && /^(doi|chuyen|don)$/.test(T[k].n) && T[k + 1].n === 'nha')){ if(/^(ve|qua|sang|toi|den|o|len|xuong|ra|vo|vao)$/.test(T[k + 2].n)){ tu = k + 2; break; } }
+      if(tu >= 0 && !r.dc && !(y === 'ghino' && / (no|thieu) /.test(s))){
+        while(tu < n && (T[tu].t === 'sep' || T[tu].t === 'eq' || /^(la|o|ve|qua|thanh|sang|moi|toi|den|len|xuong|ra|vo|vao)$/.test(T[tu].n) && !(T[tu].a && /^(ổ|vỏ|tối|đen|xưởng|mồi)$/.test(T[tu].o)))) tu++;
+        var X = T.slice(tu).filter(function(t){ return t.t !== 'sep'; });
+        if(X.length && !/^(dau|gi|nao|sao|chua|khong|ha)$/.test(X[0].n)) return { raw: r.raw, y: 'suakhach', kh: K, dc: cap1(rawOf(X)), sdt: r.sdt || '' };
+      }
+    }
+  }
+  /* ── tiền trong két, nộp chủ ── */
+  if(!r.kh || r.keThua || y === 'ghino' || y === 'thuno'){
+    var mo = moneyNear(T, 0, n), KET = acc ? co(/ (két|quỹ|quĩ|ngăn kéo|hộc tiền|tủ tiền)[ ,.]/) : / (ket|quy|ngan keo|hoc tien|tu tien) /.test(s), chi = function(loai, gc){ return { raw: r.raw, y: 'chivat', loai: loai, tien: mo ? mo.m.v : null, tienHai: mo && mo.m.hai || 0, ghichu: gc || '' }; };
+    if(!/^(moca|chotca|chivat|hoantac|ban|nhap|kiemkho|xuathuy)$/.test(y || '') && !QW.test(s.replace(/ (sua|dau) /g, ' '))){
+      if(mo && KET && !r.kh){
+        if(/^ (minh |toi |em )?(vua |moi )?(lay|rut)( bot| ra| them)?( tien)? /.test(s) && (acc ? co(/ (lấy|rút) /) : 1)){ var iK = -1; for(k = 0; k < n; k++) if(/^(ket|quy|keo|tien|tu)$/.test(T[k].n) && (k === n - 1 || T[k].n !== 'tien')) iK = k; var gc = iK >= 0 ? ghiChuBoTien(T, mo, iK + 1).replace(/^(để|de|ra|đi ra)\s+(?=\S)/i, '') : ''; return chi(gc.length > 1 ? 'expense' : 'payout', cap1(gc) || 'Rút tiền trong két'); }
+        if(/^ (minh |toi |em )?(vua |moi )?(bo|them|nap|de|cho|dua|cat)( them| lai)? /.test(s) && / (vao|vo|trong) /.test(s)) return chi('payin', '');
+        if(/^ (them|nap) (tien )?(quy|ket) /.test(s)) return chi('payin', '');
+      }
+      if(mo && /^ (minh |toi |em )?(vua |moi )?(dua|nop|gui|giao|chuyen)( lai| ve)?( tien)?( cho| ve)? chu( shop| tiem| quan)? (\d|[a-z]+ (nghin|ngan|tram|trieu|chuc|k) |tram |trieu )/.test(s + ' ') && (!acc || co(/ chủ /))) return chi('payout', '');
+      /* tiền chi của tiệm: điện, nước, thuê nhà, lương, xăng… không phải nợ của khách */
+      if(mo && mo.m.v > 0 && !r.kh && !r.themKh && !D.some(function(d){ return d.e - d.s > 1; })){
+        var CHI = / (tien )?(dien|nuoc|dien nuoc|thue nha|thue mat bang|nha|mat bang|rac|mang|wifi|internet|luong|cong|boc vac|boc xep|xang|xe|gui xe|ship|van chuyen|an trua|an sang|an toi|com|com trua|ca phe|cafe|via he|phi|thue|sua xe|sua may|sua dien) /;
+        var co1 = /^ (minh |toi |em )?(vua |moi )?(tra|dong|nop|thanh toan|phat|ung|mua|do|an|uong|sua|thay|gui|thue|bom) /.exec(s);
+        if(co1 && (/^(dong|phat|ung)$/.test(co1[3]) && / (dong|phat|ung)( truoc)? (tien|luong|hui|phi|thue|hoc) /.test(s) || (/^(tra|dong|nop|thanh toan|phat|ung|gui|sua|thay|thue)$/.test(co1[3]) && CHI.test(s) && !(acc && co(/ (thuế|công ty|thuốc) /) && !co(/ (tiền|nộp|đóng) /))) || (co1[3] === 'do' && / do (xang|dau) /.test(s)) || (/^(an|uong)$/.test(co1[3]) && !acc | (/^(an|uong)$/.test(co1[3]) && co(/^\s*(mình |tôi |em )?(vừa |mới )?(ăn|uống) /))) || (co1[3] === 'mua' && !D.length && y === 'ghino' && !r.ten && !r.khMoi && (r.ghichu || '').length > 1)) && !nccTrong(s, ctx) && !/ (no|thieu|chiu|ghi so) /.test(s)) return chi('expense', ghiChuBoTien(T, mo));
+      }
+    }
+  }
+  if(/^(ghino_hoi|tien_kh)$/.test(y || '') && /^ (sua|doi)( lai)? \d.* (thanh|con) \d/.test(s)) return { raw: r.raw, y: null };
+  if(y === 'nhacno' && !K && acc && co(/ đổi /) && !co(/ (đòi|nhắc) /)) return { raw: r.raw, y: null };   /* "đổi tiền lẻ" */
+  if(y === 'thuno' && K && r.tien > 0 && !/ (tra|thu|gop) /.test(s) && (acc ? co(/ (mượn|vay) /) : / (muon|vay) /.test(s))){ r.y = 'ghino'; r.ck = false; return r; }   /* "cô Bảy mượn 200k đóng tiền điện" */
+  if(y === 'thuno' && K && r.tien > 0 && /^ (minh |toi )?(tra|ung|phat)( cho)? /.test(s) && / (tien cong|tien luong|luong|tien ship|tien xe|tien cho hang) /.test(s)){ var m9 = moneyNear(T, 0, n); return { raw: r.raw, y: 'chivat', loai: 'expense', tien: r.tien, ghichu: ghiChuBoTien(T, m9) }; }
+  if(y === 'ghino' && K && ((acc ? co(/ (không|hông|hổng|ko) (còn |có )?(nợ|thiếu) /) : / (khong|hong|ko) (con |co )?(no|thieu) /.test(s)) || (!r.tien && / het no /.test(s)))) return { raw: r.raw, y: 'hoi_kh', kh: K, chuaGhi: r.tien ? 'khong' : '' };
+  /* ── ghi nhầm, sửa số nợ ── */
+  if(/^(ghino|thuno|ghino_hoi|tien_kh)$/.test(y || '')){
+    if(/ (ghi|nhap|bam|noi) (nham|lon|lam|sai) /.test(s) && (acc ? co(/ (ghi|nhập|bấm|nói) (nhầm|lộn|lầm|sai) /) : 1) && !/ (khong|chua) (ghi )?nham /.test(s)) return K ? { raw: r.raw, y: 'hoi_kh', kh: K, chuaGhi: 'nham', tienHen: r.tien || 0 } : { raw: r.raw, y: /^ (minh |toi |em )?(vua |moi |bi )?(ghi|nhap|bam|noi) (nham|lon|lam|sai)( roi| nua roi| \d.*| mat roi)? $/.test(s) ? 'hoantac' : null };
+    if(/ (khoan|dong|so|phieu)( no| tra)? (vua|moi) (ghi|roi|nhap) /.test(s) && /^ (xoa|bo|huy|go) /.test(s)) return { raw: r.raw, y: 'hoantac' };
+    if(K && !(r.tien > 0) && y === 'ghino' && /^ (sua|chinh|doi)( lai)?( so| tien)? no /.test(s) && (!acc || co(/ (sửa|chỉnh|đổi) /))) return { raw: r.raw, y: 'hoi_kh', kh: K, chuaGhi: 'suano' };
+    if(K && r.tien > 0){
+      var no0 = Math.round(Number(K.ds[0].c.debt) || 0);
+      if(/ (sua|doi|chinh|dat|cap nhat)( lai)?( so| tien)? no /.test(s) && / (thanh|con|la|lai|xuong|len) /.test(s) && (!acc || co(/ (sửa|đổi|chỉnh|đặt|cập nhật) /))){
+        var le = Math.round(r.tien) - no0; if(!le) return { raw: r.raw, y: 'hoi_kh', kh: K };
+        return le > 0 ? { raw: r.raw, y: 'ghino', kh: K, tien: le, ghichu: 'sửa nợ thành ' + Math.round(r.tien).toLocaleString('vi-VN') + 'đ', suaNo: Math.round(r.tien) } : { raw: r.raw, y: 'thuno', kh: K, tien: -le, botNo: 1, ghichu: 'sửa nợ thành ' + Math.round(r.tien).toLocaleString('vi-VN') + 'đ', suaNo: Math.round(r.tien) };
+      }
+      if(y === 'ghino' && no0 > 0 && !prev && / (tong cong|tat ca|tong no|tong) /.test(s) && !/^ (tao|them) /.test(s) && !/ (mua|lay|ban|them|tra|dua|muon|tien) /.test(s) && !r.keThua) return { raw: r.raw, y: 'hoi_kh', kh: K, chuaGhi: 'tong', tienHen: r.tien };
+    }
+    if(y === 'thuno' && K && !(r.tien > 0) && /^ nhan /.test(s) && (!acc || co(/ nhắn /))) return { raw: r.raw, y: 'nhacno', kh: K };
+  }
+  /* ── khách đổi, trả hàng ── */
+  if((y === 'hoi_kh' || !y) && !D.length && /^ (minh |toi )?(nhan lai|thu lai|thu hoi) /.test(s) && (!acc || co(/ (nhận lại|thu lại|thu hồi) /)) && ctx._pi && ctx._pi.P.length && findProds(T, 0, n, ctx._pi, {}).length) return { raw: r.raw, y: 'trahang', kh: K, ds: [] };
+  if((y === 'ban' || y === 'hoi_ton' || y === 'ghino') && D.length){
+    if((y === 'ban' || (y === 'hoi_ton' && K)) && (acc ? co(/ (không|hông|hổng|khỏi|ko|đừng) (lấy|mua|bán|ghi) /) : / (khong|hong|khoi|ko|dung) (lay|mua|ban|ghi) /.test(s))) return K ? { raw: r.raw, y: 'hoi_kh', kh: K, chuaGhi: 'khong' } : { raw: r.raw, y: 'hoi_ton', ds: D };
+    if((/^ (minh |toi )?(nhan lai|thu lai|thu hoi|lay lai) /.test(s) && (!acc || co(/ (nhận lại|thu lại|thu hồi|lấy lại) /))) || (y !== 'ghino' && (acc ? co(/ đổi /) : / doi (\d|mot |hai |ba )/.test(s)) && !/ doi (gia|ten|tien|don|ca|so) /.test(s) && !/ ra (lon|goi|chai|hop|le|cai|bich) /.test(s))) return { raw: r.raw, y: 'trahang', kh: K, ds: D, doiHang: / doi /.test(s) ? 1 : 0 };
+  }
+  /* ── đơn hàng, sửa món trong kho ── */
+  if((!y || y === 'hoi_kh') && (/^ (in|xem|mo|coi|gui)( lai)? (hoa don|don hang|don|bill)( ban)?( hang)?( vua roi| cuoi| cuoi cung| gan nhat| hom nay| hom qua| cua .*| cho .*)? $/.test(s) || /^ don( hang)?( cua .*)? (hom nay|hom qua|vua roi|gan nhat) $/.test(s) || (/^ (huy|xoa|sua) (hoa don|don) /.test(s) && !/ (vua roi|moi ban) /.test(s)))) return { raw: r.raw, y: 'mo', man: 'don hang' };
+  if((y === 'suakhach' && !r.kh && / doi ten | sua ten /.test(s) || (y === 'hoi_ton' && /^ (xoa|bo) (san pham|sp|mat hang|mon hang|mon) /.test(s))) && ctx._pi && ctx._pi.P.length && findProds(T, 0, n, ctx._pi, {}).length) return { raw: r.raw, y: 'mo', man: 'kho' };
+  return r;
+}
 function docMenhDe(T, ctx, prev){
   var x = ctx && !ctx._nccSan ? catNcc(T, ctx) : null; if(!x) return chanPhieuRong(sauDoc(parseClause0(T, ctx, prev), T, ctx, prev), T);
   ctx._nccSan = x.nc;
@@ -43724,6 +43810,7 @@ function giaoHang(T, ctx, prev){
 }
 function sauDoc(r, T, ctx, prev){
   if(!r) return r;
+  { var sS = ' ' + T.filter(function(t){ return t.t !== 'sep'; }).map(function(t){ return t.n; }).join(' ') + ' ', rS = sauKhach(r, T, sS, ctx, prev); if(rS !== r) return rS; }
   if((ctx.ncc || []).length && !(r.y === 'nhap')){ var gh = giaoHang(T, ctx, prev); if(gh) return gh; if(r.y === 'ban' && !r.kh && (r.ds || []).length){ var mn = T.findIndex(function(t){ return t.t !== 'sep'; }), tm = T[mn]; if(tm && /^(mua|lay)$/.test(tm.n) && nccTrong(chuNgoai(T, r.ds), ctx)){ var kN = mn + 1; if(T[kN] && T[kN].n === 'hang') kN++; var TN = [chuTok('nhập')].concat(T.slice(kN)), rN = parseClause0(TN, ctx, prev); if(rN && rN.y === 'nhap' && (rN.ds || []).length){ rN = sauKho(rN, TN, ' ' + TN.filter(function(t){ return t.t !== 'sep'; }).map(function(t){ return t.n; }).join(' ') + ' ', ctx); rN.raw = T.map(function(t){ return t.o; }).join(' '); return rN; } } } }
   { var sK = ' ' + T.filter(function(t){ return t.t !== 'sep'; }).map(function(t){ return t.n; }).join(' ') + ' '; var rK = sauKho(r, T, sK, ctx); if(rK !== r) return rK; }
   var raw = String(r.raw || ''), s = ' ' + T.filter(function(t){ return t.t !== 'sep'; }).map(function(t){ return t.n; }).join(' ') + ' ', y = r.y, m;
@@ -44571,6 +44658,7 @@ function tachLien(cl, ctx, sau){
 }
 function tachMot(cl, ctx){ return cl.length < 6 ? [cl] : (tachTraTruoc(cl, ctx) || [cl]); }
 function parse(raw, ctx){
+  raw = ghepSo(raw);   /* [SN108] */
   var T = tokenize(raw);
   ACCM = T.some(function(t){ return t.a; });
   ctx = prep(ctx);
@@ -44595,6 +44683,7 @@ function parse(raw, ctx){
         if(r.y === 'tien_kh' || r.y === 'hoi_kh'){ r.y = pv.r.y; }
       }
     }
+    if(merged.length && merged[merged.length - 1].r.dc && /^(suakhach|themkhach|ghino)$/.test(merged[merged.length - 1].r.y || '') && /^ (phuong|quan|xa|huyen|ap|khom|khu|duong|hem|ngo|ngach|tinh|tp|thanh pho|thi xa|thi tran|to \d|xom|thon|chung cu|p\.? ?\d|q\.? ?\d) /.test(joinI(cl, 0, cl.length)) && !hasVerb(cl)){ merged[merged.length - 1].r.dc += ', ' + rawOf(cl.filter(function(t){ return t.t !== 'sep'; })); continue; }   /* [SN108] địa chỉ có dấu phẩy */
     if((r.y === 'thuno' || r.y === 'ghino_hoi') && !r.kh && !r.ten && r.tien > 0 && merged.length && /^ (da )?(tra|dua) /.test(joinI(cl, 0, cl.length))){ var pK = merged[merged.length - 1].r; if((pK.y === 'ghino' || (pK.y === 'ban' && pK.tt === 'debt')) && pK.kh){ r.y = 'thuno'; r.kh = pK.kh; r.keThua = 1; } }   /* [SN103] "anh Tư nợ 200k, trả trước 50k" */
     if(r.chuaGhi && merged.length){ var pH = merged[merged.length - 1].r; if(/^(ghino|thuno|ban)$/.test(pH.y || '') && (r.keThua || !r.kh || (pH.kh && r.kh.ds[0].c === pH.kh.ds[0].c))){ if(pH.y !== 'ban') pH.ghichu = (pH.ghichu ? pH.ghichu + ', ' : '') + r.raw; else if(!pH.tt) pH.tt = 'debt'; continue; } }   /* [SN105] "anh Tư nợ 200k, hẹn mai trả" */
     if(r.y === 'tien_kh') r.y = 'ghino_hoi';   /* có khách + tiền mà không rõ ghi nợ hay thu nợ ⇒ hỏi lại */
@@ -44608,6 +44697,7 @@ return { parse: parse, tokenize: tokenize, readNum: readNum, asMoney: asMoney, s
   _quen: function(){ try{ if(NT_MEMO) NT_MEMO.clear(); }catch(e){} },   /* đóng bảng AI ⇒ bỏ bộ nhớ tạm tên đã tách (đỡ tốn RAM máy yếu) */
   _prep: prep, custCands: custCands, findProds: findProds, scoreCust: scoreCust, nameToks: nameToks, isUnit: isUnit,
   _hen: function(raw){ try{ var T = tokenize(raw), cu = ACCM; ACCM = T.some(function(t){ return t.a; }); try{ return chuaTra({}, T); }finally{ ACCM = cu; } }catch(e){ return ''; } },   /* [SN105] */
+  _ghep: ghepSo,
   _coDongTu: function(raw){ try{ var T = tokenize(raw), cu = ACCM; ACCM = T.some(function(t){ return t.a; }); try{ return hasVerb(T); }finally{ ACCM = cu; } }catch(e){ return false; } } };   /* [SN24] câu có nói VIỆC (ghi nợ, trả, bán, nhập…) không */
 })();
 
@@ -44804,7 +44894,7 @@ function taoBuoc(c){
   if(y === 'ghino' || y === 'thuno' || y === 'ghino_hoi'){
     b.y = y === 'ghino_hoi' ? 'ghino' : y; if(y === 'ghino_hoi') b.hoiLoai = 1;
     b.kh = chonKhach(c.kh); if(!b.kh && c.ten) b.khMoi = c.ten; if(c.themKh && b.khMoi){ b.themKh = true; b.sdtKM = c.sdt || ''; b.dcKM = c.dc || ''; b.ganKH = c.gan ? c.gan.name : ''; }   /* [SN101] */
-    b.tien = c.tien || null; b.het = !!c.het; b.nua = !!c.nua; b.ck = !!c.ck; b.botNo = c.botNo && y === 'thuno' ? 1 : 0; b.nguoc = c.nguoc || ''; b.nghi = !!c.tienNghi; if(c.tienHai){ b.tien1 = b.tien; b.tien2 = c.tienHai; }
+    b.tien = c.tien || null; b.het = !!c.het; b.nua = !!c.nua; b.ck = !!c.ck; b.botNo = c.botNo && y === 'thuno' ? 1 : 0; b.nguoc = c.nguoc || ''; if(c.suaNo){ b.suaNo = c.suaNo; b.suaLe = c.tien; } b.nghi = !!c.tienNghi; if(c.tienHai){ b.tien1 = b.tien; b.tien2 = c.tienHai; }
     b.ghichu = c.ghichu || ''; var d = ngayCua(c); b.ngay = d ? ymd(d) : '';
     if(b.y === 'thuno' && b.ck && !/chuyển khoản|ck/i.test(b.ghichu)) b.ghichu = (b.ghichu ? b.ghichu + ' · ' : '') + 'chuyển khoản';
     return b;
@@ -45427,6 +45517,12 @@ async function lamGhiNo_(b){
   if(!kh) throw new Error('Chưa chọn khách.');
   await moKhach(kh.id);
   var no0 = noTrongSo(); if(no0 == null) no0 = soN(kh.debt);
+  if(b.suaNo && b.tien === b.suaLe){   /* [SN108] sửa nợ thành N: tính lại phần chênh theo sổ đang mở, kẻo số trên thẻ đã cũ */
+    var le9 = Math.round(b.suaNo - no0); if(!le9) return { kq: '✅ Sổ đang ghi đúng <b>' + vnd(b.suaNo) + '</b> rồi nên AI không ghi thêm gì.', xem: function(){ xemKhach(kh.id); }, huy: null };
+    b.y = le9 > 0 ? 'ghino' : 'thuno'; b.tien = b.suaLe = Math.abs(le9); b.botNo = le9 < 0 ? 1 : 0; var loai9 = le9 > 0 ? 'mua' : 'tra';
+    if(loai9 !== loai && loai9 === 'tra' && window.qcLyDoChanThuNo){ var ly9 = window.qcLyDoChanThuNo(); if(ly9) throw new Error(ly9); }
+    loai = loai9;
+  }
   var truoc = idsTx(), t0 = Date.now();
   window.openTx(loai);
   await sleep(40);
@@ -45907,7 +46003,7 @@ function traLoi(c){
       + '<div style="font-size:16px;margin:6px 0">' + (d > 0 ? 'Đang nợ mình <span class="alg-do">' + vnd(d) + '</span>' : (d < 0 ? 'Mình đang nợ khách <span class="alg-xa">' + vnd(-d) + '</span>' : '<span class="alg-xl">✅ Không nợ</span>')) + '</div>'
       + (k.phanVan && k.ds.length > 1 ? '<div class="alg-w">Hay là: ' + k.ds.slice(1, 4).map(function(o){ return '<a class="lk" data-alg="lenh" data-t="' + esc(o.name) + ' nợ bao nhiêu">' + esc(o.name) + '</a>'; }).join(' · ') + '</div>' : '')
       + '<div class="alg-ac"><button type="button" data-alg="xem-kh" data-id="' + esc(x.id) + '">📒 Mở sổ</button>' + nutTao('thuno', x.id, '💰 Thu nợ') + nutTao('ghino', x.id, '🛒 Ghi nợ') + (d > 0 ? '<button type="button" data-alg="nhac1" data-id="' + esc(x.id) + '">📤 Nhắc</button>' : '') + '</div></div>';
-    if(c.chuaGhi) h = h.replace('<div class="alg-ac">','<div class="alg-w">' + (c.chuaGhi === 'thoi' ? 'Tiền thối hay tiền mình đưa lại khách ' + (c.tienHen ? vnd(c.tienHen) + ' ' : '') + 'thì <b>không ghi vào sổ nợ</b>. Nếu là cho khách mượn thì nói: “' + esc(x.name) + ' mượn ' + (c.tienHen ? vnd(c.tienHen).replace('đ', '') : '50 nghìn') + '”.</div><div class="alg-ac">' : (c.chuaGhi === 'hen' ? 'Khách mới <b>hẹn trả' + (c.tienHen ? ' ' + vnd(c.tienHen) : '') + '</b>' : 'Khách <b>chưa trả' + (c.tienHen ? ' ' + vnd(c.tienHen) : '') + '</b>') + ' nên AI <b>không trừ nợ</b>. Khi nào khách trả thật thì nói: “' + esc(x.name) + ' trả ' + (c.tienHen ? vnd(c.tienHen).replace('đ', '') : '200 nghìn') + '”.</div><div class="alg-ac">'));   /* [SN105] */
+    if(c.chuaGhi) h = h.replace('<div class="alg-ac">','<div class="alg-w">' + (c.chuaGhi === 'suano' ? 'Muốn sửa số nợ thì nói đủ một câu: “<b>sửa nợ ' + esc(x.name) + ' thành 500 nghìn</b>”.</div><div class="alg-ac">' : c.chuaGhi === 'nham' ? 'AI <b>không ghi gì</b>. Vừa ghi nhầm xong thì nói: “<b>hoàn tác</b>”. Dòng ghi nhầm từ trước thì bấm <b>Mở sổ</b>, chạm vào dòng đó để xoá.</div><div class="alg-ac">' : c.chuaGhi === 'khong' ? 'Bạn nói <b>không</b> nên AI <b>không bán, không ghi nợ</b>.</div><div class="alg-ac">' : c.chuaGhi === 'tong' ? 'Sổ đang ghi ' + esc(x.name) + ' nợ <b>' + vnd(x.debt) + '</b> nên AI chưa ghi gì. Nợ tất cả là ' + vnd(c.tienHen) + ' thì nói: “sửa nợ ' + esc(x.name) + ' thành ' + vnd(c.tienHen).replace('đ', '') + '”. Nợ thêm thì nói: “' + esc(x.name) + ' nợ thêm ' + vnd(c.tienHen).replace('đ', '') + '”.</div><div class="alg-ac">' : c.chuaGhi === 'thoi' ? 'Tiền thối hay tiền mình đưa lại khách ' + (c.tienHen ? vnd(c.tienHen) + ' ' : '') + 'thì <b>không ghi vào sổ nợ</b>. Nếu là cho khách mượn thì nói: “' + esc(x.name) + ' mượn ' + (c.tienHen ? vnd(c.tienHen).replace('đ', '') : '50 nghìn') + '”.</div><div class="alg-ac">' : (c.chuaGhi === 'hen' ? 'Khách mới <b>hẹn trả' + (c.tienHen ? ' ' + vnd(c.tienHen) : '') + '</b>' : 'Khách <b>chưa trả' + (c.tienHen ? ' ' + vnd(c.tienHen) : '') + '</b>') + ' nên AI <b>không trừ nợ</b>. Khi nào khách trả thật thì nói: “' + esc(x.name) + ' trả ' + (c.tienHen ? vnd(c.tienHen).replace('đ', '') : '200 nghìn') + '”.</div><div class="alg-ac">'));   /* [SN105] */
     if(c.mo){ setTimeout(function(){ xemKhach(x.id); }, 300); }
     return h;
   }
@@ -46164,6 +46260,8 @@ async function gui(chu, imMe, opt){
   if((/(^|\s)(nhập|trả|nhap|tra|ncc|giao|npp|cty)(\s|$)|cung cấp|cung cap|công ty|cong ty|đại lý|dai ly/i.test(t) || /^\s*(mình|minh|ghi|nợ|no|mua|lấy|lay)\s+(nợ|no|thêm|them|hàng|hang)(\s|$)/i.test(t) || /^\s*(mua|lấy|lay)\s.*\s(của|cua)\s/i.test(t) || (/(^|\s)(nợ|no)(\s|$)/i.test(t) && /bao nhiêu|bao nhieu|mấy|may/i.test(t))) && !dsNcc().length && Date.now() - NCC_LUC > 120000){ NCC_LUC = Date.now(); try{ await Promise.race([napNcc().then(function(a){ if(Array.isArray(a) && !a.length) NCC_LUC = Date.now() + 1800000; }), sleep(1500)]); TC_CTX.c = null; }catch(e){} }   /* [SN102] chưa tải nhà cung cấp thì câu "nhập … của Hùng Phát" mất tên */
   var r;
   try{ r = NLU.parse(t, ctxHieu()); }catch(e){ loi(e); r = { cau: [] }; }
+  /* [SN108] app vừa mở, danh sách khách chưa về ⇒ chờ chút rồi đọc lại, kẻo khách cũ bị coi là khách mới */
+  if(KH_CHO < 2 && !dsKhach().length && ((r.cau || []).some(function(c){ return c && (c.ten || c.tenHoi) && !/^(themkhach|themsp)$/.test(c.y || ''); }) || (!/^\s*(thêm|tạo|them|tao)\s/i.test(t) && /(^|\s)(cô|chú|bác|anh|chị|em|ông|bà|dì|cậu|mợ|thím|co|chu|bac|chi|ong|di|cau)\s/i.test(t)))){ KH_CHO++; if(await doi(function(){ return dsKhach().length; }, 4500)){ TC_CTX.c = null; try{ r = NLU.parse(t, ctxHieu()); }catch(e){ loi(e); } } }
   var cau = (r.cau || []).filter(function(c){ return c && c.y; });
   /* [SN22] AI online vừa hỏi lại: câu này tự nó là 1 việc ĐỦ (AI trong máy làm được) ⇒ việc mới, bỏ câu hỏi cũ;
      còn lại (vd "200k", "cô Ba Lan") là câu TRẢ LỜI ⇒ hỏi tiếp AI online kèm ngữ cảnh */
@@ -46893,6 +46991,7 @@ function hoiBuoc(b){
   if(y === 'suakhach' || y === 'xoakhach' || ((y === 'nhacno' || y === 'guilink' || y === 'inbangke') && !b.tatca)){
     if(!khOk) return hoiKhach(b, { suakhach: 'Sửa thông tin <b>khách nào</b>?', xoakhach: 'Xoá <b>khách nào</b>?', nhacno: 'Nhắc nợ <b>khách nào</b>?', guilink: 'Gửi link công nợ cho <b>khách nào</b>?', inbangke: 'In bảng kê của <b>khách nào</b>?' }[y]);
     if(b.kh.phanVan) return hoiChonKhach(b);
+    if(y === 'suakhach' && !b.tenMoi && !b.sdt && !b.dc){ var lK = canSuaGi(b); if(lK) return { o: 'suakh', cau: { sdt: 'Số điện thoại mới của ' + esc(b.kh.c.name) + ' là <b>số mấy</b>?', dc: 'Địa chỉ mới của ' + esc(b.kh.c.name) + ' là <b>ở đâu</b>?', ten: 'Tên mới của ' + esc(b.kh.c.name) + ' là <b>gì</b>?' }[lK], chips: [] }; }   /* [SN108] */
     return null;
   }
   if(y === 'moca'){ if(b.tien == null && !b.tcBo) return { o: 'quy', cau: '<b>Quỹ đầu ca</b> bao nhiêu? (không có thì nói “không”)', chips: [{ n: 'Không có', t: 'không có' }] }; return null; }
@@ -47296,7 +47395,7 @@ function slTL(t, p){
   }
   return null;
 }
-var NCC_TAI = null, NCC_LUC = 0;
+var NCC_TAI = null, NCC_LUC = 0, KH_CHO = 0;
 function napNcc(){
   if(dsNcc().length) return Promise.resolve(dsNcc());
   if(NCC_TAI) return NCC_TAI;
@@ -47368,7 +47467,18 @@ function suaMot(b, t){
   return doi;
 }
 /* áp câu trả lời vào thẻ — trả true nếu thẻ có đổi */
+/* [SN108] "đổi số cô Bảy" rồi mới đọc số */
+function canSuaGi(b){ var x = ' ' + kd(b.raw || '') + ' '; return / dia chi /.test(x) ? 'dc' : / (so|sdt|dt|dien thoai) /.test(x) ? 'sdt' : / ten /.test(x) ? 'ten' : ''; }
+function dienKhachMoi(b, t){
+  var x = NLU._ghep(String(t || '')).replace(/^\s*(?:là|thành|sang|mới là|số mới là|số|sđt|sdt|địa chỉ(?: mới)?(?: là)?|tên(?: mới)?(?: là)?|ở)\s+/i, '').replace(/\s*(?:nha|nhé|nhen|ạ)?\s*$/i, '').trim(), m = /(?:^|\D)(0\d{9,10})(?!\d)/.exec(x), l = canSuaGi(b);
+  if(m){ b.sdt = m[1]; return true; }
+  if(!x || laLoai(t, 'dong') || laLoai(t, 'khong') || laLoai(t, 'huy')) return false;
+  if(l === 'dc'){ b.dc = x.charAt(0).toUpperCase() + x.slice(1); return true; }
+  if(l === 'ten' && laTen(x)){ b.tenMoi = NLU.title(x); return true; }
+  return false;
+}
 function apDung(b, H, t){
+  if(H.o === 'suakh') return dienKhachMoi(b, t);
   var o = H.o, doi = false, s = String(t || '').trim(); TC.chuaCo = '';
   var datKh = function(f){ if(!f) return false; if(f.kh){ b.kh = f.kh; b.khMoi = ''; b.timKh = false; b.themKh = false; return true; } if(f.ten){ b.kh = null; b.khMoi = f.ten; b.timKh = false; b.themKh = !!f.moi; return true; } if(f.moi && b.khMoi){ b.themKh = true; return true; } return false; };
   if(o === 'kh'){
