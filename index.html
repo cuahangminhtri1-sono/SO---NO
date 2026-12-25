@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN111"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN112"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -5973,7 +5973,7 @@ async function skSaveProd(){
     skCloseModal('#sk-prod');toast('✅ Đã lưu sản phẩm');markDirty();
   }catch(e){toast('Lỗi lưu: '+(e.message||''));}
 }
-async function skDelProd(){if(!skEditId)return;if(window.qcChoSuaGia&&!window.qcChoSuaGia())return;   /* [QC21] */try{try{if(window.qcSuaSP){const _cu=skProducts.find(x=>x.id===skEditId);window.qcSuaSP({kieu:'xoa',productId:skEditId,productName:_cu?_cu.name:'',doi:_cu?skUnitOpts(_cu).map(function(u){return {dv:u.name,truoc:Math.round(Number(u.price)||0),sau:0};}):[]});}}catch(_){}   /* [QC19] */
+async function skDelProd(){if(!skEditId)return;if(window.qcChoSuaGia&&!window.qcChoSuaGia())return;{const _p=skProducts.find(x=>x.id===skEditId)||{},_bo=window._skXoaOk;window._skXoaOk=0;if(!_bo&&!confirm('Xóa "'+(_p.name||'món này')+'" khỏi Kho?\n'+((Number(_p.stock)||0)>0?'Trong kho đang còn '+skN(_p.stock)+' '+(_p.baseUnit||'')+'.\n':'')+'Xóa rồi không lấy lại được.'))return;}   /* [SN112] trước đây bấm 1 cái là mất */   /* [QC21] */try{try{if(window.qcSuaSP){const _cu=skProducts.find(x=>x.id===skEditId);window.qcSuaSP({kieu:'xoa',productId:skEditId,productName:_cu?_cu.name:'',doi:_cu?skUnitOpts(_cu).map(function(u){return {dv:u.name,truoc:Math.round(Number(u.price)||0),sau:0};}):[]});}}catch(_){}   /* [QC19] */
   deleteDoc(bdoc('products',skEditId)).catch(function(e){toast(e.message);});
   /* [TỰ DỌN] két ngành của sản phẩm (biến thể · bậc giá · định lượng · phòng) xoá theo — chỉ két đang mở được ở cửa hàng này */
   try{var _pidX=skEditId;['fnb','fs','kg','rm'].forEach(function(ns){if(window.SKNG&&window.SKNG.tt(ns)==='ok')deleteDoc(bdoc('pos_'+ns,_pidX)).catch(function(){});});}catch(_){}
@@ -6819,10 +6819,16 @@ function skNpScan(){skq('#sk-scan-title').textContent='Quét nhập hàng';skSta
 function skNpInc(i){const it=skNp.items[i];it.qty++;it.baseQty=it.qty*it.ratio;skRenderNp();}
 function skNpDec(i){const it=skNp.items[i];it.qty--;if(it.qty<=0)skNp.items.splice(i,1);else it.baseQty=it.qty*it.ratio;skRenderNp();}
 function skNpDel(i){skNp.items.splice(i,1);skRenderNp();}
-function skNpCost(i){const it=skNp.items[i];skNum('Giá nhập (vốn): '+it.name+' ('+it.unit+')',it.cost,v=>{if(v>=0){it.cost=v;skRenderNp();}});}
+function skNpCost(i){const it=skNp.items[i];skNum('Giá nhập (vốn): '+it.name+' ('+it.unit+')',it.cost,v=>{if(v>=0){it.cost=v;skRenderNp();if(v>0&&v<500)toast('⚠️ Giá nhập chỉ '+fmt(v)+'? Nếu là '+fmt(v*1000)+' thì bấm vào giá sửa lại.');}});}
 async function skSavePurchase(){
   if(!skNp.items.length){toast('Phiếu nhập trống');return;}
-  if(window.qcCanAnhNhap&&window.qcCanAnhNhap()){const _a=await window.qcChupAnh('📷 Chụp ảnh phiếu giao hàng của nhà cung cấp để lưu phiếu nhập');if(!_a){toast('📷 Cần ảnh phiếu giao hàng mới lưu được phiếu nhập');return;}skNp._anh=_a;}   /* [QC4] */
+  /* [SN112] món đã bị xoá khỏi Kho mà còn nằm trong phiếu ⇒ máy chủ bỏ cả phiếu trong khi app báo đã nhập */
+  {const _mat=skNp.items.find(i=>!skProducts.some(p=>p.id===i.id));if(_mat){toast('⚠️ "'+_mat.name+'" không còn trong Kho. Bấm ✕ bỏ món đó rồi lưu lại.');return;}}
+  /* [SN112] còn thiếu tiền mà chưa chọn nhà cung cấp ⇒ nợ không ghi được cho ai: nhắc 1 lần */
+  {const _t=Math.round(skNp.items.reduce((s,i)=>s+i.cost*i.qty,0)),_tr=Math.max(0,skTien(skq('#sk-np-paid').value)),_k=_t+'|'+_tr+'|'+skNp.items.length;
+    if(!skq('#sk-np-sup').value&&_tr<_t&&skNp._hoiNcc!==_k&&!window._skNpOk){skNp._hoiNcc=_k;toast('⚠️ Chưa trả đủ '+fmt(_t-_tr)+' mà chưa chọn nhà cung cấp nên không ghi nợ được. Chọn nhà cung cấp, hoặc bấm Lưu lần nữa để chỉ cộng hàng vào kho.');return;}
+    window._skNpOk=0;}
+  if(window.qcCanAnhNhap&&window.qcCanAnhNhap()){const _a=await window.qcChupAnh('📷 Chụp ảnh phiếu giao hàng của nhà cung cấp để lưu phiếu nhập');if(!_a){toast('📷 Cần ảnh phiếu giao hàng mới lưu được phiếu nhập');return;}if(!skNp.items.length)return;skNp._anh=_a;}   /* [QC4] */
   skNp.supplierId=skq('#sk-np-sup').value||'';skNp.paid=skTien(skq('#sk-np-paid').value);skNp.note=skq('#sk-np-note').value.trim();
   const sup=skSuppliers.find(s=>s.id===skNp.supplierId);const supName=sup?sup.name:'';
   const items=skNp.items.map(i=>({id:i.id,name:i.name,unit:i.unit,ratio:i.ratio,qty:i.qty,baseQty:i.baseQty,cost:i.cost,lineTotal:i.cost*i.qty}));
@@ -6836,18 +6842,18 @@ async function skSavePurchase(){
   pids.forEach(id=>{batch.update(bdoc('products',id),{stock:increment(need[id]),cost:baseCost[id]});batch.set(doc(bcol('stock_moves')),{productId:id,productName:(skProducts.find(x=>x.id===id)||{}).name||'',delta:+need[id],reason:'purchase',note:supName,at:serverTimestamp()});}); // tồn: increment(+) offline-safe; giá vốn: bình quân gia quyền
   if(skNp.supplierId&&owe>0)batch.update(doc(db,'users',UID,'suppliers',skNp.supplierId),{debt:increment(owe)}); // nợ NCC tăng theo phần còn thiếu
   batch.commit().catch(e=>skErr(e,'Lưu phiếu nhập'));
-  toast('✅ Đã nhập '+items.length+' mặt hàng'+(owe>0?(' · nợ NCC '+fmt(owe)):''));skNp={supplierId:'',supplierName:'',items:[],note:'',paid:0};const a=skq('#sk-np-paid');if(a)a.value='';const b=skq('#sk-np-note');if(b)b.value='';skRenderNp();skRenderNpPick();markDirty();
+  toast('✅ Đã nhập '+items.length+' mặt hàng'+(owe>0&&sup?(' · nợ '+supName+' '+fmt(owe)):''));skNp={supplierId:'',supplierName:'',items:[],note:'',paid:0};const a=skq('#sk-np-paid');if(a)a.value='';const b=skq('#sk-np-note');if(b)b.value='';skRenderNp();skRenderNpPick();markDirty();
 }
 
 /* ---- NHÀ CUNG CẤP + CÔNG NỢ PHẢI TRẢ ---- */
 function skRenderSuppliers(){const box=skq('#sk-sup-list');if(!box)return;if(!skSuppliers.length){box.innerHTML='<div class="sk-empty">Chưa có nhà cung cấp. Bấm ➕ Thêm nhà cung cấp.</div>';return;}box.innerHTML=skSuppliers.map(s=>'<div class="sk-row"><div class="sk-row-main" data-act="sup-edit" data-id="'+s.id+'"><div class="sk-row-name">'+escHtml(s.name)+'</div><div class="sk-row-sub">'+(s.phone?escHtml(s.phone)+' · ':'')+((s.debt||0)>0?('<b style="color:#c0392b">Còn nợ '+fmt(s.debt)+'</b>'):'Không nợ')+'</div></div>'+((s.debt||0)>0?'<button class="sk-btn green" data-act="sup-pay" data-id="'+s.id+'">Trả nhà cung cấp</button>':'')+'</div>').join('');}
 function skOpenSupplier(id){skSupEditId=id||null;const s=id?skSuppliers.find(x=>x.id===id):{};skq('#sk-sf-title').textContent=id?'Sửa nhà cung cấp':'Thêm nhà cung cấp';skq('#sk-sf-name').value=s.name||'';skq('#sk-sf-phone').value=s.phone||'';skq('#sk-sf-addr').value=s.address||'';skq('#sk-sf-del').style.display=id?'':'none';skModalOpen('#sk-sup-form');}
 async function skSaveSupplier(){const data={name:skq('#sk-sf-name').value.trim(),phone:skq('#sk-sf-phone').value.trim(),address:skq('#sk-sf-addr').value.trim()};if(!data.name){toast('Nhập tên NCC');return;}try{if(skSupEditId)updateDoc(doc(db,'users',UID,'suppliers',skSupEditId),data).catch(function(e){toast(e.message);});else addDoc(collection(db,'users',UID,'suppliers'),Object.assign({},data,{debt:0,createdAt:serverTimestamp()})).catch(function(e){toast(e.message);});skCloseModal('#sk-sup-form');toast('✅ Đã lưu NCC');markDirty();}catch(e){toast(e.message);}}
-async function skDelSupplier(){if(!skSupEditId)return;try{deleteDoc(doc(db,'users',UID,'suppliers',skSupEditId)).catch(function(e){toast(e.message);});
+async function skDelSupplier(){if(!skSupEditId)return;{const _s=skSuppliers.find(x=>x.id===skSupEditId)||{};if(!confirm('Xóa nhà cung cấp "'+(_s.name||'')+'"?\n'+((Number(_s.debt)||0)>0?'Mình đang nợ họ '+fmt(_s.debt)+'. Xóa là mất luôn số nợ này và các lần đã trả.\n':'')+'Xóa rồi không lấy lại được.'))return;}   /* [SN112] */try{deleteDoc(doc(db,'users',UID,'suppliers',skSupEditId)).catch(function(e){toast(e.message);});
   /* [TỰ DỌN] phiếu trả nợ của NCC này xoá theo — không để nằm lại vô chủ */
   try{var _sidX=skSupEditId;getDocs(query(collection(db,'users',UID,'supplier_payments'),where('supplierId','==',_sidX))).then(function(s){if(!s||s.empty)return;for(let i=0;i<s.docs.length;i+=400){const _b=writeBatch(db);s.docs.slice(i,i+400).forEach(function(d){_b.delete(d.ref);});_b.commit().catch(function(){});}}).catch(function(){});}catch(_){}
   skCloseModal('#sk-sup-form');toast('Đã xóa NCC');markDirty();}catch(e){toast(e.message);}}
-function skPaySupplier(id){const s=skSuppliers.find(x=>x.id===id);if(!s)return;skNum('Trả nợ NCC: '+s.name+' (còn '+fmt(s.debt||0)+')',s.debt||0,v=>{if(v<=0)return;if(v>(Number(s.debt)||0)&&!confirm('Số trả '+fmt(v)+' LỚN HƠN số đang nợ NCC '+fmt(Number(s.debt)||0)+'.\nGhi vào thì nợ NCC thành ÂM '+fmt(v-(Number(s.debt)||0))+' (NCC nợ lại mình).\n\nVẫn ghi?'))return;   /* [SN44] */if(window.qcGhiTraNcc&&window.qcGhiTraNcc(v,s.name,'tra_ncc')===false)return;   /* [QC4] vào sổ quỹ ca */const batch=writeBatch(db);batch.update(doc(db,'users',UID,'suppliers',id),{debt:increment(-v)});batch.set(doc(collection(db,'users',UID,'supplier_payments')),{supplierId:id,amount:v,at:serverTimestamp()});batch.commit().catch(e=>skErr(e,'Trả NCC'));toast('Đã trả NCC '+fmt(v));markDirty();});}
+function skPaySupplier(id){const s=skSuppliers.find(x=>x.id===id);if(!s)return;skNum('Trả nợ NCC: '+s.name+' (còn '+fmt(s.debt||0)+')',s.debt||0,v=>{if(v<=0)return;if(v<1000&&!confirm('Chỉ trả '+fmt(v)+' cho '+s.name+'?\nNếu là '+fmt(v*1000)+' thì bấm Hủy rồi gõ lại.'))return;   /* [SN112] */if(v>(Number(s.debt)||0)&&!confirm('Số trả '+fmt(v)+' LỚN HƠN số đang nợ NCC '+fmt(Number(s.debt)||0)+'.\nGhi vào thì nợ NCC thành ÂM '+fmt(v-(Number(s.debt)||0))+' (NCC nợ lại mình).\n\nVẫn ghi?'))return;   /* [SN44] */if(window.qcGhiTraNcc&&window.qcGhiTraNcc(v,s.name,'tra_ncc')===false)return;   /* [QC4] vào sổ quỹ ca */const batch=writeBatch(db);batch.update(doc(db,'users',UID,'suppliers',id),{debt:increment(-v)});batch.set(doc(collection(db,'users',UID,'supplier_payments')),{supplierId:id,amount:v,at:serverTimestamp()});batch.commit().catch(e=>skErr(e,'Trả NCC'));toast('Đã trả NCC '+fmt(v));markDirty();});}
 
 /* ---- THANH TOÁN ---- */
 function skQRUrl(total){if(!skShopBank||!skShopBank.bin||!skShopBank.account)return null;return 'https://img.vietqr.io/image/'+skShopBank.bin+'-'+skShopBank.account+'-compact2.png?amount='+Math.round(total)+'&addInfo='+encodeURIComponent(arguments[1]?('DH '+arguments[1]):'chuyen tien')+'&accountName='+encodeURIComponent(skShopBank.accName||'');}   /* [QC1] có mã DH ⇒ chủ dò tiền về từng đơn */
@@ -7911,7 +7917,9 @@ function skSwitchBranch(id){if(skStaff&&!skStfCoBr(skStaff,id)&&!skBrMoKhoaCa(id
     skBrNho(id);skCloseModal('#sk-branch');toast('🔄 Đang mở '+skNganhIcon(_b)+' '+skBranchName(id)+'…');
     setTimeout(skTaiLai,600);return;
   }
+  {const _g=(skCart||[]).length,_n=((skNp&&skNp.items)||[]).length;if((_g||_n)&&!confirm((_g?'Giỏ hàng đang có '+_g+' món':'')+(_g&&_n?', ':'')+(_n?(_g?'phiếu nhập':'Phiếu nhập')+' đang có '+_n+' món chưa lưu':'')+'.\nĐổi cửa hàng là bỏ hết các món đó. Vẫn đổi?')){skCloseModal('#sk-branch');return;}}   /* [SN112] */
   try{if(skCart&&skCart.length&&window.qcBoCaGio)window.qcBoCaGio('Đổi sang '+skBranchName(id));}catch(_){}   /* [QC5] */
+  skNp={supplierId:'',supplierName:'',items:[],note:'',paid:0};['#sk-np-paid','#sk-np-note','#sk-np-search'].forEach(function(x){const e=skq(x);if(e)e.value='';});skRenderNp();
   skBranch=id;skBrNho(id);skCart=[];skDiscount=0;skBranchSubs();skRenderCart();skRenderBranchSel();skCloseModal('#sk-branch');skGo('sell');toast('Đã chuyển: '+skBranchName(id));}
 function skOpenBranchForm(id){/* [v6] không chặn ở đây nữa: hạn mức tính theo NGÀNH, mà ngành thì chọn ngay trong form ⇒ chặn ở lúc bấm Lưu */
   skBrEditId=id||null;const b=id?skBranches.find(x=>x.id===id):{};skq('#sk-bf-title').textContent=id?'Sửa cửa hàng':'Mở cửa hàng mới';skq('#sk-bf-name').value=b.name||'';
@@ -8324,8 +8332,9 @@ function skCnRenderUpsell(fromSwitch){
 function skOpenTransfer(){skTransfer={pid:'',qty:0,target:''};const tg=skq('#sk-tr-target');tg.innerHTML='<option value="">— Chuyển sang chi nhánh —</option>'+skBranches.filter(b=>b.id!==skBranch).map(b=>'<option value="'+b.id+'">'+escHtml(b.name)+'</option>').join('');skq('#sk-tr-search').value='';skq('#sk-tr-pick').innerHTML='';skq('#sk-tr-chosen').textContent='Chưa chọn sản phẩm';skq('#sk-tr-qty').value='';skModalOpen('#sk-transfer');}
 function skRenderTrPick(){const box=skq('#sk-tr-pick');const qx=skKD(skq('#sk-tr-search').value||'');if(!qx){box.innerHTML='';return;}const list=skProducts.filter(p=>skKD(p.name).includes(qx)||String(p.barcode||'').includes(qx)).slice(0,10);box.innerHTML=list.map(p=>'<button class="sk-pick" data-act="tr-pick" data-id="'+p.id+'">'+escHtml(p.name)+'<span class="sk-mut">tồn '+skN(p.stock||0)+' '+escHtml(p.baseUnit||'')+'</span></button>').join('');}
 function skTrPick(id){const p=skProducts.find(x=>x.id===id);if(!p)return;skTransfer.pid=id;skq('#sk-tr-chosen').textContent=p.name+' (tồn '+skN(p.stock||0)+' '+(p.baseUnit||'')+')';skq('#sk-tr-pick').innerHTML='';skq('#sk-tr-search').value='';}
-async function skDoTransfer(){skTransfer.target=skq('#sk-tr-target').value;skTransfer.qty=snDocSL(skq('#sk-tr-qty').value,(skProducts.find(x=>x.id===skTransfer.pid)||{}).baseUnit);const pid=skTransfer.pid,qty=skTransfer.qty,target=skTransfer.target;if(!pid){toast('Chọn sản phẩm');return;}if(!target){toast('Chọn chi nhánh đích');return;}if(qty<=0){toast('Nhập số lượng');return;}const p=skProducts.find(x=>x.id===pid);if(!p)return;if((p.stock||0)<qty){toast('Tồn không đủ (còn '+skN(p.stock||0)+')');return;}
+let _skTrBan=false;async function skDoTransfer(){skTransfer.target=skq('#sk-tr-target').value;skTransfer.qty=snDocSL(skq('#sk-tr-qty').value,(skProducts.find(x=>x.id===skTransfer.pid)||{}).baseUnit);const pid=skTransfer.pid,qty=skTransfer.qty,target=skTransfer.target;if(!pid){toast('Chọn sản phẩm');return;}if(!target){toast('Chọn chi nhánh đích');return;}if(qty<=0){toast('Nhập số lượng');return;}const p=skProducts.find(x=>x.id===pid);if(!p)return;if((p.stock||0)<qty){toast('Tồn không đủ (còn '+skN(p.stock||0)+')');return;}
   if(!navigator.onLine){toast('⚠️ Chuyển kho giữa chi nhánh cần có mạng — hãy kết nối rồi thử lại');return;}
+  if(_skTrBan)return;_skTrBan=true;   /* [SN112] mạng chậm bấm 2 lần thì trước đây chuyển 2 lần */
   try{
     /* [QC4] tạo món bên kia TRƯỚC (máy chủ chặn thì chưa trừ kho bên này) ⇒ không còn hàng "biến mất" trên sổ */
     const tcol=brCol(target,'products');const snap=await getDocs(tcol);const found=snap.docs.find(d=>(d.data().barcode&&p.barcode&&d.data().barcode===p.barcode)||d.data().name===p.name);
@@ -8335,7 +8344,7 @@ async function skDoTransfer(){skTransfer.target=skq('#sk-tr-target').value;skTra
     await updateDoc(brDoc(target,'products',tid),{stock:increment(qty)});
     await addDoc(brCol(target,'stock_moves'),{productId:tid,productName:p.name,delta:+qty,reason:'transfer_in',note:'← '+skBranchName(skBranch),at:serverTimestamp()});
     skCloseModal('#sk-transfer');toast('Đã chuyển '+skN(qty)+' '+(p.baseUnit||'')+' sang '+skBranchName(target));markDirty();
-  }catch(e){skErr(e,'Chuyển kho');}
+  }catch(e){skErr(e,'Chuyển kho');}finally{_skTrBan=false;}
 }
 
 /* ---- NHÂN VIÊN: CỔNG PIN + PHÂN QUYỀN ---- */
@@ -8615,7 +8624,7 @@ function skStfNgNote(){var el=skq('#sk-stf-ngnote');if(!el)return;var v=skStfBrG
   el.innerHTML='🔒 Chỉ bán & mở ca tại <b>'+v.length+' cửa hàng</b>: '+ds
     +(chua?'<br>⚠️ Có cửa hàng <b>chưa đặt ngành</b> — vào 🏪 → ✎ để đặt trước.':'');}
 async function skSaveStaff(){const name=skq('#sk-stf-name').value.trim();const pin=(skq('#sk-stf-pin').value||'').replace(/[^\d]/g,'');const role=skq('#sk-stf-role').value||'cashier';const _coBox=(skqa('#sk-stf-brlist .sk-stf-brck').length>0);const brs=_coBox?skStfBrGet():(skStEditId?skStfBrs(skStaffList.find(x=>x.id===skStEditId)):[]);const branch=brs.length?brs[0]:'';if(!name){toast('Nhập tên nhân viên');return;}if(pin.length<4){toast('PIN tối thiểu 4 số');return;}try{if(skStEditId)updateDoc(doc(db,'users',UID,'staff',skStEditId),{name:name,pin:pin,role:role,branch:branch,branches:brs}).catch(function(e){skErr(e,'Lưu nhân viên');});else addDoc(collection(db,'users',UID,'staff'),{name:name,pin:pin,role:role,branch:branch,branches:brs,createdAt:serverTimestamp()}).catch(function(e){skErr(e,'Lưu nhân viên');});skCloseModal('#sk-staff-form');toast('✅ Đã lưu nhân viên');markDirty();}catch(e){skErr(e,'Lưu nhân viên');}}
-async function skDelStaff(){if(!skStEditId)return;try{deleteDoc(doc(db,'users',UID,'staff',skStEditId)).catch(function(e){skErr(e,'Xóa nhân viên');});skCloseModal('#sk-staff-form');toast('Đã xóa nhân viên');markDirty();}catch(e){skErr(e,'Xóa nhân viên');}}
+async function skDelStaff(){if(!skStEditId)return;{const _n=skq('#sk-stf-name');if(!confirm('Xóa nhân viên "'+((_n&&_n.value)||'')+'"?\nNgười này sẽ không vào bán hàng được nữa.'))return;}   /* [SN112] */try{deleteDoc(doc(db,'users',UID,'staff',skStEditId)).catch(function(e){skErr(e,'Xóa nhân viên');});skCloseModal('#sk-staff-form');toast('Đã xóa nhân viên');markDirty();}catch(e){skErr(e,'Xóa nhân viên');}}
 
 /* ---- TEM MÃ VẠCH ---- */
 async function skEnsureBarcode(){if(window.JsBarcode)return;await new Promise((res)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js';s.onload=res;s.onerror=res;document.head.appendChild(s);});}
@@ -28427,6 +28436,8 @@ try{
     sua('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app',function(a){ return a+'<div class="snai-tip">💸 <b>Tiền chi, tiền két:</b> <i>trả tiền điện 300 nghìn</i>, <i>trả lương cho Lan 3 triệu</i>, <i>mua đá 50 nghìn</i> là tiền chi của tiệm. <i>Bỏ vào két 1 triệu</i>, <i>lấy 100 nghìn trong két đi chợ</i>, <i>đưa chủ 2 triệu</i> là ghi vào Quỹ ca.</div>'; });
     sua('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app',function(a){ return a+'<div class="snai-tip">👤 <b>Tên khách gần giống nhau:</b> bạn nói <i>cô Bảy chợ</i> mà sổ chỉ có <i>Cô Bảy bún riêu</i> thì AI hỏi lại. Bấm <b>Đúng rồi</b> nếu là một người, hoặc bấm <b>Khách mới</b>. Tên có số như <i>anh Tuấn phòng 12</i>, <i>anh Hùng ba gác</i>, <i>quán Hai Lúa</i> cứ nói bình thường.</div><div class="snai-tip">🧾 <b>Tìm đơn cũ, hoá đơn:</b> nói <i>xem đơn của cô Bảy</i>, <i>đơn hàng hôm qua</i>, <i>xem hoá đơn ngày 20</i> thì danh sách đơn mở ra, đã lọc sẵn. Bấm vào đơn để in, gửi khách hoặc trả hàng. Nói <i>mở giỏ hàng</i> để bớt món, giảm giá hay giữ đơn đang bán.</div>'; });
     sua('Thêm sản phẩm mới vào kho',function(a){ return a+'<div class="snai-tip">🔢 <b>Gõ số cho đúng:</b> số lẻ gõ dấu phẩy, ví dụ <i>2,5</i> kg. Số ngàn gõ <i>1200</i> hay <i>1.200</i> đều được. Hàng cân như kg, lít thì <i>1.200</i> hiểu là 1,2, nên một ngàn hai trăm kg gõ liền <i>1200</i>.</div><div class="snai-tip">⚠️ <b>Giá dưới 500đ:</b> app hỏi lại vì hay gõ thiếu số 0. Giá đúng rồi thì bấm <b>Lưu</b> lần nữa. Trong tab <b>Kho</b>, món nào giá dưới 500đ sẽ có dải vàng nhắc, bấm <b>Xem ngay</b> để sửa.</div>'; });
+    sua('Nhập hàng từ nhà cung cấp',function(a){ return a+'<div class="snai-tip">🏭 <b>Chưa trả đủ tiền?</b> Nhớ chọn <b>nhà cung cấp</b> trước khi lưu thì app mới ghi được mình còn nợ ai. Quên chọn thì app nhắc một lần. Bấm <b>Lưu</b> lần nữa là chỉ cộng hàng vào kho, không ghi nợ.</div>'; });
+    sua('Sửa hoặc xóa sản phẩm',function(a){ return a+'<div class="snai-tip">🗑 Bấm <b>Xóa</b> thì app hỏi lại một lần, vì xóa rồi không lấy lại được. Lỡ bấm nhầm thì chọn <b>Hủy</b>. Xóa nhà cung cấp hay nhân viên cũng hỏi như vậy.</div>'; });
     sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Thêm nhiều hàng một lượt</b>: chọn tệp Excel, hoặc đọc / dán cả danh sách là hàng vào kho.</div>'; });
   })();
   TOURS['them-nhieu']={n:'Thêm nhiều hàng một lượt',e:'Thêm nhiều hàng một lượt (từ Excel, đọc hoặc dán danh sách)',g:'pos',st:[S_POS,S_TAB('kho','Kho'),
@@ -45839,7 +45850,7 @@ function npViTri(ten, dv){
 async function soPad(v){
   var ok = await doi(function(){ var m = $('sk-num'); return m && m.classList.contains('on'); }, 2500);
   if(!ok) throw new Error('Không mở được ô nhập số của app.');
-  $('sk-num-input').value = String(v);
+  $('sk-num-input').value = String(v).replace('.', ',');
   bam('num-ok', null, true);
   await doi(function(){ var m = $('sk-num'); return !m.classList.contains('on'); }, 1500);
 }
@@ -45874,6 +45885,7 @@ async function lamNhap(b){
     thuNho('Bấm Lưu phiếu nhập rồi chụp ảnh phiếu giao hàng — bấm đây để quay lại AI');
     return { choApp: true, kq: '⏳ AI đã điền phiếu nhập ' + b.ds.length + ' mặt hàng · tổng <b>' + vnd(tong) + '</b>. Bạn bấm <b>Lưu phiếu nhập</b> rồi <b>chụp ảnh phiếu giao hàng</b> của nhà cung cấp.' + (tra ? ' Tiền trả ngay vào sổ quỹ ca, chờ chủ xác nhận.' : '') };
   }
+  window._skNpOk = 1;   /* [SN112] thẻ AI đã cho xem rồi */
   bam('np-save', null, true);
   var ok = await doi(function(){ return npDong() === 0; }, 3000);
   if(!ok) throw new Error(ngheTu(t0).join(' · ') || 'App chưa lưu được phiếu nhập.');
@@ -45960,7 +45972,7 @@ async function lamThemSP(b){
   var p = await doi(function(){ var a = SK().core.products(); for(var i = 0; i < a.length; i++) if(!truoc[a[i].id] && kd(a[i].name) === kd(ten)) return a[i]; return null; }, 6000, 150);
   var id = p && p.id;
   return { kq: '✅ Đã thêm sản phẩm <b>' + esc(ten) + '</b>' + (b.gia != null ? ' · giá ' + vnd(b.gia) : '') + (b.ton != null ? ' · tồn ' + sl(b.ton) + ' ' + esc(b.dv || 'cái') : '') + '.', xem: xemPOS,
-    huy: id ? async function(){ await moPOS(null); await moSP(id); bam('prod-del', null, true); var ok = await doi(function(){ return !hangTheoId(id); }, 5000, 150); if(!ok) throw new Error('Chưa xoá được sản phẩm.'); return '↶ Đã hoàn tác: xoá sản phẩm ' + esc(ten) + '.'; } : null };
+    huy: id ? async function(){ await moPOS(null); await moSP(id); window._skXoaOk = 1; bam('prod-del', null, true); var ok = await doi(function(){ return !hangTheoId(id); }, 5000, 150); if(!ok) throw new Error('Chưa xoá được sản phẩm.'); return '↶ Đã hoàn tác: xoá sản phẩm ' + esc(ten) + '.'; } : null };
 }
 /* ── NHẮC NỢ / GỬI LINK / IN (mở cửa sổ chia sẻ ⇒ phải chạy NGAY trong lúc bấm) ── */
 function lamNhac1(id){
