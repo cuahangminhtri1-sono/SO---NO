@@ -763,7 +763,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN131"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN132"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6461,6 +6461,8 @@ function udTrang(r,now){
   const n=udNgay(d);if(r.d1&&n<r.d1)return 'cho';if(r.d2&&n>r.d2)return 'het';
   if(co&&!(dem?(p>=a||p<b):(p>=a&&p<b)))return 'gio';if(Array.isArray(r.t)&&r.t.length&&r.t.length<7&&r.t.indexOf(d.getDay())<0)return 'gio';return '';}
 function udDs(){return Array.isArray(skUDcd.ds)?skUDcd.ds:[];}
+/* [UD3] cu = khuyến mãi vừa sửa hay tắt, nhớ 3 ngày: đơn online đặt trước lúc đổi vẫn được tính như khách đã thấy */
+function udCu(){return (Array.isArray(skUDcd.cu)?skUDcd.cu:[]).filter(x=>x&&Date.now()-udSo(x.den)<2592e5);}
 function udChay(now){return udDs().filter(r=>(!r.br||r.br===skBranch)&&udTrang(r,now)==='');}
 function udSP(id){return (skProducts||[]).find(x=>x.id===id)||null;}
 function udHop(r,p){return !!p&&(r.ap==='het'||(r.ap==='nhom'?String(p.category||'')===String(r.nhom||''):(r.ids||[]).indexOf(p.id)>=0));}
@@ -6507,7 +6509,7 @@ function udDon(tt){return tt.ud>0?{udGiam:tt.ud,udDs:tt.udDs.map(x=>({id:x.id,n:
 function udCau(o){return o&&udSo(o.udGiam)>0?('Khuyến mãi: '+((Array.isArray(o.udDs)&&o.udDs.length)?o.udDs.map(x=>x.n+' (bớt '+fmt(x.t)+')').join(', '):('bớt '+fmt(o.udGiam)))):'';}
 function udNhan(p){try{const r=_udMo.find(r=>r.k!=='don'&&udHop(r,p));return r?(r.k==='tang'?'Mua '+skN(r.mua)+' tặng '+skN(r.tang):r.k==='khac'?'Mua '+skN(r.mua)+' có quà':'Giảm '+(r.kieu==='pt'?skN(r.v)+'%':fmt(r.v))):'';}catch(e){return '';}}
 window.SKUD={san:()=>skUDsan,ds:()=>JSON.parse(JSON.stringify(udDs())),trang:udTrang,ten:udTen,tinh:(c,R)=>udTinh(c,R),chay:ms=>udChay(ms?new Date(ms):undefined),cau:udCau,bot:(c,h)=>{try{return udTinh(c,h&&h.udR?h.udR:h&&udMaOnl(h.note)&&/Khách chuyển khoản/.test(h.note)?[]:undefined).t;}catch(e){return 0;}},dv:p=>skUnitOpts(p),von:p=>skVonSP(p),
-  luu:function(ds){if(!skHdQuyen())return false;skUDcd={ds:ds};skUDsua++;setDoc(doc(db,'users',UID,'meta','shopSettings'),{uuDai:skUDcd},{merge:true}).catch(e=>skErr(e,'Lưu khuyến mãi'));skRenderCart();skRenderGrid();return true;},
+  chayCu:ms=>udCu().filter(x=>x.den>ms-600000).map(x=>({sau:x.den>ms,r:(x.ds||[]).filter(r=>(!r.br||r.br===skBranch)&&udTrang(r,new Date(ms))==='')})),luu:function(ds){if(!skHdQuyen())return false;const _c=udCu();if(JSON.stringify(udDs())!==JSON.stringify(ds))_c.push({den:Date.now(),ds:JSON.parse(JSON.stringify(udDs().filter(r=>r.on)))});skUDcd={ds:ds,cu:_c.slice(-8)};skUDsua++;setDoc(doc(db,'users',UID,'meta','shopSettings'),{uuDai:skUDcd},{merge:true}).catch(e=>skErr(e,'Lưu khuyến mãi'));skRenderCart();skRenderGrid();return true;},
   tai:async function(){await skLoadBank();return this.ds();},
   boMon:function(id){try{if(!skHdQuyen()||!udDs().some(r=>r.qid===id||(r.ids||[]).indexOf(id)>=0))return;const a=[];this.ds().forEach(r=>{if(r.qid===id)return;if(r.ap==='mon'&&(r.ids||[]).indexOf(id)>=0){r.ids=r.ids.filter(x=>x!==id);if(!r.ids.length)return;r.ten=(udSP(r.ids[0])||{}).name||r.ten;}a.push(r);});this.luu(a);}catch(e){}},   /* xoá hàng thì gỡ khỏi khuyến mãi, khỏi còn sót */
   them:function(pid,dv,n){const p=udSP(pid);if(!p)return;if(window.SKFS&&window.SKFS.co(p)){skAddToCart(pid);return;}   /* có size: hỏi size */const u=skUnitOpts(p).find(x=>x.name===dv)||skUnitOpts(p)[0],l=skCart.find(c=>c.id===pid&&c.unit===u.name);if(l){l.qty=Math.round((udSo(l.qty)+n)*1e6)/1e6;l.baseQty=Math.round(l.qty*(udSo(l.ratio)||1)*1e6)/1e6;skRenderCart();}else{skCartAddLine(p,u);const m=skCart.find(c=>c.id===pid&&c.unit===u.name);if(m&&n>1){m.qty=n;m.baseQty=n*(udSo(m.ratio)||1);skRenderCart();}}}};
@@ -34072,9 +34074,10 @@ function kmDon(d, r){
     var S = window.SKUD, sub = r.tong, tong = Number(d.tong) || 0; if(!S || !S.san() || (laRm() && (laLich(d) || coPhong(d)))) return ko;
     var L = r.dong.filter(function(x){ return !x.mat && x.pid && x.gia > 0 && x.q > 0; }).map(function(x){ return { id: x.pid, unit: x.un, ratio: x.ti, price: x.gia, _kgSet: x.gia, qty: x.q }; });
     var luc = 0; try{ luc = d.taoLuc && d.taoLuc.toMillis ? d.taoLuc.toMillis() : 0; }catch(e){} var may = Number(d.tsClient) || 0; if(!luc) luc = may || Date.now();
-    var tinh = function(ms){ var R = S.chay(ms), x = R.length ? S.tinh(L, R) : { t: 0, ds: [] }; return { R: JSON.parse(JSON.stringify(R)), t: x.t, ds: x.ds }; }, bang = function(x){ return Math.abs(sub - x.t - tong) < 1; };
+    var tinh = function(ms, R0){ var R = R0 || S.chay(ms), x = R.length ? S.tinh(L, R) : { t: 0, ds: [] }; return { R: JSON.parse(JSON.stringify(R)), t: x.t, ds: x.ds }; }, bang = function(x){ return Math.abs(sub - x.t - tong) < 1; };
     var a = tinh(luc); if(bang(a)) return a;
     if(may && Math.abs(may - luc) < 600000){ var b = tinh(may); if(bang(b)) return b; }       /* đồng hồ máy khách lệch vài phút đúng lúc khuyến mãi đổi giờ */
+    var cu = S.chayCu ? S.chayCu(luc) : []; for(var i = 0; i < cu.length; i++){ var c = tinh(luc, cu[i].r); if((c.t > 0 || cu[i].sau) && bang(c)) return c; }   /* chủ vừa sửa hay tắt khuyến mãi sau lúc khách đặt */
     if(d.ttoan === 'ck' && Math.abs(sub - tong) < 1) return ko;                               /* khách chuyển khoản theo giá chưa trừ */
     return a;
   }catch(e){ return ko; }
