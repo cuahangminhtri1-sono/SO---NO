@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN113"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN114"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -2948,8 +2948,8 @@ async function buildFullBackup(){
   for(const cd of csnap.docs){
     const c=cd.data();
     const tsnap=await getDocs(query(collection(db,'users',UID,'customers',cd.id,'transactions'),orderBy('date','asc')));
-    const txs=tsnap.docs.map(td=>{const t=td.data();const dt=(t.date&&t.date.toDate)?t.date.toDate():new Date(t.date);const o={type:t.type,amount:Number(t.amount)||0,note:t.note||'',memo:t.memo||'',date:isNaN(dt)?new Date().toISOString():dt.toISOString()};if(attHas(t.att))o.att=t.att;return o;});
-    out.customers.push({id:cd.id,name:c.name||'',phone:c.phone||'',address:c.address||'',debt:Number(c.debt)||0,shareToken:c.shareToken||null,transactions:txs});
+    const txs=tsnap.docs.map(_xuatDong);   /* [SN114] */
+    out.customers.push({id:cd.id,name:c.name||'',phone:c.phone||'',address:c.address||'',debt:Number(c.debt)||0,shareToken:c.shareToken||null,them:_xuatThem(c),transactions:txs});
   }
   return out;
 }
@@ -2964,6 +2964,7 @@ async function doBackupDownload(){
   return {nC:data.customers.length,nT};
 }
 window.backupJSON=async()=>{
+  if(!_canMang('sao lưu'))return;   /* [SN114] mất mạng thì tệp thiếu dòng mà không ai hay */
   const btn=document.getElementById('backup-btn');const old=btn.textContent;
   btn.textContent='⏳ Đang sao lưu...';btn.disabled=true;
   try{
@@ -3001,6 +3002,7 @@ window.toggleAuto=(cb)=>{
 };
 window.dismissDailyBanner=()=>{_bannerDismissed=true;hideDailyBanner();};
 window.runDailyBackup=async()=>{
+  if(!_canMang('sao lưu'))return;   /* [SN114] */
   const btn=document.getElementById('daily-save-btn');const old=btn?btn.textContent:'';if(btn){btn.textContent='⏳...';btn.disabled=true;}
   try{
     const data=await buildFullBackupV2();
@@ -3021,7 +3023,8 @@ function parseViDate(v){
   if(v==null||v==='')return new Date();
   if(v instanceof Date)return isNaN(v)?new Date():v;
   if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v)){const d=new Date(v);if(!isNaN(d))return d;}
-  const m=String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if(typeof v==='number'&&v>20000&&v<80000){const u=new Date(Date.UTC(1899,11,30)+Math.round(v*864e5));return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate());}   /* [SN114] ô Ngày thật của Excel */
+  const m=String(v).trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})(?:[\s,].*)?$/);
   if(m){let y=+m[3];if(y<100)y+=2000;const d=new Date(y,(+m[2])-1,+m[1]);if(!isNaN(d))return d;}
   const d2=new Date(v);return isNaN(d2)?new Date():d2;
 }
@@ -3036,7 +3039,7 @@ function parseBackupFile(name,content){
       id:(typeof c.id==='string'?c.id:''),   /* [TỰ DỌN] giữ mã khách ⇒ ghi đè xong ảnh đính kèm vẫn khớp thư mục */
       name:String(c.name||'').trim(),phone:String(c.phone||'').trim(),address:String(c.address||'').trim(),
       debt:parseVnd(c.debt),shareToken:c.shareToken||null,
-      transactions:(c.transactions||[]).map(t=>{const o={type:normType(t.type),amount:parseVnd(t.amount),note:String(t.note||'').trim(),memo:String(t.memo||'').trim(),date:parseViDate(t.date)};if(attHas(t.att))o.att=t.att;return o;})
+      them:_docThem(c.them),transactions:(c.transactions||[]).map(_docDong)
     })).filter(c=>c.name)};
   }
   const XLSX=window.XLSX;
@@ -3048,7 +3051,8 @@ function parseBackupFile(name,content){
   const map=new Map();
   if(sh1){const rows=XLSX.utils.sheet_to_json(sh1,{header:1,defval:''});
     for(let i=1;i<rows.length;i++){const r=rows[i];const nm=String(r[1]||'').trim();
-      if(!nm||nm.toUpperCase().includes('TỔNG'))continue;
+      if(!nm||/^TỔNG(\s+(CỘNG|NỢ|CÔNG NỢ))?\s*:?$/i.test(nm))continue;
+      const _cu=map.get(nm.toLowerCase());if(_cu){_cu.debt+=parseVnd(r[4]);_cu.trung=1;continue;}   /* [SN114] 2 khách trùng tên trong Excel: cộng nợ, không đè mất người trước */
       map.set(nm.toLowerCase(),{name:nm,phone:String(r[2]||'').trim(),address:String(r[3]||'').trim(),debt:parseVnd(r[4]),shareToken:null,transactions:[]});}}
   if(sh2){const rows=XLSX.utils.sheet_to_json(sh2,{header:1,defval:''});
     for(let i=1;i<rows.length;i++){const r=rows[i];const nm=String(r[1]||'').trim();if(!nm)continue;
@@ -3059,6 +3063,55 @@ function parseBackupFile(name,content){
   return {settings:null,customers:Array.from(map.values())};
 }
 
+/* ═══ [SN114] dùng chung cho 📤 Nhập / Phục hồi và ♻️ Phục hồi CỨU HỘ ═══ */
+const _maOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
+function _docDong(t){t=t||{};const o={type:normType(t.type),amount:parseVnd(t.amount),note:String(t.note||'').trim(),memo:String(t.memo||'').trim(),date:parseViDate(t.date)};if(attHas(t.att))o.att=t.att;
+  if(_maOk(t.id))o.id=t.id;if(_maOk(t.orderId))o.orderId=t.orderId;if(t.staffName){o.staffId=String(t.staffId||'');o.staffName=String(t.staffName);}if(Number(t.createdAtMs)>0)o.createdAtMs=Number(t.createdAtMs);return o;}
+function _docThem(x){const o={};if(x&&typeof x==='object'){if(x.noRemind)o.noRemind=true;if(_maOk(x.proofTxId))o.proofTxId=x.proofTxId;if(x.hopDong&&typeof x.hopDong==='object')o.hopDong=x.hopDong;}return o;}
+/* dòng giao dịch / khách ghi ra tệp: kèm mã dòng, mã đơn để nạp lại không trùng, xoá đơn vẫn tìm ra dòng nợ */
+function _xuatDong(td){const t=td.data();const dt=(t.date&&t.date.toDate)?t.date.toDate():new Date(t.date);const o={id:td.id,type:t.type,amount:Number(t.amount)||0,note:t.note||'',memo:t.memo||'',date:isNaN(dt)?new Date().toISOString():dt.toISOString()};if(attHas(t.att))o.att=t.att;if(t.orderId)o.orderId=t.orderId;if(t.staffName){o.staffId=t.staffId||'';o.staffName=t.staffName;}if(t.createdAtMs)o.createdAtMs=t.createdAtMs;return o;}
+function _xuatThem(c){const o={};if(c.noRemind)o.noRemind=true;if(c.proofTxId)o.proofTxId=c.proofTxId;if(c.hopDong)o.hopDong=c.hopDong;return o;}
+/* Khách trong tệp là khách nào trong sổ? Mã khách ⇒ tên + số điện thoại ⇒ chỉ tên (khi không lẫn với ai).
+   Trước đây chỉ so tên: hai "Chị Lan" khác nhau bị nhập làm một, nợ dồn vào một người. */
+function _ghepKhach(custs,docs){
+  const kq=new Map(),dung=new Set(),g=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' '),so=x=>cleanTel(String(x||'')).replace(/\D/g,'');
+  const cu=(docs||[]).map(cd=>{const c=cd.data()||{};return {id:cd.id,tok:c.shareToken||null,ten:g(c.name),sdt:so(c.phone),c:c};});
+  const gan=(i,x)=>{kq.set(i,x);dung.add(x.id);};
+  custs.forEach(i=>{if(!i.id)return;const x=cu.find(x=>x.id===i.id&&!dung.has(x.id));if(x)gan(i,x);});
+  custs.forEach(i=>{if(kq.has(i))return;const p=so(i.phone);if(p.length<8)return;const x=cu.find(x=>!dung.has(x.id)&&x.ten===g(i.name)&&x.sdt===p);if(x)gan(i,x);});
+  custs.forEach(i=>{if(kq.has(i))return;const t=g(i.name),p=so(i.phone),f=custs.filter(y=>!kq.has(y)&&g(y.name)===t),d=cu.filter(x=>!dung.has(x.id)&&x.ten===t);if(!d.length)return;
+    if(f.length===1&&d.length===1){const le=custs.filter(y=>g(y.name)===t).length===1&&cu.filter(x=>x.ten===t).length===1;if(le||!p||!d[0].sdt)gan(i,d[0]);return;}
+    const n=Math.round(Number(i.debt)||0),x=d.find(x=>(!p||!x.sdt||p===x.sdt)&&Math.round(Number(x.c.debt)||0)===n);if(x)gan(i,x);});
+  return kq;
+}
+/* bỏ dòng ĐÃ CÓ: theo mã dòng trước (dòng đã sửa số tiền không bị cộng lần nữa), rồi theo ngày + loại + tiền + ghi chú */
+function _locDong(txs,docs){
+  const k0=(d,t,a,n)=>`${ymd(d)}|${t}|${Number(a)||0}|${String(n||'').trim()}`,dem=new Map(),ma=new Map();
+  (docs||[]).forEach(td=>{const t=td.data(),k=k0(t.date,t.type,t.amount,t.note);dem.set(k,(dem.get(k)||0)+1);ma.set(td.id,k);});
+  let bo=0;const con=txs.filter(t=>{if(t.id&&ma.has(t.id)){const k=ma.get(t.id);dem.set(k,dem.get(k)-1);ma.delete(t.id);bo++;return false;}return true;});
+  const them=con.filter(t=>{const k=k0(t.date,t.type,t.amount,t.note);if((dem.get(k)||0)>0){dem.set(k,dem.get(k)-1);bo++;return false;}return true;});
+  return {them:them,bo:bo};
+}
+async function _ghiDong(custId,t){
+  const o={type:t.type,amount:t.amount,note:t.note,memo:t.memo||'',date:t.date,createdAt:serverTimestamp()};
+  if(attHas(t.att))o.att=t.att;if(t.orderId)o.orderId=t.orderId;if(t.staffName){o.staffId=t.staffId||'';o.staffName=t.staffName;}if(t.createdAtMs)o.createdAtMs=t.createdAtMs;
+  if(t.id)await setDoc(doc(db,'users',UID,'customers',custId,'transactions',t.id),o);else await addDoc(collection(db,'users',UID,'customers',custId,'transactions'),o);
+}
+/* thông tin khách sau khi nạp: khách đã có thì GIỮ tên, số, địa chỉ, link đang dùng; chỉ điền chỗ còn trống */
+function _ttKhach(inc,gh,no){
+  const o={debt:no};
+  if(!gh)Object.assign(o,{name:inc.name,phone:inc.phone,address:inc.address},inc.them||{});
+  else{if(!gh.c.phone&&inc.phone)o.phone=inc.phone;if(!gh.c.address&&inc.address)o.address=inc.address;}
+  if(inc.shareToken&&!(gh&&gh.tok))o.shareToken=inc.shareToken;
+  return o;
+}
+/* Gộp: shop đang có tài khoản ngân hàng rồi thì GIỮ, kẻo tệp cũ làm khách chuyển tiền vào tài khoản cũ */
+async function _nhanCaiDat(st,mode,log){
+  if(!st||!st.bankBin)return;
+  if(mode!=='replace'){const s=await getDoc(doc(db,'users',UID,'meta','shopSettings'));if(s.exists()&&s.data().bankBin){log('⚙️ Giữ cài đặt ngân hàng đang dùng.');return;}}
+  await setDoc(doc(db,'users',UID,'meta','shopSettings'),st,{merge:true});log('⚙️ Đã phục hồi cài đặt ngân hàng.');
+}
+function _canMang(viec){if(navigator.onLine)return true;alert('Máy đang mất mạng.\n\nCó mạng lại rồi hãy '+viec+', kẻo thiếu dữ liệu.');return false;}
 let _impParsed=null;
 window.openImport=()=>{
   _impParsed=null;
@@ -3097,6 +3150,7 @@ const ymd=d=>{const x=(d&&d.toDate)?d.toDate():new Date(d);return `${x.getFullYe
 
 window.runImport=async()=>{
   if(!_impParsed||!_impParsed.customers.length)return;
+  if(!_canMang('phục hồi'))return;
   const mode=document.querySelector('input[name="imp-mode"]:checked').value;
   if(mode==='replace'){
     if(!confirm('⚠️ CHẾ ĐỘ GHI ĐÈ:\nToàn bộ khách & giao dịch HIỆN TẠI sẽ bị XOÁ rồi thay bằng file.\nKhông thể hoàn tác. Bạn chắc chắn?'))return;
@@ -3122,31 +3176,24 @@ window.runImport=async()=>{
       }
       impLog('   Đã xoá xong.');
     }
-    const existing=new Map();
-    if(mode!=='replace'){
-      const cur=await getDocs(collection(db,'users',UID,'customers'));
-      cur.docs.forEach(cd=>{const c=cd.data();existing.set(String(c.name||'').toLowerCase(),{id:cd.id,tok:c.shareToken||null});});   /* [SN2] nhớ cả mã link khách đang dùng */
-    }
+    const _gheps=_ghepKhach(_impParsed.customers,mode!=='replace'?(await getDocs(collection(db,'users',UID,'customers'))).docs:[]);   /* [SN114] */
     let addedC=0,updatedC=0,addedT=0,skipT=0;const total=_impParsed.customers.length;let idx=0;
     const _usedId=new Set(),_idOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);   /* [TỰ DỌN] ghi đè: dựng lại khách ĐÚNG mã cũ */
     for(const inc of _impParsed.customers){
-      idx++;const key=inc.name.toLowerCase();let custId;const exKeys=new Map();let _cuTok=null,_tongCo=null,_tongThem=0,_soCo=0;   /* [SN1] ĐẾM số dòng ĐÃ CÓ theo từng khoá (trước là Set: 2 giao dịch giống hệt cùng ngày trong file chỉ nạp được 1) · [SN2] khách ĐÃ CÓ: mã link đang dùng + tổng & số dòng đang có */
-      if(existing.has(key)){
-        custId=existing.get(key).id;_cuTok=existing.get(key).tok||null;_tongCo=0;updatedC++;
+      idx++;const _gh=_gheps.get(inc);let custId,_exD=[];let _cuTok=null,_tongCo=null,_tongThem=0,_soCo=0;   /* [SN1] ĐẾM số dòng ĐÃ CÓ theo từng khoá (trước là Set: 2 giao dịch giống hệt cùng ngày trong file chỉ nạp được 1) · [SN2] khách ĐÃ CÓ: mã link đang dùng + tổng & số dòng đang có */
+      if(_gh){
+        custId=_gh.id;_cuTok=_gh.tok||null;_tongCo=0;updatedC++;
         const ex=await getDocs(collection(db,'users',UID,'customers',custId,'transactions'));
-        ex.docs.forEach(td=>{const t=td.data();const _k=`${ymd(t.date)}|${t.type}|${Number(t.amount)||0}|${(t.note||'').trim()}`;exKeys.set(_k,(exKeys.get(_k)||0)+1);_tongCo+=(t.type==='mua'?1:-1)*(Number(t.amount)||0);_soCo++;});
+        _exD=ex.docs;ex.docs.forEach(td=>{const t=td.data();_tongCo+=(t.type==='mua'?1:-1)*(Number(t.amount)||0);_soCo++;});
       }else{
         let ref;
         if(mode==='replace'&&_idOk(inc.id)&&!_usedId.has(inc.id)){ref=doc(db,'users',UID,'customers',inc.id);await setDoc(ref,qcTagKhach({name:inc.name,phone:inc.phone,address:inc.address,debt:inc.debt,createdAt:serverTimestamp()}));_usedId.add(inc.id);}
         else ref=await addDoc(collection(db,'users',UID,'customers'),qcTagKhach({name:inc.name,phone:inc.phone,address:inc.address,debt:inc.debt,createdAt:serverTimestamp()}));
-        custId=ref.id;addedC++;existing.set(key,{id:custId});
+        custId=ref.id;addedC++;
       }
-      for(const t of inc.transactions){
-        const k=`${ymd(t.date)}|${t.type}|${t.amount}|${(t.note||'').trim()}`;
-        if((exKeys.get(k)||0)>0){exKeys.set(k,exKeys.get(k)-1);skipT++;continue;}   /* [SN1] chỉ bỏ qua ĐÚNG SỐ dòng đã có sẵn trên hệ thống */
-        const td2={type:t.type,amount:t.amount,note:t.note,memo:t.memo||'',date:t.date,createdAt:serverTimestamp()};
-        if(attHas(t.att))td2.att=t.att;
-        await addDoc(collection(db,'users',UID,'customers',custId,'transactions'),td2);
+      const _loc=_locDong(inc.transactions,_exD);skipT+=_loc.bo;   /* [SN114] */
+      for(const t of _loc.them){
+        await _ghiDong(custId,t);
         addedT++;_tongThem+=(t.type==='mua'?1:-1)*(Number(t.amount)||0);
       }
       /* [SN2] (1) File KHÔNG có dòng giao dịch nào của khách mà có SỐ NỢ (vd file Excel chỉ có trang "Danh sách khách nợ"), và sổ
@@ -3162,16 +3209,13 @@ window.runImport=async()=>{
         addedT++;
       }
       const _noMoi=(_tongCo||0)+_tongThem+_moDau;
-      const cd2={name:inc.name,phone:inc.phone,address:inc.address,debt:_noMoi};
-      if(inc.shareToken)cd2.shareToken=inc.shareToken;
+      const cd2=_ttKhach(inc,_gh,_noMoi);
       await setDoc(doc(db,'users',UID,'customers',custId),cd2,{merge:true});
-      const _tokKhach=inc.shareToken||_cuTok;
-      if(_tokKhach){try{await syncShare(_tokKhach,custId,inc.name,inc.phone,_noMoi);}catch(e){}}
+      const _tokKhach=_cuTok||inc.shareToken;
+      if(_tokKhach){try{await syncShare(_tokKhach,custId,(_gh&&_gh.c.name)||inc.name,(_gh&&_gh.c.phone)||inc.phone,_noMoi);}catch(e){}}
       impLog(`(${idx}/${total}) ${inc.name} ✓`+(_moDau?(' · thêm dòng "Nợ cũ chuyển sang" '+fmt(Math.abs(_moDau))):''));
     }
-    if(_impParsed.settings&&_impParsed.settings.bankBin){
-      try{await setDoc(doc(db,'users',UID,'meta','shopSettings'),_impParsed.settings,{merge:true});impLog('⚙️ Đã phục hồi cài đặt ngân hàng.');}catch(e){}
-    }
+    try{await _nhanCaiDat(_impParsed.settings,mode,impLog);}catch(e){impLog('⚠️ Chưa phục hồi được cài đặt ngân hàng.');}
     impLog(`\n✅ HOÀN TẤT.\nKhách mới: ${addedC} | Cập nhật: ${updatedC}\nGiao dịch thêm: ${addedT} | Bỏ qua trùng: ${skipT}`);
     markDirty();
     alert(`✅ Phục hồi xong!\n\nKhách mới: ${addedC}\nKhách cập nhật: ${updatedC}\nGiao dịch thêm: ${addedT}\nBỏ qua (trùng): ${skipT}`);
@@ -9092,6 +9136,7 @@ function _isoDate(iso){if(!iso)return null;const d=new Date(iso);return isNaN(d)
    false thì HỦY ghi đè để tuyệt đối không mất dữ liệu khi lỡ đứt giữa chừng. */
 async function _safetyBackupBeforeWipe(){
   try{
+    if(!navigator.onLine)return false;   /* [SN114] */
     const data=await buildFullBackupV2();
     const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
     const _n=new Date();const ds=`${_n.getDate()}-${_n.getMonth()+1}-${_n.getFullYear()}-${_n.getHours()}h${_n.getMinutes()}`;
@@ -9101,6 +9146,8 @@ async function _safetyBackupBeforeWipe(){
   }catch(e){ return false; }
 }
 async function buildFullBackupV2(){
+  /* [SN114] đọc lỗi phần nào thì DỪNG, không lặng lẽ ghi ra tệp thiếu (rồi còn đem đi ghi đè). Chưa mua gói Bán hàng ⇒ máy chủ không cho đọc: bỏ qua như cũ. */
+  const _bo=e=>{if(!(e&&e.code==='permission-denied'))throw e;};
   /* ── KHOÁ FILE SAO LƯU THEO TÀI KHOẢN ────────────────────────────────────────
      Nhúng uid + email của chủ vào file. Lúc phục hồi, app đối chiếu:
        • cùng uid  -> cho phục hồi ngay (đổi máy, cài lại, khôi phục sự cố)
@@ -9119,22 +9166,23 @@ async function buildFullBackupV2(){
   const csnap=await getDocs(query(collection(db,'users',UID,'customers'),orderBy('name')));
   for(const cd of csnap.docs){const c=cd.data();
     const tsnap=await getDocs(query(collection(db,'users',UID,'customers',cd.id,'transactions'),orderBy('date','asc')));
-    const txs=tsnap.docs.map(td=>{const t=td.data();const dt=(t.date&&t.date.toDate)?t.date.toDate():new Date(t.date);const o={type:t.type,amount:Number(t.amount)||0,note:t.note||'',memo:t.memo||'',date:isNaN(dt)?new Date().toISOString():dt.toISOString()};if(attHas(t.att))o.att=t.att;return o;});
-    out.customers.push({id:cd.id,name:c.name||'',phone:c.phone||'',address:c.address||'',debt:Number(c.debt)||0,shareToken:c.shareToken||null,transactions:txs});
+    const txs=tsnap.docs.map(_xuatDong);   /* [SN114] */
+    out.customers.push({id:cd.id,name:c.name||'',phone:c.phone||'',address:c.address||'',debt:Number(c.debt)||0,shareToken:c.shareToken||null,them:_xuatThem(c),transactions:txs});
   }
   // Bán hàng: chi nhánh
   let branches=[];
-  try{const bs=await getDocs(collection(db,'users',UID,'branches'));branches=bs.docs.map(d=>({id:d.id,name:(d.data().name||''),createdAt:_tsIso(d.data().createdAt)}));}catch(e){}
+  try{const bs=await getDocs(collection(db,'users',UID,'branches'));branches=bs.docs.map(d=>({id:d.id,name:(d.data().name||''),createdAt:_tsIso(d.data().createdAt)}));}catch(e){_bo(e);}
   if(!branches.find(b=>b.id==='main'))branches.unshift({id:'main',name:'Chi nhánh chính',createdAt:null});
   out.pos.branches=branches;
-  try{const s=await getDocs(collection(db,'users',UID,'suppliers'));out.pos.suppliers=s.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||'',phone:x.phone||'',address:x.address||'',debt:Number(x.debt)||0,createdAt:_tsIso(x.createdAt)};});}catch(e){}
-  try{const s=await getDocs(collection(db,'users',UID,'supplier_payments'));out.pos.supplierPayments=s.docs.map(d=>{const x=d.data();return {id:d.id,supplierId:x.supplierId||'',amount:Number(x.amount)||0,at:_tsIso(x.at)};});}catch(e){}
-  try{const s=await getDocs(collection(db,'users',UID,'staff'));out.pos.staff=s.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||'',pin:String(x.pin||''),role:x.role||'cashier',createdAt:_tsIso(x.createdAt)};});}catch(e){}
+  const _dk=d=>{const o=Object.assign({id:d.id},d.data());['createdAt','at','date'].forEach(f=>{if(o[f]!==undefined)o[f]=_tsIso(o[f]);});return o;};   /* [SN114] giữ đủ mọi ô (nhân viên được bán ở chi nhánh nào, tài khoản riêng…) */
+  try{const s=await getDocs(collection(db,'users',UID,'suppliers'));out.pos.suppliers=s.docs.map(_dk);}catch(e){_bo(e);}
+  try{const s=await getDocs(collection(db,'users',UID,'supplier_payments'));out.pos.supplierPayments=s.docs.map(_dk);}catch(e){_bo(e);}
+  try{const s=await getDocs(collection(db,'users',UID,'staff'));out.pos.staff=s.docs.map(_dk);}catch(e){_bo(e);}
   const cols=['products','orders','stock_moves','purchases','returns'];
   for(const b of branches){const bd={};
     for(const n of cols){try{const snap=await getDocs(_posPath(b.id,n));
       bd[n]=snap.docs.map(d=>{const x=d.data();const o=Object.assign({id:d.id},x);['createdAt','at','date'].forEach(f=>{if(o[f]!==undefined)o[f]=_tsIso(o[f]);});return o;});
-    }catch(e){bd[n]=[];}}
+    }catch(e){_bo(e);bd[n]=[];}}
     out.pos.byBranch[b.id]=bd;
   }
   return out;
@@ -9142,6 +9190,7 @@ async function buildFullBackupV2(){
 function _fullCounts(data){let nP=0,nO=0,nM=0;Object.values(data.pos.byBranch||{}).forEach(b=>{nP+=(b.products||[]).length;nO+=(b.orders||[]).length;nM+=(b.stock_moves||[]).length;});return {nC:data.customers.length,nT:data.customers.reduce((s,c)=>s+c.transactions.length,0),nP,nO,nM,nB:(data.pos.branches||[]).length,nS:(data.pos.suppliers||[]).length};}
 
 window.backupFullJSON=async()=>{
+  if(!_canMang('sao lưu'))return;   /* [SN114] */
   const btn=document.getElementById('full-backup-btn');const old=btn?btn.textContent:'';if(btn){btn.textContent='⏳ Đang sao lưu toàn bộ...';btn.disabled=true;}
   try{
     const data=await buildFullBackupV2();
@@ -9220,6 +9269,8 @@ async function _wipeOrders(ref,keep){const s=await getDocs(ref);for(const d of s
 
 window.runFullRestore=async()=>{
   if(!_fullParsed)return;
+  if(!_canMang('phục hồi'))return;   /* [SN114] */
+  let _hong=0,_hongVi='';const _loi=e=>{_hong++;if(!_hongVi)_hongVi=String((e&&(e.code||e.message))||'');};
   const mode=document.querySelector('input[name="full-mode"]:checked').value;
   if(mode==='replace'){
     if(!confirm('⚠️ GHI ĐÈ TOÀN BỘ:\nXoá hết Sổ Nợ + Bán hàng hiện tại rồi thay bằng file.\nKhông thể hoàn tác. Chắc chắn?'))return;
@@ -9233,7 +9284,7 @@ window.runFullRestore=async()=>{
   try{
     /* ---------- PHẦN 1: SỔ NỢ (dùng lại logic Nhập/Phục hồi) ---------- */
     fullLog('▶ Phục hồi SỔ NỢ...');
-    const custs=_fullParsed.customers.map(c=>({id:(typeof c.id==='string'?c.id:''),name:String(c.name||'').trim(),phone:String(c.phone||'').trim(),address:String(c.address||'').trim(),debt:parseVnd(c.debt),shareToken:c.shareToken||null,transactions:(c.transactions||[]).map(t=>{const o={type:normType(t.type),amount:parseVnd(t.amount),note:String(t.note||'').trim(),memo:String(t.memo||'').trim(),date:parseViDate(t.date)};if(attHas(t.att))o.att=t.att;return o;})})).filter(c=>c.name);
+    const custs=_fullParsed.customers.map(c=>({id:(typeof c.id==='string'?c.id:''),name:String(c.name||'').trim(),phone:String(c.phone||'').trim(),address:String(c.address||'').trim(),debt:parseVnd(c.debt),shareToken:c.shareToken||null,them:_docThem(c.them),transactions:(c.transactions||[]).map(_docDong)})).filter(c=>c.name);
     if(mode==='replace'){
       fullLog('  🗑 Xoá khách & giao dịch cũ...');
       /* [TỰ DỌN] ảnh + chữ ký mà file phục hồi còn trỏ tới ⇒ GIỮ (file sao lưu chỉ lưu link, không lưu ảnh) */
@@ -9245,22 +9296,21 @@ window.runFullRestore=async()=>{
         const _cc=cd.data();if(_cc.shareToken&&!_keepTok.has(String(_cc.shareToken))){try{await purgeShare(_cc.shareToken,UID);}catch(e){}}
         await deleteDoc(doc(db,'users',UID,'customers',cd.id));}
     }
-    const existing=new Map();
-    if(mode!=='replace'){const cur=await getDocs(collection(db,'users',UID,'customers'));cur.docs.forEach(cd=>{const c=cd.data();existing.set(String(c.name||'').toLowerCase(),{id:cd.id,tok:c.shareToken||null});});}   /* [SN2] nhớ cả mã link khách đang dùng */
+    const _gheps=_ghepKhach(custs,mode!=='replace'?(await getDocs(collection(db,'users',UID,'customers'))).docs:[]);   /* [SN114] */
     let addedC=0,updatedC=0,addedT=0,skipT=0;
     const _usedId=new Set(),_idOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);   /* [TỰ DỌN] ghi đè: dựng lại khách ĐÚNG mã cũ */
     for(const inc of custs){
-      const key=inc.name.toLowerCase();let custId;const exKeys=new Map();let _cuTok=null,_tongCo=null,_tongThem=0,_soCo=0;   /* [SN1] ĐẾM số dòng đã có theo từng khoá — xem runImport · [SN2] khách ĐÃ CÓ: mã link + tổng & số dòng đang có */
-      if(existing.has(key)){custId=existing.get(key).id;_cuTok=existing.get(key).tok||null;_tongCo=0;updatedC++;const ex=await getDocs(collection(db,'users',UID,'customers',custId,'transactions'));ex.docs.forEach(td=>{const t=td.data();const _k=`${ymd(t.date)}|${t.type}|${Number(t.amount)||0}|${(t.note||'').trim()}`;exKeys.set(_k,(exKeys.get(_k)||0)+1);_tongCo+=(t.type==='mua'?1:-1)*(Number(t.amount)||0);_soCo++;});}
-      else{let ref;if(mode==='replace'&&_idOk(inc.id)&&!_usedId.has(inc.id)){ref=doc(db,'users',UID,'customers',inc.id);await setDoc(ref,qcTagKhach({name:inc.name,phone:inc.phone,address:inc.address,debt:inc.debt,createdAt:serverTimestamp()}));_usedId.add(inc.id);}else ref=await addDoc(collection(db,'users',UID,'customers'),qcTagKhach({name:inc.name,phone:inc.phone,address:inc.address,debt:inc.debt,createdAt:serverTimestamp()}));custId=ref.id;addedC++;existing.set(key,{id:custId});}
-      for(const t of inc.transactions){const k=`${ymd(t.date)}|${t.type}|${t.amount}|${(t.note||'').trim()}`;if((exKeys.get(k)||0)>0){exKeys.set(k,exKeys.get(k)-1);skipT++;continue;}const td2={type:t.type,amount:t.amount,note:t.note,memo:t.memo||'',date:t.date,createdAt:serverTimestamp()};if(attHas(t.att))td2.att=t.att;await addDoc(collection(db,'users',UID,'customers',custId,'transactions'),td2);addedT++;_tongThem+=(t.type==='mua'?1:-1)*(Number(t.amount)||0);}
+      const _gh=_gheps.get(inc);let custId,_exD=[];let _cuTok=null,_tongCo=null,_tongThem=0,_soCo=0;   /* [SN1] ĐẾM số dòng đã có theo từng khoá — xem runImport · [SN2] khách ĐÃ CÓ: mã link + tổng & số dòng đang có */
+      if(_gh){custId=_gh.id;_cuTok=_gh.tok||null;_tongCo=0;updatedC++;const ex=await getDocs(collection(db,'users',UID,'customers',custId,'transactions'));_exD=ex.docs;ex.docs.forEach(td=>{const t=td.data();_tongCo+=(t.type==='mua'?1:-1)*(Number(t.amount)||0);_soCo++;});}
+      else{let ref;if(mode==='replace'&&_idOk(inc.id)&&!_usedId.has(inc.id)){ref=doc(db,'users',UID,'customers',inc.id);await setDoc(ref,qcTagKhach({name:inc.name,phone:inc.phone,address:inc.address,debt:inc.debt,createdAt:serverTimestamp()}));_usedId.add(inc.id);}else ref=await addDoc(collection(db,'users',UID,'customers'),qcTagKhach({name:inc.name,phone:inc.phone,address:inc.address,debt:inc.debt,createdAt:serverTimestamp()}));custId=ref.id;addedC++;}
+      const _loc=_locDong(inc.transactions,_exD);skipT+=_loc.bo;for(const t of _loc.them){await _ghiDong(custId,t);addedT++;_tongThem+=(t.type==='mua'?1:-1)*(Number(t.amount)||0);}   /* [SN114] */
       let _moDau=0;if((_tongCo===null||_soCo===0)&&!inc.transactions.length&&Math.round(Number(inc.debt)||0)!==0){_moDau=Math.round(Number(inc.debt)||0);await addDoc(collection(db,'users',UID,'customers',custId,'transactions'),{type:(_moDau>0?'mua':'tra'),amount:Math.abs(_moDau),note:'Nợ cũ chuyển sang (nhập từ file)',memo:'',date:new Date(),createdAt:serverTimestamp()});addedT++;}   /* [SN2] xem runImport */
       const _noMoi=(_tongCo||0)+_tongThem+_moDau;   /* [SN2] số nợ = tổng các dòng THẬT trong sổ — xem runImport */
-      const cd2={name:inc.name,phone:inc.phone,address:inc.address,debt:_noMoi};if(inc.shareToken)cd2.shareToken=inc.shareToken;await setDoc(doc(db,'users',UID,'customers',custId),cd2,{merge:true});
-      const _tokKhach=inc.shareToken||_cuTok;if(_tokKhach){try{await syncShare(_tokKhach,custId,inc.name,inc.phone,_noMoi);}catch(e){}}   /* [SN2] trang khách xem dựng lại từ sổ thật */
+      const cd2=_ttKhach(inc,_gh,_noMoi);await setDoc(doc(db,'users',UID,'customers',custId),cd2,{merge:true});
+      const _tokKhach=_cuTok||inc.shareToken;if(_tokKhach){try{await syncShare(_tokKhach,custId,(_gh&&_gh.c.name)||inc.name,(_gh&&_gh.c.phone)||inc.phone,_noMoi);}catch(e){}}   /* [SN2] trang khách xem dựng lại từ sổ thật */
     }
     fullLog(`  ✓ Khách mới ${addedC} · cập nhật ${updatedC} · GD thêm ${addedT} · bỏ trùng ${skipT}`);
-    if(_fullParsed.settings&&_fullParsed.settings.bankBin){try{await setDoc(doc(db,'users',UID,'meta','shopSettings'),_fullParsed.settings,{merge:true});fullLog('  ⚙️ Đã phục hồi cài đặt.');}catch(e){}}
+    try{await _nhanCaiDat(_fullParsed.settings,mode,m=>fullLog('  '+m));}catch(e){_loi(e);}
 
     /* ---------- PHẦN 2: BÁN HÀNG (giữ nguyên id) ---------- */
     fullLog('▶ Phục hồi BÁN HÀNG...');
@@ -9277,16 +9327,23 @@ window.runFullRestore=async()=>{
     for(const b of (pos.branches||[])){if(b.id==='main')continue;try{await setDoc(doc(db,'users',UID,'branches',b.id),{name:b.name||'',createdAt:_isoDate(b.createdAt)||serverTimestamp()},{merge:true});}catch(e){}}
     try{const mainB=(pos.branches||[]).find(b=>b.id==='main');await setDoc(doc(db,'users',UID,'branches','main'),{name:(mainB&&mainB.name)||'Chi nhánh chính'},{merge:true});}catch(e){}
     // NCC / thanh toán NCC / nhân viên (giữ id)
-    for(const s of (pos.suppliers||[])){if(!s.id)continue;await setDoc(doc(db,'users',UID,'suppliers',s.id),{name:s.name||'',phone:s.phone||'',address:s.address||'',debt:Number(s.debt)||0,createdAt:_isoDate(s.createdAt)||serverTimestamp()},{merge:true});}
-    for(const sp of (pos.supplierPayments||[])){if(!sp.id)continue;await setDoc(doc(db,'users',UID,'supplier_payments',sp.id),{supplierId:sp.supplierId||'',amount:Number(sp.amount)||0,at:_isoDate(sp.at)||serverTimestamp()},{merge:true});}
-    for(const st of (pos.staff||[])){if(!st.id)continue;await setDoc(doc(db,'users',UID,'staff',st.id),{name:st.name||'',pin:String(st.pin||''),role:st.role||'cashier',createdAt:_isoDate(st.createdAt)||serverTimestamp()},{merge:true});}
+    /* [SN114] Gộp = GIỮ dữ liệu đang có: món, đơn, nhà cung cấp, nhân viên đã có trong app thì để nguyên, chỉ thêm cái còn thiếu.
+       Trước đây tệp cũ ghi chồng lên ⇒ tồn kho, giá bán, nợ nhà cung cấp quay về số cũ. */
+    let _giu=0;const _coSan=async ref=>mode==='replace'?new Set():new Set((await getDocs(ref)).docs.map(d=>d.id));
+    const _nd=it=>{const data=Object.assign({},it);delete data.id;['createdAt','at','date'].forEach(f=>{if(data[f]!==undefined)data[f]=_isoDate(data[f])||serverTimestamp();});
+      for(const f in data){const v=data[f];if(v&&typeof v==='object'&&typeof v.seconds==='number'&&typeof v.nanoseconds==='number'&&Object.keys(v).length===2)data[f]=new Date(v.seconds*1000);}return data;};
+    for(const [_ds,_ten] of [[pos.suppliers,'suppliers'],[pos.supplierPayments,'supplier_payments'],[pos.staff,'staff']]){
+      if(!(_ds||[]).length)continue;let co;try{co=await _coSan(collection(db,'users',UID,_ten));}catch(e){_loi(e);continue;}
+      for(const it of _ds){if(!it.id)continue;if(co.has(it.id)){_giu++;continue;}try{await setDoc(doc(db,'users',UID,_ten,it.id),_nd(it),{merge:true});}catch(e){_loi(e);}}}
     // sản phẩm/đơn/kho theo từng chi nhánh (giữ id, chuyển mốc thời gian)
     const cols2=['products','orders','stock_moves','purchases','returns'];
     const byBranch=pos.byBranch||{};let wP=0,wO=0;
     for(const bId in byBranch){const bd=byBranch[bId];
-      for(const n of cols2){for(const it of (bd[n]||[])){const id=it.id;if(!id)continue;const data=Object.assign({},it);delete data.id;['createdAt','at','date'].forEach(f=>{if(data[f]!==undefined)data[f]=_isoDate(data[f])||serverTimestamp();});try{await setDoc(doc(_posPath(bId,n),id),data,{merge:true});if(n==='products')wP++;if(n==='orders')wO++;}catch(e){}}}
+      for(const n of cols2){if(!(bd[n]||[]).length)continue;let co;try{co=await _coSan(_posPath(bId,n));}catch(e){_loi(e);continue;}
+        for(const it of bd[n]){const id=it.id;if(!id)continue;if(co.has(id)){_giu++;continue;}try{await setDoc(doc(_posPath(bId,n),id),_nd(it),{merge:true});if(n==='products')wP++;if(n==='orders')wO++;}catch(e){_loi(e);}}}
     }
-    fullLog(`  ✓ Sản phẩm ${wP} · Đơn ${wO} (đã ghi theo chi nhánh, giữ nguyên liên kết).`);
+    fullLog(`  ✓ Thêm sản phẩm ${wP} · đơn ${wO}`+(_giu?` · giữ nguyên ${_giu} mục đang có`:'')+'.');
+    if(_hong){fullLog('\n⚠️ CHƯA ĐỦ: '+_hong+' mục không ghi được ('+_hongVi+').');markDirty();alert('⚠️ Phục hồi CHƯA ĐỦ.\n\n'+_hong+' mục không ghi được'+(/permission/.test(_hongVi)?' vì gói Bán hàng chưa mở hoặc đã hết hạn':'')+'.\nPhần còn lại đã ghi xong. '+(/permission/.test(_hongVi)?'Gia hạn rồi':'Kiểm tra mạng rồi')+' chọn lại tệp này, để chế độ Gộp và bấm nhập lần nữa.');if(cancelBtn)cancelBtn.disabled=false;if(runBtn)runBtn.disabled=false;return;}
     fullLog('\n✅ HOÀN TẤT PHỤC HỒI TOÀN BỘ.');
     markDirty();
     alert('✅ Đã phục hồi TOÀN BỘ vào hệ thống!\n\nSổ Nợ + Bán hàng đã được ghi lại.\nTải lại trang để thấy dữ liệu mới nhất.');
@@ -19595,6 +19652,7 @@ a:`<b class="snai-h">📤 Nhập / Phục hồi dữ liệu</b>
 <li>Bấm <b>📥 Bắt đầu nhập</b>.</li>
 <li><b>CHỜ CHO CHẠY XONG HẲN.</b> Tuyệt đối <b>đừng tắt app</b>, đừng khóa màn hình, đừng chuyển sang app khác. Dữ liệu nhiều thì có thể mất vài phút.</li>
 </ol>
+<div class="snai-tip">📶 Sao lưu và phục hồi đều <b>cần có mạng</b>. Mất mạng thì app sẽ báo, có mạng lại rồi làm.</div>
 <div class="snai-ok">🛟 <b>Phục hồi bản CỨU HỘ (có cả phần Bán hàng):</b> dùng nút riêng ghi <b>♻️ Phục hồi CỨU HỘ (toàn bộ)</b> chứ không phải nút thường ở trên.</div>`},
 
 {c:'sl',t:'Chế độ Gộp và Ghi đè khác nhau gì?',k:'gop ghi de merge overwrite khac nhau che do nhap du lieu chon cai nao',
@@ -19602,7 +19660,8 @@ a:`<b class="snai-h">🔀 Gộp vs Ghi đè</b>
 <b>👉 Đây là lựa chọn QUAN TRỌNG NHẤT khi phục hồi dữ liệu.</b> Chọn sai có thể mất sạch. Hãy đọc kỹ trước khi bấm.
 <b>📖 GỘP — an toàn:</b>
 <ul>
-<li><b>Giữ nguyên</b> toàn bộ dữ liệu đang có trong máy.</li>
+<li><b>Giữ nguyên</b> toàn bộ dữ liệu đang có: số nợ đang ghi, số điện thoại khách, tồn kho, giá bán, tài khoản ngân hàng.</li>
+<li>Hai khách <b>trùng tên</b> mà khác số điện thoại thì vẫn là <b>hai người riêng</b>.</li>
 <li><b>Chỉ THÊM VÀO</b> phần lấy từ tệp.</li>
 <li><b>Không xóa gì cả.</b></li>
 <li><i>👉 Dùng khi: bổ sung dữ liệu cũ · gộp dữ liệu từ 2 máy khác nhau · không chắc chắn.</i></li>
@@ -25102,10 +25161,14 @@ function ktMirror(){
     ktTo.textContent=kttx(el);
     var V=ktVis(); ktTo.style.left=Math.round(V.l+V.w/2)+'px'; ktTo.style.maxWidth=Math.round(V.w*0.9)+'px';
     var H=ktH(),sf=ktSafe(),L=ktLayer();
-    if(L&&!L.base){ ktTo.style.top=Math.round(sf.t+60)+'px'; ktTo.style.bottom='auto'; }
+    if(L&&!L.base){
+      var tp0=Math.round(sf.t+60);
+      if(ktSos&&ktSos.classList.contains('on')){ var rs=ktSos.getBoundingClientRect(); if(rs.top>=0&&rs.top<H*0.3&&rs.bottom+8>tp0) tp0=Math.round(rs.bottom+8); }   /* [SN114] đứng dưới nút 🆘, không để nút che chữ */
+      ktTo.style.top=tp0+'px'; ktTo.style.bottom='auto';
+    }
     else{
       var tp=H;
-      ktvs('#km-nav2,#pos-screen .sk-tabs,#sk-cartbar:not(.hide)').forEach(function(b){ var rr=b.getBoundingClientRect(); if(rr.top<tp&&rr.top>H*0.5) tp=rr.top; });
+      ktvs('#km-nav,#km-nav2,#pos-screen .sk-tabs,#sk-cartbar:not(.hide)').forEach(function(b){ var rr=b.getBoundingClientRect(); if(rr.top<tp&&rr.top>H*0.5) tp=rr.top; });
       ktTo.style.top='auto'; ktTo.style.bottom=Math.round(Math.max(24+sf.b,H-tp+12))+'px';
     }
     ktTo.classList.add('on');
@@ -25427,7 +25490,7 @@ function ktSosSync(){
     }
     var was=ktSos.classList.contains('on'),now=Date.now();
     ktSos.classList.add('on');
-    if(!was||L.k!==ktSosLay||now-ktSosAt>2500){ ktSosLay=L.k; ktSosAt=now; ktSosPlace(); }
+    if(!was||L.k!==ktSosLay||now-ktSosAt>2500){ ktSosLay=L.k; ktSosAt=now; ktSosPlace(); ktMirror(); }
   }catch(e){}
 }
 
@@ -51239,8 +51302,8 @@ body.km #tnk-fab{bottom:calc(156px + var(--safe-bot))}
 body.km #snai-fab.snai-pos~#tnk-fab,body.km.km-pos #tnk-fab{bottom:calc(212px + var(--safe-bot))}
 body.km.km-x-home:not(.km-pos) #tnk-fab,body.km.km-x-muc:not(.km-pos) #tnk-fab{display:none !important}
 /* các dải báo ở đáy màn hình (mất mạng, có bản mới, nhắc việc…): đứng trên thanh nút dưới, không đè lên nút */
-body.km #pwaNetBadge,body.km #pwaUpdateBar,body.km #nhac-wrap,body.km #qtx-tin,body.km #dsl-sync-pill,body.km #snai-kt-toast,body.km .toast,body.km #alg-mini{bottom:calc(98px + var(--safe-bot)) !important}
-body.km.km-pos #pwaNetBadge,body.km.km-pos #pwaUpdateBar,body.km.km-pos #nhac-wrap,body.km.km-pos #qtx-tin,body.km.km-pos #dsl-sync-pill,body.km.km-pos #snai-kt-toast,body.km.km-pos .toast{bottom:calc(144px + var(--safe-bot)) !important}
+body.km #pwaNetBadge,body.km #pwaUpdateBar,body.km #nhac-wrap,body.km #qtx-tin,body.km #dsl-sync-pill,body.km .toast,body.km #alg-mini{bottom:calc(98px + var(--safe-bot)) !important}
+body.km.km-pos #pwaNetBadge,body.km.km-pos #pwaUpdateBar,body.km.km-pos #nhac-wrap,body.km.km-pos #qtx-tin,body.km.km-pos #dsl-sync-pill,body.km.km-pos .toast{bottom:calc(144px + var(--safe-bot)) !important}
 body.km:not(.km-pos) #pwaNetBadge.off{display:none}                                   /* mất mạng: phần Sổ Nợ đã có dải "Mất mạng" riêng, khỏi hiện 2 dải chồng nhau */
 body.km #dsl-sync-pill{max-width:calc(100vw - 104px) !important}
 body.km #pwaNetBadge{box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);white-space:normal}
