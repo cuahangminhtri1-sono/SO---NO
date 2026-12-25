@@ -86,6 +86,8 @@ button{font-family:inherit;cursor:pointer}
 #xong p{margin:0 0 26px;font-size:14.5px;color:#4a6a61;line-height:1.65;max-width:300px}
 #xong button{border:none;background:#0d7a5f;color:#fff;border-radius:13px;padding:14px 30px;font-size:15.5px;font-weight:800}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#km{display:none;margin:10px 12px 2px;background:#fdf1ec;border:1px solid #f3cfc2;border-radius:15px;padding:11px 14px;color:#7d2711;font-size:15.5px;line-height:1.45}
+#km b{display:block;font-size:16px;margin-bottom:3px}#km div{overflow-wrap:anywhere;padding:2px 0}#km small{display:block;font-size:13.5px;color:#8a4a36}
 .mon.het{opacity:.55}
 .tag-het{flex:none;font-size:12px;font-weight:700;color:#b02a2a;background:#fdecec;border-radius:8px;padding:5px 9px}
 </style>
@@ -99,6 +101,7 @@ button{font-family:inherit;cursor:pointer}
 </div>
 <div id="offline">Đang dùng thực đơn đã lưu — mạng yếu</div>
 
+<div id="km"></div>
 <div id="bao"><div class="ic">⏳</div><h2>Đang mở thực đơn…</h2><p>Chờ một chút nhé.</p></div>
 <div id="ds"></div>
 
@@ -117,6 +120,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="canh">Gửi xong, nhân viên sẽ ra xác nhận rồi mới tính vào hoá đơn bàn.</div>
     <div id="gio"></div>
     <div id="tong"><span>Tạm tính</span><b>0đ</b></div>
+    <div class="canh" id="km-gio" style="display:none">🎁 Khuyến mãi được trừ lúc quán tính tiền.</div>
     <input id="note" type="text" maxlength="300" placeholder="Ghi chú cho cả đơn (không cay, ít đá…)">
     <button id="gui" type="button">Gửi bếp</button>
     <button id="dong-khay" type="button">Gọi thêm món</button>
@@ -366,7 +370,7 @@ async function chay(){
       return;
     }
   }else{
-    try{ localStorage.setItem(KMENU, JSON.stringify({quan:d.quan,ownerUid:d.ownerUid,chiNhanh:d.chiNhanh,ban:d.ban||null,menu:d.menu||[]})); }catch(e){}
+    try{ localStorage.setItem(KMENU, JSON.stringify({quan:d.quan,ownerUid:d.ownerUid,chiNhanh:d.chiNhanh,ban:d.ban||null,menu:d.menu||[],km:d.km||[]})); }catch(e){}
   }
 
   if(d.nhanDon === false){
@@ -393,8 +397,26 @@ async function chay(){
   $('#top').style.display='block';
   $('#quan').textContent = d.quan || 'Thực đơn';
   $('#ban').textContent  = (/^\s*bàn\b/i.test(tenBan()) ? '' : 'Bàn ') + tenBan();   /* [GD56] tên bàn đã có chữ "Bàn" thì không lặp */
-  ve(); veThanh();
+  ve(); veThanh(); veKM();
 }
+
+/* ═════════ [UD2] KHUYẾN MÃI ĐANG CHẠY ═════════ */
+function kmPhut(s){ const m=/^(\d{1,2}):(\d{2})$/.exec(String(s||'')); return m?Number(m[1])*60+Number(m[2]):-1; }
+function kmGio(s){ const m=String(s).split(':'); return Number(m[0])+' giờ'+(m[1]==='00'?'':' '+m[1]); }
+function kmTrang(r,now){   /* 1 = đang chạy · 2 = lát nữa trong ngày · 0 = không */
+  const p=now.getHours()*60+now.getMinutes(), a=kmPhut(r.g1), b=kmPhut(r.g2), co=a>=0&&b>=0&&a!==b, dem=co&&a>b; let d=now;
+  if(dem&&p<b){ d=new Date(now); d.setDate(d.getDate()-1); }
+  const hop=x=>{ const n=x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2); return !(r.d1&&n<r.d1)&&!(r.d2&&n>r.d2)&&!(Array.isArray(r.t)&&r.t.length&&r.t.length<7&&r.t.indexOf(x.getDay())<0); };
+  if(hop(d)&&(!co||(dem?(p>=a||p<b):(p>=a&&p<b)))) return 1;
+  return co&&p<a&&hop(now)?2:0;
+}
+function veKM(){
+  const o=$('#km'), L=(SHOP&&Array.isArray(SHOP.km)?SHOP.km:[]).filter(r=>r&&r.n), now=new Date(); let dang='', sau='';
+  L.forEach(r=>{ const t=kmTrang(r,now), g=r.g1&&r.g2; if(t===1) dang+='<div>'+esc(r.n)+(g?'<small>Tới '+kmGio(r.g2)+'</small>':'')+'</div>'; else if(t===2) sau+='<div>'+esc(r.n)+'<small>Từ '+kmGio(r.g1)+' tới '+kmGio(r.g2)+'</small></div>'; });
+  o.innerHTML=(dang?'<b>🎁 Đang khuyến mãi</b>'+dang:'')+(sau?'<b'+(dang?' style="margin-top:7px"':'')+'>🎁 Lát nữa có khuyến mãi</b>'+sau:''); o.style.display=dang||sau?'block':'none';
+  $('#km-gio').style.display=dang?'block':'none';
+}
+setInterval(()=>{ if(SHOP) veKM(); }, 30000);
 
 /* ═════════ GỬI ĐƠN ═════════ */
 $('#gui').onclick = async ()=>{
