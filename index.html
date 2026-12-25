@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN118"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN119"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -14000,7 +14000,7 @@ var API={
   },
   fb:{db:db,doc:doc,collection:collection,getDoc:getDoc,getDocs:getDocs,setDoc:setDoc,addDoc:addDoc,
       updateDoc:updateDoc,deleteDoc:deleteDoc,writeBatch:writeBatch,increment:increment,
-      serverTimestamp:serverTimestamp,query:query,where:where,orderBy:orderBy,limit:limit,onSnapshot:onSnapshot}
+      serverTimestamp:serverTimestamp,query:query,where:where,orderBy:orderBy,limit:limit,onSnapshot:onSnapshot,runTransaction:runTransaction}
 };
 window.SKMOD=API;
 })();
@@ -14258,7 +14258,7 @@ function render(){
     zs[z].forEach(function(t){
       var n=(t.cart||[]).length,busy=n>0||t.openAt;
       h+='<button class="fnb-t'+(busy?' busy':'')+(CUR===t.id?' cur':'')+'" data-act="fnb-open" data-id="'+t.id+'">'
-        +'<b>'+C.esc(t.name||'')+'</b>'
+        +'<b>'+C.esc(t.name||'')+(t.ghi?' 📝':'')+'</b>'
         +'<span>'+(busy?(money(sumCart(t.cart))+(t.openAt?(' · '+hhmm(mins(t.openAt))):'')):'Trống')+'</span></button>';
     });
     h+='</div>';
@@ -14271,7 +14271,7 @@ function bar(){
   if(!CUR){if(b)b.remove();return;}
   var t=TB.filter(function(x){return x.id===CUR;})[0];if(!t){if(b)b.remove();return;}
   if(!b){b=document.createElement('div');b.id='fnb-bar';b.className='fnb-bar';v.insertBefore(b,v.firstChild);}
-  b.innerHTML='🍽️ Đang phục vụ: '+C.esc(t.name||'')+'<button data-act="fnb-hold">💾 Giữ bàn</button>';
+  b.innerHTML='<span>🍽️ Đang phục vụ: '+C.esc(t.name||'')+(t.ghi?'<br><small>📝 Khách dặn: '+C.esc(t.ghi)+'</small>':'')+'</span><button data-act="fnb-hold">💾 Giữ bàn</button>';
 }
 
 /* ═══ [QR] ĐỒNG BỘ MÓN KHÁCH GỌI THÊM VÀO GIỎ ĐANG PHỤC VỤ ═══
@@ -14347,7 +14347,7 @@ async function clearTable(id,goc){
     if(con.length){
       await skChoGhi(F.updateDoc(tdoc(id),{cart:con,openAt:Date.now()}));
       try{C.toast('⚠️ Bàn còn '+con.length+' món khách gọi thêm CHƯA tính tiền — đã giữ lại trên bàn');}catch(_){}
-    }else await skChoGhi(F.updateDoc(tdoc(id),{cart:[],openAt:null}));
+    }else await skChoGhi(F.updateDoc(tdoc(id),{cart:[],openAt:null,ghi:''}));
   }catch(e){}
 }
 
@@ -14522,7 +14522,7 @@ M.act('fnb-bom-x',function(){C.closeModal('#fnb-bom');});
    Bản cũ chỉ onSnapshot 1 lần lúc boot ⇒ khoá cứng vào chi nhánh chính: sang chi
    nhánh khác vẫn thấy bàn của chi nhánh chính (bàn ma), thêm bàn không hiện ra,
    giữ bàn báo lỗi, và tab Đơn QR báo "chưa có bàn" nên không tạo được mã QR. */
-var SUBCN=null, SUBLOI=false;
+var SUBCN=null, SUBLOI=false, TB_CO=false;
 /* [QC15] bàn còn món chưa tính tiền — quỹ ca đọc lúc chốt ca */
 window.fnbBanMo=function(){
   try{ if(!M.flag('fnb'))return []; }catch(e){ return []; }
@@ -14535,10 +14535,10 @@ function nghe(){
   if(cn===SUBCN&&(UNSUB||SUBLOI))return;
   if(UNSUB){try{UNSUB();}catch(e){}UNSUB=null;}
   if(CUR){CUR=null;BASE='[]';bar();}          /* bàn đang phục vụ thuộc chi nhánh cũ → bỏ, tránh ghi nhầm */
-  SUBCN=cn;SUBLOI=false;TB=[];render();
+  SUBCN=cn;SUBLOI=false;TB_CO=false;TB=[];render();
   try{
     UNSUB=F.onSnapshot(tcol(),function(s){
-      TB=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});
+      TB=s.docs.map(function(d){var o=d.data()||{};o.id=d.id;return o;});TB_CO=true;
       if(CUR){var _t=TB.filter(function(x){return x.id===CUR;})[0];if(_t)dongBo(_t);}   /* [QR] món khách gọi thêm vừa nhận vào bàn → cộng ngay vào giỏ đang phục vụ */
       render();bar();
     },function(e){console.error('[fnb] mất kết nối sơ đồ bàn',e);UNSUB=null;SUBLOI=true;
@@ -14572,9 +14572,11 @@ M.on('order:saved',async function(c){
 /* [SN118] đang phục vụ bàn thì nút Giữ đơn = Giữ bàn (trước đây món nằm cả trong đơn giữ lẫn trên bàn) */
 window.fnbCho=function(){try{if(!M.flag('fnb')||!CUR)return null;var t=TB.filter(function(x){return x.id===CUR;})[0]||{};return {ten:t.name||'bàn',nut:'Giữ bàn',giu:function(){C.closeCart();hold();}};}catch(e){return null;}};
 /* [SN118] món có công thức: làm được bao nhiêu phần, vốn 1 phần theo nguyên liệu */
+window.fnbBan=function(){return (M.flag('fnb')&&TB_CO)?TB.slice():null;};   /* [SN119] sơ đồ bàn đang nghe, chưa về thì null */
 window.SKCT={
   co:function(p){try{return !!(M.flag('fnb')&&(bom_(p)||[]).length);}catch(e){return false;}},
   con:function(p){var n=Infinity;(bom_(p)||[]).forEach(function(g){var q=Number(g.qty)||0,x=prod(g.id);if(q>0&&x)n=Math.min(n,Math.floor(((Number(x.stock)||0)+1e-9)/q));});return n===Infinity?null:Math.max(0,n);},
+  nl:function(){var r={};C.products().forEach(function(p){(bom_(p)||[]).forEach(function(x){if(x&&x.id)r[x.id]=1;});});return r;},   /* [SN119] hàng nào là nguyên liệu */
   von:function(p){var t=0;(bom_(p)||[]).forEach(function(g){var x=prod(g.id);if(x)t+=(Number(x.cost)||0)*(Number(g.qty)||0);});return Math.round(t);}
 };
 M.on('view:show',function(c){if(!M.flag('fnb'))return;ketMo();nghe();if(c&&c.view==='sell')bar();});
@@ -15093,6 +15095,7 @@ M.on('order:saved',async function(c){
   }
   if(ids.length)render();
 });
+window.rmDangGoi=function(){return M.flag('rm')?CUR:null;};   /* [SN119] */
 window.rmLaPhong=function(p){try{var r=M.flag('rm')?RM(p):null;return !!(r&&r.rate>0);}catch(e){return false;}};
 window.rmDangMo=function(id){try{var r=M.flag('rm')?RM(prod(id)):null;return !!(r&&r.openAt>0);}catch(e){return false;}};
 /* [SN118] nút Giữ đơn khi đang phục vụ phòng */
@@ -19103,7 +19106,7 @@ a:`<b class="snai-h">🖼️ Ảnh sản phẩm</b>
 <div class="snai-ok">✅ <b>Biết là làm đúng khi:</b> sản phẩm có ảnh nhỏ ở danh sách Kho, và ô sản phẩm ở tab Bán hiện hình.</div>
 <div class="snai-warn">⚠️ <b>Tải ảnh cần có mạng.</b> Bán hàng offline vẫn bình thường — có mạng rồi gắn ảnh sau.</div>
 <div class="snai-tip">💡 Có sẵn link ảnh trên mạng thì bấm <b>🔗 Dán link</b> trong khung ảnh. Muốn gỡ ảnh thì bấm <b>🗑 Bỏ ảnh</b> rồi <b>Lưu</b>.</div>
-<div class="snai-tip">💡 Link bán online tự cập nhật ảnh khi máy chủ shop đang mở app (muốn lên ngay thì bấm <b>Cập nhật hàng lên link</b>). Thực đơn QR tại bàn thì bấm <b>Cập nhật thực đơn lên mã</b>.</div>
+<div class="snai-tip">💡 Link bán online tự cập nhật ảnh khi máy chủ shop đang mở app (muốn lên ngay thì bấm <b>Cập nhật hàng lên link</b>). Thực đơn QR tại bàn cũng vậy, muốn lên ngay thì bấm <b>Cập nhật thực đơn lên mã</b>.</div>
 <div class="snai-ok">🧹 Ảnh cũ không còn dùng (đã đổi ảnh khác, đã xóa sản phẩm) thì app <b>tự dọn định kỳ</b> trên máy chủ shop. Bạn không phải làm gì — ảnh đang dùng không bao giờ bị đụng tới.</div>`},
 
 {c:'kho',t:'Chuyển kho sang chi nhánh khác',k:'chuyen kho chi nhanh khac dieu chuyen hang qua cua hang khac transfer',
@@ -21084,20 +21087,21 @@ a:`<b class="snai-h">🔔 Nhận đơn khách gửi</b>
 <ol>
 <li>Nghe chuông → bấm <b>Xem đơn</b> trên khung báo đỏ (hoặc tự mở tab <b>Đơn QR</b>).</li>
 <li>Xem đơn: <b>tên bàn</b>, <b>danh sách món</b>, <b>ghi chú của khách</b>, <b>tạm tính theo giá kho</b>.</li>
-<li>Đúng rồi thì bấm <b>Nhận vào bàn</b> — món chạy thẳng vào bàn đó trong sơ đồ bàn.</li>
+<li>Đúng rồi thì bấm <b>Nhận vào bàn</b> — món chạy thẳng vào bàn đó trong sơ đồ bàn. Lời khách dặn chung (ít đá, không cay) đi theo bàn: bàn có dấu 📝, mở bàn ra là thấy dòng <b>Khách dặn</b>.</li>
 <li>Khách gọi đùa, gọi nhầm thì bấm <b>Bỏ đơn</b> — món <b>KHÔNG vào bill</b>.</li>
 </ol>
 <b>💰 Tính tiền:</b> làm y như thường — vào tab <b>🍽️ Bàn</b> → bấm vào bàn đó → kiểm lại món → <b>thanh toán</b>.
+<div class="snai-ok">✅ Hai máy cùng bấm <b>Nhận vào bàn</b> một đơn thì chỉ một máy ăn, <b>không bị tính 2 lần</b>.</div>
 <div class="snai-ok">✅ Nhận đơn xong, món nằm trong bàn <b>y hệt như nhân viên tự bấm</b> — vẫn sửa được số lượng, xóa món, thêm món, giảm giá.</div>
 <div class="snai-ok">✅ <b>Bàn đó đang mở sẵn trên máy tính tiền thì món khách gọi thêm TỰ CỘNG vào giỏ đang phục vụ</b>, kèm dòng báo <i>"Bàn … gọi thêm — đã cộng … món vào giỏ"</i>. Không sợ tính thiếu tiền, không sợ mất món lúc đóng bàn.</div>
 <div class="snai-warn">⚠️ Báo <b>"món không còn trong kho"</b>: món đó đã bị xóa khỏi kho sau khi đẩy thực đơn lên. App <b>bỏ qua món đó</b> và liệt kê tên ra — nhớ <b>báo khách đổi món</b>.</div>
 <div class="snai-warn">⚠️ Báo <b>"bàn không còn trong sơ đồ"</b>: bàn đó đã bị xóa. Tạo lại bàn rồi bấm nhận lại.</div>
 <div class="snai-tip">🔕 Không nghe chuông: kiểm tra âm lượng <b>Phương tiện (Media)</b> của máy, iPhone thì tắt chế độ <b>Im lặng</b>. Mở app xong nhớ <b>chạm màn hình một lần</b> để bật tiếng (iPhone bắt buộc). App đang mở thì reo nhạc chuông của app; đã <b>tắt hẳn app</b> (đã bật thông báo) thì điện thoại <b>reo nhắc bằng tiếng thông báo</b> tới khi có người nhận đơn. Máy để ở quầy nên bật <b>Giữ màn hình luôn sáng</b> trong tab <b>Đơn QR</b>.</div>`},
 
-{c:'qr',t:'Cập nhật thực đơn lên mã QR',k:'cap nhat thuc don len ma qr them mon moi doi gia khach khong thay mon',
+{c:'qr',t:'Cập nhật thực đơn lên mã QR',k:'cap nhat thuc don len ma qr them mon moi doi gia khach khong thay mon an mon tam het mon het tren ma ban ly lon ly nho nguyen lieu',
 a:`<b class="snai-h">🔄 Cập nhật thực đơn</b>
-<div class="snai-warn">⚠️ <b>Đây là chỗ hay quên nhất.</b> Thêm món mới vào kho hoặc đổi giá thì <b>thực đơn QR KHÔNG tự đổi theo</b>. Phải bấm cập nhật một cái.</div>
-<b>🪜 Làm từng bước:</b>
+<div class="snai-ok">✅ <b>App tự làm giúp:</b> thêm món, đổi giá, đổi tên món, thêm bàn thì khoảng <b>1 phút</b> sau mã trên bàn tự đổi theo, miễn là <b>máy chủ quán đang mở app</b>.</div>
+<b>🪜 Muốn lên ngay lập tức:</b>
 <ol>
 <li>Vào <b>Kho</b> thêm món mới / sửa giá / xóa món trước đã.</li>
 <li>Qua tab <b>Đơn QR</b>.</li>
@@ -21105,12 +21109,19 @@ a:`<b class="snai-h">🔄 Cập nhật thực đơn</b>
 <li>Chờ vài giây, hiện <b>✅ Đã cập nhật thực đơn</b> kèm số món là xong.</li>
 </ol>
 <div class="snai-ok">✅ <b>KHÔNG phải in lại mã QR.</b> Mã dán trên bàn vẫn dùng tiếp, chỉ nội dung thực đơn bên trong được làm mới.</div>
-<b>🕐 Khi nào phải bấm cập nhật:</b>
+<b>🧺 Món hết, món không muốn cho khách thấy:</b>
+<ol>
+<li>Tab <b>Đơn QR</b> → bấm <b>Chọn món hiện · Tạm hết</b>.</li>
+<li>Bỏ tick là <b>ẩn món</b>. Bấm nút bên phải cho thành <b>Tạm hết</b> thì khách vẫn thấy món nhưng không gọi được.</li>
+<li>Bấm <b>Lưu &amp; cập nhật</b>. Quán có link bán online thì link cũng đổi theo.</li>
+</ol>
+<b>📌 Cần biết:</b>
 <ul>
-<li>Thêm món mới · Xóa món · Đổi <b>tên món</b> · Đổi <b>giá bán</b>.</li>
-<li>Vào đầu mỗi tháng — coi như kiểm tra định kỳ cho chắc.</li>
+<li>Món có nhiều đơn vị (ly nhỏ, ly lớn, chai, thùng) thì khách thấy <b>từng dòng riêng, đúng giá từng loại</b>.</li>
+<li><b>Nguyên liệu</b> dùng trong công thức mà không có giá bán (cà phê bột, sữa đặc) thì app <b>tự ẩn</b>, khách không thấy.</li>
+<li>Cập nhật món <b>không đụng</b> tới nút bật / tắt nhận đơn.</li>
 </ul>
-<div class="snai-tip">💡 Khách báo <i>"trên máy không có món này"</i> trong khi quán vẫn bán → <b>90% là do quên bấm cập nhật</b>. Bấm một cái là xong.</div>`},
+<div class="snai-tip">💡 Khách báo <i>"trên máy không có món này"</i>: xem món đó có bị bỏ tick không, rồi bấm <b>Cập nhật thực đơn lên mã</b> và bảo khách mở lại trang.</div>`},
 
 {c:'qr',t:'Đổi tên quán · đổi mã QR · tắt nhận đơn',k:'doi ten quan hien cho khach doi ma qr huy ma cu tat nhan don qr',
 a:`<b class="snai-h">⚙️ Ba nút chỉnh trong Đơn QR</b>
@@ -21361,7 +21372,7 @@ a:`<b class="snai-h">🧺 Chọn hàng hiện online · Tạm hết</b>
 <b>👉 Cái này để làm gì:</b> chọn món nào <b>cho khách thấy</b> trên link, món nào <b>ẩn đi</b>, và báo món nào đang <b>tạm hết</b>.
 <b>🪜 Làm từng bước:</b>
 <ol>
-<li>Tab <b>Bán online</b> → bấm <b>Chọn hàng hiện online</b>.</li>
+<li>Tab <b>Bán online</b> → bấm <b>Chọn hàng hiện online</b>. (Quán ăn: tab <b>Đơn QR</b> → <b>Chọn món hiện · Tạm hết</b>, chọn một lần cho cả mã dán bàn lẫn link.)</li>
 <li>Bảng hiện danh sách hàng theo từng <b>nhóm</b>. Trên cùng có ô <b>Tìm hàng…</b> để gõ tìm cho nhanh.</li>
 <li>Mỗi món có <b>ô tick</b> bên trái:
 <ul>
@@ -21384,7 +21395,7 @@ a:`<b class="snai-h">🔄 Cập nhật hàng lên link</b>
 <li>Tab <b>Bán online</b> → khung <b>🌐 Cửa hàng online</b>.</li>
 <li>Bấm <b>Cập nhật hàng lên link</b> → chờ vài giây.</li>
 </ol>
-<div class="snai-tip">💡 Quán ăn có <b>mã QR dán bàn</b>: thực đơn trên mã dán bàn cập nhật riêng bằng nút <b>Cập nhật thực đơn lên mã</b> ở khung phía trên.</div>
+<div class="snai-tip">💡 Quán ăn có <b>mã QR dán bàn</b>: thực đơn trên bàn cũng tự đổi theo sau khoảng 1 phút. Muốn lên ngay thì bấm <b>Cập nhật thực đơn lên mã</b> ở khung phía trên.</div>
 <div class="snai-warn">⚠️ Thấy dòng chữ <b>nền vàng</b> hiện dưới đường link thì đọc kỹ — đó là app đang báo điều cần sửa.</div>`},
 
 {c:'onl',t:'Nhận đơn online — từ lúc chuông reo tới lúc giao hàng',k:'nhan don online don moi xem don chuong reo don hang online nhan don khong nhan giao hang thu tien don giu ten khach xu ly don',
@@ -22177,7 +22188,7 @@ a:`<b class="snai-h">🍽️ Khách gọi món tại bàn</b>
 <li><b>Mở camera điện thoại</b>, rê vào mã QR dán trên bàn → bấm vào đường link hiện lên.</li>
 <li>Trang thực đơn mở ra. Trên cùng là <b>tên quán</b> và chữ <b>Bàn …</b> — đúng bàn khách đang ngồi.</li>
 <li>Tìm món bằng ô <b>Tìm món…</b>, hoặc kéo xuống xem theo từng nhóm món.</li>
-<li>Bấm nút tròn <b>+</b> ở món muốn gọi. Bấm <b>+</b> / <b>−</b> để tăng giảm số lượng.</li>
+<li>Bấm nút tròn <b>+</b> ở món muốn gọi. Bấm <b>+</b> / <b>−</b> để tăng giảm số lượng. Món có ly nhỏ, ly lớn thì mỗi loại một dòng; món ghi <b>Tạm hết</b> thì không gọi được.</li>
 <li>Bấm thanh dưới cùng <b>Xem giỏ &amp; gửi bếp</b>.</li>
 <li>Trong bảng <b>Đơn của bạn</b>: muốn dặn riêng từng món thì ghi vào ô <i>Ghi chú món này…</i>; dặn chung thì ghi ô <i>Ghi chú cho cả đơn (không cay, ít đá…)</i>.</li>
 <li>Bấm <b>Gửi bếp</b>. Trang hiện <b>✓ Đã gửi bếp</b> — <i>"Nhân viên sẽ ra xác nhận đơn của bàn … trong ít phút"</i>.</li>
@@ -32429,6 +32440,7 @@ function render(){
   if(!conHan(LIC)){ box.innerHTML = htmlChaoHang(); return; }
   var hOnl = htmlOnl();                                              /* [ONLINE] cửa hàng online của cửa hàng đang mở */
   if(!laFnb()){ box.innerHTML = hOnl + htmlChuong(); return; }      /* [ONLINE] ngành không có sơ đồ bàn: chỉ phần bán online */
+  if(!TOKEN && TK_LOI){ box.innerHTML = '<div class="qrd-box"><div class="qrd-st">Chưa đọc được mã QR của quán (mạng yếu?). Mã đã dán trên bàn vẫn dùng bình thường.</div><div class="qrd-row"><button class="qrd-b" data-act="qrd-onap">Thử lại</button></div></div>' + hOnl + htmlChuong(); return; }   /* [SN119] */
   if(!TOKEN){ box.innerHTML = htmlChuaBat() + hOnl + htmlChuong(); return; }
 
   var nhan = !!(SHARE && SHARE.nhanDon);
@@ -32438,33 +32450,36 @@ function render(){
 
   var h = '<div class="qrd-box">'
     + '<div class="qrd-hd"><b>Nhận đơn từ mã QR</b>'
-    + '<button class="qrd-sw'+(nhan?' on':'')+'" data-act="qrd-sw" aria-label="Bật tắt nhận đơn"></button></div>'
+    + (laMayNV() ? '' : '<button class="qrd-sw'+(nhan?' on':'')+'" data-act="qrd-sw" aria-label="Bật tắt nhận đơn"></button>') + '</div>'
     + '<div class="qrd-st">Tên hiện cho khách: <b>'+esc(TENQUAN||'Thực đơn')+'</b><br>'+(nhan
         ? 'Đang <b>nhận đơn</b> — khách quét mã trên bàn là gọi món được.'
         : 'Đang <b>tắt</b> — khách quét mã sẽ thấy dòng "Quán tạm ngưng nhận đơn qua mã QR".')
     + '<br>Thực đơn trên mã: <b>'+((SHARE&&SHARE.menu&&SHARE.menu.length)||0)+' món</b>'
     + ' · Sơ đồ: <b>'+((SHARE&&SHARE.ban&&Object.keys(SHARE.ban).length)||0)+' bàn</b></div>'
-    + '<div class="qrd-row">'
+    + (B_CANH ? '<div class="qrd-warn" style="margin:9px 0 0">' + esc(B_CANH) + '</div>' : '')
+    + (laMayNV() ? '<div class="qrd-row"><button class="qrd-b" data-act="qrd-in">In mã QR các bàn</button></div><div class="qrd-st" style="margin-top:8px">📱 Máy nhân viên: nhận / bỏ đơn được; chỉnh thực đơn thì nhờ chủ quán.</div>'
+      : '<div class="qrd-row">'
     + '<button class="qrd-b green" data-act="qrd-day">Cập nhật thực đơn lên mã</button>'
+    + '<button class="qrd-b" data-act="qrd-bchon">Chọn món hiện · Tạm hết</button>'
     + '<button class="qrd-b" data-act="qrd-in">In mã QR các bàn</button>'
     + '<button class="qrd-b" data-act="qrd-ten">Đổi tên quán</button>'
-    + '<button class="qrd-b red" data-act="qrd-doi">Đổi mã (huỷ mã cũ)</button>'
-    + '</div></div>';
+    + '<button class="qrd-b red" data-act="qrd-doi">Đổi mã (huỷ mã cũ)</button></div>'
+    + '<div class="qrd-st" style="margin-top:8px">Giá, món và bàn mới tự lên mã khoảng 1 phút sau khi bạn sửa, miễn máy chủ quán đang mở app.</div>')
+    + '</div>';
 
   if(!list.length){
     h += '<div class="qrd-none">Chưa có đơn nào đang chờ.<br>Đơn khách gửi từ bàn sẽ hiện ở đây kèm chuông báo.</div>';
   }else{
     list.forEach(function(d){
       var phut = Math.max(0, Math.floor((Date.now()-(d.tsClient||Date.now()))/60000));
-      h += '<div class="qrd-d"><div class="qrd-d-h"><b>Bàn '+esc(d.banTen||d.banId)+'</b>'
+      h += '<div class="qrd-d"><div class="qrd-d-h"><b>'+esc(chuBan(d.banTen||d.banId))+'</b>'
          + '<span>'+(phut?(phut+' phút trước'):'vừa xong')+'</span></div>';
       var tong = 0;
       (d.items||[]).forEach(function(it){
-        var p = sp(it.i), mat = !p;
-        var gia = p ? (Number(p.price)||0) : (Number(it.p)||0);
+        var x = dongBan(it), mat = x.mat, gia = x.gia;   /* [SN119] */
         if(!mat) tong += gia * (Number(it.q)||0);
         h += '<div class="qrd-li'+(mat?' mat':'')+'"><i>'+(Number(it.q)||0)+'×</i>'
-           + '<u>'+esc(p?p.name:(it.n||'Món'))+(mat?' (không còn trong kho)':'')
+           + '<u>'+esc(x.ten)+(x.dvt?' <small>('+esc(x.dvt)+')</small>':'')+(mat?' ('+esc(x.lyDo)+')':'')
            + (it.g ? '<em>· '+esc(it.g)+'</em>' : '') + '</u>'
            + '<s>'+(mat?'—':tien(gia*(Number(it.q)||0)))+'</s></div>';
       });
@@ -32537,141 +32552,225 @@ async function docBan(){
   return r;
 }
 
-async function dayThucDon(batNhan){
-  if(dangLam) return; dangLam = true;
+/* [SN119] danh sách bàn đang nghe sẵn (khỏi đọc máy chủ mỗi lượt); chưa có thì đọc */
+function dsBan(){
+  var L = null; try{ L = window.fnbBan ? window.fnbBan() : null; }catch(e){}
+  if(!L) return null;
+  return L.map(function(b){ return { id: b.id, name: b.name || b.id, ord: b.ord || 0 }; })
+          .sort(function(a, b){ return (a.ord || 0) - (b.ord || 0) || (a.id < b.id ? -1 : 1); });
+}
+function chuBan(ten){ ten = String(ten || '?'); return /^\s*bàn(\s|$)/i.test(ten) ? ten : 'Bàn ' + ten; }   /* tên đã có chữ "Bàn" thì không lặp */
+function matMang(){ try{ return navigator.onLine === false; }catch(e){ return false; } }
+/* nguyên liệu (nằm trong công thức món khác, giá bán 0đ) không phải món bán ⇒ không đưa cho khách xem */
+function dsNL(){ try{ return (laFnb() && window.SKCT && window.SKCT.nl) ? window.SKCT.nl() : {}; }catch(e){ return {}; } }
+function laNL(p, nl){ return !!(nl && nl[p.id] && !(Number(p.price) > 0)); }
+function vonSP(p){ var c = Number(p && p.cost) || 0; if(c > 0 || !p) return c; try{ return (window.SKCT && window.SKCT.co(p)) ? (window.SKCT.von(p) || 0) : 0; }catch(e){ return 0; } }
+function goiBan(ban){
+  var menu = [], bo = 0, nl = dsNL(), banMap = {};
+  (C.products() || []).forEach(function(p){
+    if(!p || !p.id || !p.name) return;
+    if(p.qrAn === true || OAN[p.id] || laNL(p, nl)) return;
+    if(menu.length >= 300){ bo++; return; }
+    var m = { i:p.id, n:String(p.name).slice(0,80), p:Number(p.price)||0,
+              u:String(p.baseUnit||'').slice(0,20), c:String(p.category||'Món khác').slice(0,40) };
+    if(p.image && String(p.image).slice(0,5)==='https') m.a = String(p.image).slice(0,500);
+    if(OHET[p.id]) m.h = 1;                                   /* "Tạm hết" */
+    var dv = donViDS(p);
+    if(dv.length > 1) m.d = dv.slice(1, 6).map(function(u){ return { n: u.name, p: u.price }; });   /* ly lớn, chai, thùng… */
+    menu.push(m);
+  });
+  ban.forEach(function(b){ banMap[b.id] = String(b.name||b.id).slice(0,60); });
+  return { goi: { quan: TENQUAN || 'Thực đơn', ban: banMap, menu: menu }, bo: bo };
+}
+function sigBan(s){ return chuan({ quan: (s && s.quan) || '', ban: (s && s.ban) || {}, menu: (s && s.menu) || [] }); }
+/* Ghi đè hẳn danh sách bàn, món (updateDoc): kiểu gộp cũ giữ lại bàn đã xóa ⇒ khách vẫn gửi đơn vào bàn không còn */
+async function ghiBan(tk, data){
+  var r = F.doc(F.db, 'shares_qr', tk);
+  try{ await F.updateDoc(r, data); }
+  catch(e){ if(e && e.code === 'not-found') await F.setDoc(r, data); else throw e; }
+}
+async function dayThucDon(batNhan, im, maMoi){
+  if(dangLam) return false;
+  if(laMayNV()){ noi('📱 Máy nhân viên không chỉnh được thực đơn — nhờ chủ quán làm trên máy chủ quán'); return false; }
+  if(matMang()){ noi('📴 Đang mất mạng — có mạng rồi bấm lại'); return false; }
+  dangLam = true;
+  var ok = false;
   try{
-    var u = uid(); if(!u){ noi('Chưa đăng nhập'); return; }
+    var u = uid(); if(!u){ noi('Chưa đăng nhập'); return false; }
 
     /* [CHI NHÁNH] Mã đang giữ là của chi nhánh khác ⇒ nạp lại. Không bao giờ
        ghi thực đơn chi nhánh này đè lên mã QR đã dán ở chi nhánh kia. */
-    if(CFGCN !== chiNhanh()){ CFGCN = chiNhanh(); TOKEN=''; SHARE=null; TENQUAN=''; await docCfg(); }
+    if(CFGCN !== chiNhanh()){ CFGCN = chiNhanh(); TOKEN=''; SHARE=null; TENQUAN=''; }
     if(SHARE && SHARE.chiNhanh && SHARE.chiNhanh !== chiNhanh()){ TOKEN=''; SHARE=null; }
-
-    BAN = await docBan();
-    if(!BAN.length){
-      noi('⚠️ Chưa có bàn nào — vào tab "Bàn" tạo bàn trước đã');
-      return;
+    /* [SN119] chưa cầm mã, hoặc chưa đọc được nội dung mã ⇒ đọc lại cho chắc. Trước đây mạng yếu lúc mở app
+       là tưởng quán chưa có mã, bấm nút là sinh mã mới ⇒ mã đã dán trên bàn chết hết. */
+    if(!maMoi && (!TOKEN || !SHARE)){
+      try{ await docCfg(true); }catch(e){ noi('⚠️ Chưa đọc được mã của quán (mạng yếu?) — bấm lại sau ít giây'); return false; }
     }
 
-    var P = C.products(), menu = [], bo = 0;
-    P.forEach(function(p){
-      if(!p || !p.id || !p.name) return;
-      if(p.qrAn === true) return;                 /* chừa sẵn: món ẩn khỏi thực đơn QR */
-      if(menu.length >= 300){ bo++; return; }
-      var m = { i:p.id, n:String(p.name).slice(0,80), p:Number(p.price)||0,
-                u:String(p.baseUnit||'').slice(0,20), c:String(p.category||'Món khác').slice(0,40) };
-      if(p.image && String(p.image).slice(0,5)==='https') m.a = String(p.image).slice(0,500);
-      menu.push(m);
-    });
-    if(!menu.length){ noi('⚠️ Kho chưa có món nào để đưa lên thực đơn'); return; }
-    if(bo) noi('⚠️ Thực đơn QR chỉ nhận 300 món — đã bỏ bớt '+bo+' món');
+    BAN = dsBan() || await docBan();
+    if(!BAN.length){
+      noi('⚠️ Chưa có bàn nào — vào tab "Bàn" tạo bàn trước đã');
+      return false;
+    }
+    if(laFnb() && ketNg('fnb') === 'cho'){ noi('⏳ Đang tải công thức món — chờ vài giây rồi bấm lại'); return false; }
 
-    if(!TOKEN){ TOKEN = taoToken(); }
+    var g = goiBan(BAN);
+    if(!g.goi.menu.length){ noi('⚠️ Kho chưa có món nào để đưa lên thực đơn'); return false; }
+    if(g.bo) noi('⚠️ Thực đơn QR chỉ nhận 300 món — đã bỏ bớt '+g.bo+' món');
 
-    var banMap = {};
-    BAN.forEach(function(b){ banMap[b.id] = String(b.name||b.id).slice(0,60); });
+    var maNay = !TOKEN, tk = TOKEN || taoToken(), sh = SHARE || {};
+    var data = { ownerUid: u, chiNhanh: chiNhanh(), quan: g.goi.quan, ban: g.goi.ban, menu: g.goi.menu, capNhat: F.serverTimestamp() };
+    if(batNhan !== undefined || maNay) data.nhanDon = (batNhan === undefined) ? true : !!batNhan;   /* chỉ cập nhật món thì KHÔNG đụng công tắc nhận đơn */
 
-    var data = {
-      ownerUid: u,
-      chiNhanh: chiNhanh(),
-      quan:     TENQUAN || 'Thực đơn',
-      nhanDon:  (batNhan === undefined) ? !!(SHARE && SHARE.nhanDon) : !!batNhan,
-      ban:      banMap,
-      menu:     menu,
-      capNhat:  F.serverTimestamp()
-    };
+    if(maNay){
+      await F.setDoc(F.doc(F.db,'shares_qr',tk), data);
+      try{ await F.setDoc(C.doc('pos_meta','qr'), {token:tk, quan:g.goi.quan}, {merge:true}); }
+      catch(e2){ try{ await F.deleteDoc(F.doc(F.db,'shares_qr',tk)); }catch(_){} throw e2; }   /* chưa lưu được mã ⇒ dọn, không để mã mồ côi */
+    }else await ghiBan(tk, data);
 
-    await F.setDoc(F.doc(F.db,'shares_qr',TOKEN), data, {merge:true});
-    await F.setDoc(C.doc('pos_meta','qr'), {token:TOKEN, quan:(TENQUAN||'Thực đơn')}, {merge:true});
-
-    SHARE = data; SHARE.nhanDon = data.nhanDon;
-    noi('✅ Đã cập nhật thực đơn ('+menu.length+' món · '+BAN.length+' bàn)');
-    render();
+    TOKEN = tk; TK_LOI = false;
+    var n = {}, k; for(k in sh) n[k] = sh[k]; for(k in data) n[k] = data[k]; SHARE = n;
+    B_SIG = sigBan(SHARE); B_LAN = Date.now(); B_CANH = ''; ok = true;
+    if(!im) noi('✅ Đã cập nhật thực đơn ('+g.goi.menu.length+' món · '+BAN.length+' bàn)');
   }catch(e){
     C.err ? C.err(e,'Cập nhật thực đơn QR') : noi('Lỗi: '+((e&&e.code)||e));
-  }finally{ dangLam = false; }
+  }finally{ dangLam = false; try{ render(); }catch(_){} }
+  return ok;
+}
+/* [SN119] Giá, món, bàn đổi ⇒ tự đưa lên mã (như link online): chỉ máy chủ quán, màn hình đang mở, tối đa 1 lần / phút */
+var B_SIG = '', B_LAN = 0, B_CANH = '', TK_LOI = false, dangNhan = false;
+async function tuDongBan(){
+  if(dangLam || !TOKEN || !SHARE || !laFnb() || laMayNV() || matMang() || !uid() || !conHan(LIC)) return;
+  if(CFGCN !== chiNhanh() || O_CN !== chiNhanh() || (SHARE.chiNhanh && SHARE.chiNhanh !== chiNhanh())) return;
+  if(Date.now() - O_CN_LUC < 15000 || Date.now() - B_LAN < 60000) return;
+  try{ if(document.visibilityState && document.visibilityState !== 'visible') return; }catch(e){}
+  if(!(C.products() || []).length || ketNg('fnb') === 'cho') return;
+  var ban = dsBan(); if(!ban || !ban.length) return;
+  var g = goiBan(ban).goi; if(!g.menu.length || sigBan(g) === (B_SIG || sigBan(SHARE))) return;
+  B_LAN = Date.now(); dangLam = true;
+  var cn = chiNhanh(), tk = TOKEN, doi = false;
+  try{
+    var q = await F.getDoc(F.doc(F.db, 'shares_qr', tk));
+    if(!q.exists() || cn !== chiNhanh() || tk !== TOKEN) return;
+    SHARE = q.data() || SHARE; B_SIG = sigBan(SHARE); doi = true;
+    if(sigBan(g) === B_SIG){ B_CANH = ''; return; }            /* máy khác vừa cập nhật đúng như vậy rồi */
+    var cu = (SHARE.menu || []).length;
+    if(cu >= 10 && g.menu.length < cu * 0.5){
+      B_CANH = 'Kho đang ít món hơn hẳn so với trên mã (' + g.menu.length + '/' + cu + ' món) nên app KHÔNG tự cập nhật. Xem lại Kho rồi bấm "Cập nhật thực đơn lên mã".';
+      return;
+    }
+    var data = { ownerUid: uid(), quan: g.quan, ban: g.ban, menu: g.menu, capNhat: F.serverTimestamp() };
+    await F.updateDoc(F.doc(F.db, 'shares_qr', tk), data);
+    for(var k in data) SHARE[k] = data[k];
+    B_SIG = sigBan(SHARE); B_CANH = '';
+  }catch(e){ /* im lặng — lần sau thử lại */ }
+  finally{ dangLam = false; if(doi){ try{ render(); }catch(_){} } }
 }
 
 async function batTat(){
-  if(!TOKEN){ return dayThucDon(true); }
+  if(laMayNV()){ noi('📱 Máy nhân viên không bật/tắt được — nhờ chủ quán'); return; }
+  if(!TOKEN || !SHARE){ return dayThucDon(true); }
   var moi = !(SHARE && SHARE.nhanDon);
   try{
-    await F.setDoc(F.doc(F.db,'shares_qr',TOKEN),
-      { ownerUid: uid(), nhanDon: moi, capNhat: F.serverTimestamp() }, {merge:true});
-    if(SHARE) SHARE.nhanDon = moi; 
-    noi(moi ? '✅ Đã bật nhận đơn qua mã QR' : '⏸️ Đã tắt — khách quét mã sẽ không gửi đơn được');
+    var kq = await choGhi(F.setDoc(F.doc(F.db,'shares_qr',TOKEN),
+      { ownerUid: uid(), nhanDon: moi, capNhat: F.serverTimestamp() }, {merge:true}));
+    if(SHARE) SHARE.nhanDon = moi;
+    noi((moi ? '✅ Đã bật nhận đơn qua mã QR' : '⏸️ Đã tắt — khách quét mã sẽ không gửi đơn được') + (kq === 'off' ? ' (đang mất mạng, có mạng mới ăn)' : ''));
     render();
   }catch(e){ C.err ? C.err(e,'Bật/tắt nhận đơn QR') : noi('Lỗi: '+((e&&e.code)||e)); }
 }
 
 async function doiMa(){
+  if(laMayNV()){ noi('📱 Máy nhân viên không đổi mã được — nhờ chủ quán'); return; }
   if(!confirm('ĐỔI MÃ sẽ làm TẤT CẢ mã QR đang dán trên bàn chết ngay lập tức.\nBạn phải in và dán lại toàn bộ.\n\nChỉ nên làm khi bị người ngoài quét trộm đặt phá.\n\nTiếp tục?')) return;
-  var cu = TOKEN; TOKEN = '';
-  await dayThucDon(true);
-  if(cu){ try{ await F.deleteDoc(F.doc(F.db,'shares_qr',cu)); }catch(e){} }
+  if(dangLam){ noi('⏳ Đang cập nhật thực đơn — chờ vài giây rồi bấm lại'); return; }
+  var cu = TOKEN, shCu = SHARE, cnCu = CFGCN; TOKEN = ''; SHARE = null;
+  /* [SN119] đổi không được (mạng yếu) thì giữ nguyên mã cũ. Trước đây vẫn xóa mã cũ ⇒ cả quán không mã nào dùng được */
+  if(!(await dayThucDon(true, true, true))){
+    if(cnCu === CFGCN){ TOKEN = cu; SHARE = shCu; }
+    noi('⚠️ Chưa đổi được mã — mã đang dán trên bàn vẫn dùng bình thường'); render(); return;
+  }
+  if(cu && cu !== TOKEN){ try{ await F.deleteDoc(F.doc(F.db,'shares_qr',cu)); }catch(e){} }
   noi('✅ Đã đổi mã — nhớ in và dán lại mã mới cho từng bàn');
 }
 
 /* ───────── NHẬN ĐƠN VÀO BÀN ───────── */
+/* [SN119] 1 món trong đơn tại bàn: đúng đơn vị khách chọn (ly lớn, chai…), giá theo Kho */
+function dongBan(it){
+  it = it || {};
+  var p = sp(it.i), q = lamTron(it.q), ds = p ? donViDS(p) : [], dv = p ? donViCua(p, it.u) : null;
+  if(p && !dv && ds.length === 1) dv = ds[0];                 /* quán chỉ đổi tên đơn vị của món ⇒ vẫn nhận */
+  return { p: p, dv: dv, q: q, mat: !p || !dv, g: String(it.g || '').trim().slice(0, 60), gia: dv ? dv.price : 0,
+           ten: p ? String(p.name) : String(it.n || 'Món'), dvt: (dv && ds.length > 1) ? dv.name : '',
+           lyDo: !p ? 'không còn trong kho' : (!dv ? '"' + String(it.u || '') + '" không còn' : '') };
+}
+function vaoGio(cart, items){
+  var gio = Array.isArray(cart) ? JSON.parse(JSON.stringify(cart)) : [], mat = [], them = 0;
+  (items || []).forEach(function(it){
+    var d = dongBan(it);
+    if(d.mat){ mat.push(d.ten + (d.p ? ' (' + d.lyDo + ')' : '')); return; }     /* KHÔNG nhét id lạ vào giỏ */
+    if(!(d.q > 0)) return;
+    var key = d.p.id + '|' + d.dv.name + (d.g ? '|' + d.g : ''), line = null;
+    for(var i = 0; i < gio.length; i++) if(gio[i].key === key){ line = gio[i]; break; }
+    if(line){ line.qty = lamTron((Number(line.qty) || 0) + d.q); line.baseQty = lamTron(line.qty * (Number(line.ratio) || 1)); }
+    else gio.push({ key: key, id: d.p.id, name: d.ten + (d.g ? ' (' + d.g + ')' : ''), unit: d.dv.name, ratio: d.dv.ratio,
+                    price: d.dv.price, cost: vonSP(d.p) * d.dv.ratio, qty: d.q, baseQty: lamTron(d.q * d.dv.ratio) });
+    them++;
+  });
+  return { gio: gio, mat: mat, them: them };
+}
 async function nhanDon(id){
-  if(dangLam) return; dangLam = true;
+  if(dangNhan) return; dangNhan = true;
   try{
     var d = DON.find(function(x){ return x.id === id; });
     if(!d){ noi('Đơn không còn'); return; }
-
-    var ref = C.doc('pos_tables', d.banId);
-    var snap = await F.getDoc(ref);
-    if(!snap.exists()){
-      noi('⚠️ Bàn "'+(d.banTen||d.banId)+'" không còn trong sơ đồ — hãy tạo lại bàn rồi bấm nhận');
+    var bt = chuBan(d.banTen || d.banId), r = vaoGio([], d.items);
+    if(!r.them){
+      dangNhan = false;
+      if(confirm('Đơn của ' + bt + ' không còn món nào trong kho.\n\nBỏ đơn này? Nhớ ra báo khách chọn món khác.')) await boDon(id, true);
       return;
     }
-    var t = snap.data() || {};
-    var gio = Array.isArray(t.cart) ? JSON.parse(JSON.stringify(t.cart)) : [];
-    var mat = [], them = 0;
-
-    (d.items||[]).forEach(function(it){
-      var p = sp(it.i);
-      if(!p){ mat.push(it.n||'Món'); return; }          /* KHÔNG nhét id lạ vào giỏ */
-      var q = Number(it.q) || 0; if(q <= 0) return;
-      var dv  = String(p.baseUnit || 'cái');
-      var ten = String(p.name) + (it.g ? ' ('+String(it.g).slice(0,60)+')' : '');
-      var key = p.id + '|' + dv + (it.g ? '|' + String(it.g).slice(0,60) : '');
-      var line = null;
-      for(var i=0;i<gio.length;i++) if(gio[i].key === key){ line = gio[i]; break; }
-      if(line){
-        line.qty     = Math.round((Number(line.qty||0) + q) * 1e6) / 1e6;
-        line.baseQty = Math.round(line.qty * (Number(line.ratio)||1) * 1e6) / 1e6;
-      }else{
-        gio.push({ key:key, id:p.id, name:ten, unit:dv, ratio:1,
-                   price:Number(p.price)||0, cost:Number(p.cost)||0,
-                   qty:q, baseQty:q });
-      }
-      them++;
-    });
-
-    if(!them){
-      noi('⚠️ Đơn này không còn món nào trong kho — đã bỏ đơn');
-      await F.deleteDoc(F.doc(F.db,'qr_don',id));
-      return;
+    var ref = C.doc('pos_tables', d.banId), dref = F.doc(F.db, 'qr_don', id), gc = String(d.ghiChu || '').trim().slice(0, 300);
+    var ghi = function(t){
+      r = vaoGio(t.cart, d.items);
+      var o = { cart: r.gio, openAt: t.openAt || Date.now() }, cu = String(t.ghi || '');
+      if(gc && cu.indexOf(gc) < 0) o.ghi = ((cu ? cu + ' · ' : '') + gc).slice(-400);          /* lời dặn chung của khách đi theo bàn */
+      return o;
+    };
+    var kq;
+    if(!matMang() && F.runTransaction){
+      /* Đọc bàn + cộng món + bỏ đơn trong CÙNG 1 lượt trên máy chủ: 2 máy cùng bấm thì chỉ 1 máy ăn,
+         2 đơn vào cùng bàn một lúc không đè mất món của nhau. */
+      kq = await Promise.race([
+        F.runTransaction(F.db, async function(tx){
+          var s = await tx.get(dref); if(!s.exists() || String((s.data() || {}).tt || 'cho') !== 'cho') return 'mat';
+          var b = await tx.get(ref); if(!b.exists()) return 'khongban';
+          tx.update(ref, ghi(b.data() || {})); tx.delete(dref); return 'ok';
+        }),
+        new Promise(function(x){ setTimeout(function(){ x('cham'); }, 8000); }) ]);
+    }else{
+      var snap = await F.getDoc(ref);
+      if(!snap.exists()) kq = 'khongban';
+      else{ var lo = F.writeBatch(F.db); lo.update(ref, ghi(snap.data() || {})); lo.delete(dref); kq = await choGhi(lo.commit()); }
     }
-
-    await F.updateDoc(ref, { cart: gio, openAt: t.openAt || Date.now() });
-    await F.deleteDoc(F.doc(F.db,'qr_don',id));
-
-    noi('✅ Đã đưa '+them+' món vào bàn '+(d.banTen||d.banId)
-        + (mat.length ? ' — bỏ qua: '+mat.join(', ') : ''));
-    if(mat.length) alert('Những món sau KHÔNG còn trong kho nên không đưa vào bàn:\n\n• '
-        + mat.join('\n• ') + '\n\nBáo khách đổi món giúp nhé.');
+    if(kq === 'mat'){ noi('⚠️ Đơn này vừa được máy khác nhận rồi'); return; }
+    if(kq === 'khongban'){ noi('⚠️ "' + bt + '" không còn trong sơ đồ — hãy tạo lại bàn rồi bấm nhận'); return; }
+    if(kq === 'cham' && !matMang()){ noi('⏳ Mạng đang chậm. Đơn tự mất khỏi danh sách là đã vào bàn; còn thì bấm lại, không sợ vào 2 lần'); return; }
+    noi('✅ Đã đưa ' + r.them + ' món vào ' + bt + (gc ? ' — khách dặn: ' + gc : '')
+        + (kq === 'off' ? ' (máy đang mất mạng, có mạng sẽ tự gửi)' : ''));
+    if(r.mat.length) alert('Những món sau KHÔNG đưa vào bàn:\n\n• ' + r.mat.join('\n• ') + '\n\nBáo khách đổi món giúp nhé.');
   }catch(e){
-    C.err ? C.err(e,'Nhận đơn QR') : noi('Lỗi: '+((e&&e.code)||e));
-  }finally{ dangLam = false; }
+    if(e && (e.code === 'unavailable' || e.code === 'deadline-exceeded')) noi('📶 Mạng yếu, chưa nhận được đơn — bấm lại giúp nhé');
+    else C.err ? C.err(e,'Nhận đơn QR') : noi('Lỗi: '+((e&&e.code)||e));
+  }finally{ dangNhan = false; }
 }
 
-async function boDon(id){
+async function boDon(id, im){
   var d = DON.find(function(x){ return x.id === id; });
-  if(!confirm('Bỏ đơn của bàn '+((d&&(d.banTen||d.banId))||'?')+'?\nMón sẽ KHÔNG vào bill.')) return;
-  try{ await F.deleteDoc(F.doc(F.db,'qr_don',id)); noi('Đã bỏ đơn');
-    try{ if(d&&window.qcBoDonKhach){ var _tg=0,_mn=[]; (d.items||[]).forEach(function(it){ var p=sp(it&&it.i), q=Number(it&&it.q)||0; _tg+=(p?(Number(p.price)||0):0)*q; _mn.push(String((p&&p.name)||(it&&it.n)||'Món')+' ×'+q); });
+  if(!im && !confirm('Bỏ đơn của '+chuBan(d&&(d.banTen||d.banId))+'?\nMón sẽ KHÔNG vào bill.')) return;
+  try{ await choGhi(F.deleteDoc(F.doc(F.db,'qr_don',id))); noi('Đã bỏ đơn');
+    try{ if(d&&window.qcBoDonKhach){ var _tg=0,_mn=[]; (d.items||[]).forEach(function(it){ var x=dongBan(it); _tg+=x.gia*(x.q||0); _mn.push(x.ten+(x.dvt?' ('+x.dvt+')':'')+' ×'+x.q); });
       window.qcBoDonKhach({kieu:'ban',ma:'#'+String(id||'').slice(-6).toUpperCase(),ban:String(d.banTen||d.banId||''),mon:_mn.join(', ').slice(0,200),tien:Math.round(_tg)}); } }catch(_){}   /* [QC14] ghi lại cho chủ */
   }
   catch(e){ C.err ? C.err(e,'Bỏ đơn QR') : noi('Lỗi: '+((e&&e.code)||e)); }
@@ -32744,6 +32843,8 @@ async function inMa(kieu){
   if(!TOKEN){ noi('Chưa có mã — bấm "Cập nhật thực đơn lên mã" trước'); return; }
   BAN = await docBan();
   if(!BAN.length){ noi('Chưa có bàn nào'); return; }
+  /* [SN119] bàn mới thêm mà chưa lên mã thì đưa lên trước, không thì khách quét báo "Bàn này không còn trong sơ đồ" */
+  if(!laMayNV() && SHARE && BAN.some(function(b){ return !(SHARE.ban && SHARE.ban[b.id]); })) await dayThucDon(undefined, true);
 
   try{ await napQR(); }
   catch(e){ noi('⚠️ Cần mạng để tải bộ tạo mã QR — bật mạng rồi bấm lại'); return; }
@@ -32773,7 +32874,7 @@ async function inMa(kieu){
   pr.className = lop;
   var mangThe = the.map(function(t){
     return '<div class="qc"><div class="qc-q">'+esc(quan)+'</div>'
-         + '<div class="qc-b">BÀN '+esc(t.ten)+'</div>'
+         + '<div class="qc-b">'+esc(chuBan(t.ten).toUpperCase())+'</div>'
          + '<img class="qc-i" src="'+t.src+'" alt="">'
          + '<div class="qc-h">Quét mã để gọi món</div>'
          + '<div class="qc-s">Mở camera điện thoại rồi hướng vào mã.<br>Không cần cài ứng dụng.</div></div>';
@@ -32849,32 +32950,32 @@ async function doiTen(){
   if(t === null) return;
   TENQUAN = String(t).trim().slice(0,80) || 'Thực đơn';
   try{
-    await F.setDoc(C.doc('pos_meta','qr'), {quan:TENQUAN}, {merge:true});
-    if(TOKEN) await F.setDoc(F.doc(F.db,'shares_qr',TOKEN),
-      {ownerUid:uid(), quan:TENQUAN, capNhat:F.serverTimestamp()}, {merge:true});
+    await choGhi(F.setDoc(C.doc('pos_meta','qr'), {quan:TENQUAN}, {merge:true}));
+    if(TOKEN) await choGhi(F.setDoc(F.doc(F.db,'shares_qr',TOKEN),
+      {ownerUid:uid(), quan:TENQUAN, capNhat:F.serverTimestamp()}, {merge:true}));
     if(SHARE) SHARE.quan = TENQUAN;
     noi('✅ Đã đổi tên hiện trên thực đơn');
     render();
   }catch(e){ C.err ? C.err(e,'Đổi tên quán') : noi('Lỗi: '+((e&&e.code)||e)); }
 }
 
-async function docCfg(){
+async function docCfg(chac){                                  /* chac: lỗi mạng thì báo ra, không coi như quán chưa có mã */
   var _cnO = chiNhanh(), _dO = null;                        /* [ONLINE] */
   try{
     var s = await F.getDoc(C.doc('pos_meta','qr'));
     var d = (s.exists() && s.data()) || {};
     TOKEN   = d.token || '';
     TENQUAN = d.quan  || '';
-    _dO = d;                                                 /* [ONLINE] */
-  }catch(e){ TOKEN = ''; }
+    _dO = d; TK_LOI = false;                                 /* [ONLINE] */
+  }catch(e){ if(chac) throw e; TOKEN = ''; TK_LOI = true; }
   try{ onlNap(_dO, _cnO); await docOShare(); }catch(e){}    /* [ONLINE] cửa hàng online nằm chung doc cấu hình */
   if(!TENQUAN) await docTenQuan();
   if(!TOKEN){ SHARE = null; return; }
   try{
     var q = await F.getDoc(F.doc(F.db,'shares_qr',TOKEN));
-    SHARE = q.exists() ? q.data() : null;
+    SHARE = q.exists() ? q.data() : null; B_SIG = '';
     if(!SHARE) TOKEN = '';
-  }catch(e){ SHARE = null; }
+  }catch(e){ SHARE = null; if(chac) throw e; }
 }
 
 /* Đọc gói sono_qr: true = còn hạn · false = không có / hết hạn / không có quyền · null = chưa đọc được (mất mạng…) */
@@ -33123,11 +33224,11 @@ function giaBac(t, q, goc){
 function kt(x){ var s = JSON.stringify(x); try{ return new TextEncoder().encode(s).length; }catch(e){ return unescape(encodeURIComponent(s)).length; } }
 function dungMenuOnl(){
   var P = C.products() || [], menu = [], phong = [], bo = 0, boAnh = 0, i, j;
-  var fs = laFs(), rm = laRm();                              /* [ĐỢT 2] */
+  var fs = laFs(), rm = laRm(), nl = dsNL();                 /* [ĐỢT 2] */
   for(i = 0; i < P.length; i++){
     var p = P[i];
     if(!p || !p.id || !p.name) continue;
-    if(p.qrAn === true || OAN[p.id]) continue;
+    if(p.qrAn === true || OAN[p.id] || laNL(p, nl)) continue;
     if(rm){                                                   /* [ĐỢT 2] phòng ⇒ mục ĐẶT PHÒNG, KHÔNG bán như hàng */
       var ph = rmCua(p);
       if(ph){ if(phong.length < MAX_PHONG) phong.push(phongLink(p, ph)); continue; }
@@ -33448,17 +33549,19 @@ async function luuCfgOnl(){
 /* ───────── chọn hàng hiện online · "Tạm hết" từng món ───────── */
 function chonOnl(){
   if(laMayNV()){ noi('📱 Máy nhân viên không chỉnh được — nhờ chủ shop'); return; }
-  if(!OTK || !OSHARE){ noi('Chưa có link — bấm "Tạo link cửa hàng" trước'); return; }
+  var coBan = laFnb() && TOKEN && SHARE;                     /* [SN119] quán có mã dán bàn: chọn 1 lần cho cả link lẫn mã bàn */
+  if(!coBan && (!OTK || !OSHARE)){ noi('Chưa có link — bấm "Tạo link cửa hàng" trước'); return; }
   TAM_AN = {}; TAM_HET = {}; CHON_TIM = '';
   var k; for(k in OAN) TAM_AN[k] = 1; for(k in OHET) TAM_HET[k] = 1;
   TAM_HETV = {}; for(k in OHETV) TAM_HETV[k] = 1;            /* [ĐỢT 2] */
   var el = modalO('qrd-ochon-m');
-  el.querySelector('.sk-card').innerHTML = '<h3>🧺 Chọn hàng hiện online</h3>'
+  el.querySelector('.sk-card').innerHTML = '<h3>🧺 ' + (coBan ? 'Chọn món cho khách thấy' : 'Chọn hàng hiện online') + '</h3>'
+    + (coBan ? '<div class="qrd-st" style="margin-bottom:8px">Dùng chung cho <b>mã QR dán bàn</b>' + (OTK ? ' và <b>link bán online</b>' : '') + '.</div>' : '')
     + '<input id="qrd-ochon-tim" class="sk-inp" placeholder="Tìm hàng…" autocomplete="off" style="margin-bottom:8px">'
     + '<div class="qrd-st" id="qrd-ochon-dem" style="margin-bottom:6px"></div>'
     + '<div id="qrd-ochon-ds" class="qrd-chon"></div>'
     + '<div class="sk-card-acts"><button class="sk-btn ghost" data-act="qrd-mdong" data-target="#qrd-ochon-m">Hủy</button><span style="flex:1"></span>'
-    + '<button class="sk-btn green" data-act="qrd-ochon-luu">Lưu &amp; cập nhật link</button></div>';
+    + '<button class="sk-btn green" data-act="qrd-ochon-luu">' + (coBan ? 'Lưu &amp; cập nhật' : 'Lưu &amp; cập nhật link') + '</button></div>';
   if(!el.__qrdNghe){
     el.__qrdNghe = 1;
     el.addEventListener('input', function(e){ if(e.target && e.target.id === 'qrd-ochon-tim'){ CHON_TIM = e.target.value || ''; veChon(); } });
@@ -33473,15 +33576,16 @@ function chonOnl(){
 }
 function spChon(){
   var tu = kdauO(String(CHON_TIM || '').trim());
-  return (C.products() || []).filter(function(p){ return p && p.id && p.name && p.qrAn !== true && (!tu || kdauO(p.name).indexOf(tu) >= 0); });
+  var nl = dsNL();
+  return (C.products() || []).filter(function(p){ return p && p.id && p.name && p.qrAn !== true && !laNL(p, nl) && (!tu || kdauO(p.name).indexOf(tu) >= 0); });
 }
 function veChonDem(){
   var d = document.getElementById('qrd-ochon-dem'); if(!d || !TAM_AN) return;
-  var P = (C.products() || []).filter(function(p){ return p && p.id && p.name && p.qrAn !== true; });
+  var nl = dsNL(), P = (C.products() || []).filter(function(p){ return p && p.id && p.name && p.qrAn !== true && !laNL(p, nl); });
   var hien = P.filter(function(p){ return !TAM_AN[p.id]; }).length;
   var het = P.filter(function(p){ return !TAM_AN[p.id] && TAM_HET[p.id]; }).length;
   var nv = TAM_HETV ? Object.keys(TAM_HETV).length : 0;     /* [ĐỢT 2] */
-  d.innerHTML = 'Hiện <b>' + hien + '/' + P.length + '</b> món' + (het ? ' · <b>' + het + '</b> món đang "Tạm hết"' : '') + (nv ? ' · <b>' + nv + '</b> size/màu tạm hết' : '') + '. Bỏ tick = ẩn khỏi link.';
+  d.innerHTML = 'Hiện <b>' + hien + '/' + P.length + '</b> món' + (het ? ' · <b>' + het + '</b> món đang "Tạm hết"' : '') + (nv ? ' · <b>' + nv + '</b> size/màu tạm hết' : '') + '. Bỏ tick = khách không thấy.';
 }
 function veChon(){
   var box = document.getElementById('qrd-ochon-ds'); if(!box || !TAM_AN) return;
@@ -33532,7 +33636,9 @@ async function luuChon(){
     await F.setDoc(C.doc('pos_meta', 'qr'), ghi, { merge: true });
     OAN = dsSet(an); OHET = dsSet(het); if(hetV) OHETV = dsSet(hetV);
     C.closeModal('#qrd-ochon-m');
-    if(await dayOnl(false, true)) noi('✅ Đã lưu — link đang hiện ' + demTxt(OSHARE));
+    var okB = (laFnb() && TOKEN && SHARE) ? await dayThucDon(undefined, true) : false;   /* [SN119] mã dán bàn */
+    if(OTK && OSHARE){ if(await dayOnl(false, true)) noi('✅ Đã lưu — link đang hiện ' + demTxt(OSHARE)); }
+    else if(okB) noi('✅ Đã lưu — mã trên bàn đang hiện ' + (SHARE.menu || []).length + ' món');
   }catch(e){ loiO(e, 'Lưu hàng hiện online'); }
 }
 
@@ -33662,7 +33768,7 @@ async function nhanOnl(id){
       for(var i = 0; i < lines.length; i++) if(lines[i].key === key){ line = lines[i]; break; }
       if(line){ line.qty = lamTron(line.qty + q); line.baseQty = lamTron(line.qty * line.ratio); }
       else lines.push({ key: key, id: p.id, name: String(p.name) + (gc ? ' (' + gc + ')' : ''), unit: dv.name, ratio: dv.ratio,
-                        price: dv.price, cost: (Number(p.cost) || 0) * dv.ratio, qty: q, baseQty: lamTron(q * dv.ratio) });
+                        price: dv.price, cost: vonSP(p) * dv.ratio, qty: q, baseQty: lamTron(q * dv.ratio) });
     });
     if(!lines.length){
       oNhan = false;
@@ -33831,7 +33937,8 @@ M.act('qrd-bochan',    function(el, ds){ boChan(ds.sdt || ''); });
 M.act('qrd-onap',      function(){ docCfg().then(render).catch(function(){}); });
 M.act('qrd-mdong',     function(el, ds){ try{ if(ds.target) C.closeModal(ds.target); }catch(e){} });
 
-setInterval(function(){ try{ tuDongOnl().catch(function(){}); }catch(e){} }, 30000);
+setInterval(function(){ try{ tuDongOnl().catch(function(){}); }catch(e){} try{ tuDongBan().catch(function(){}); }catch(e){} }, 30000);
+try{ window.__qrBan = { tuDong: tuDongBan, lui: function(){ B_LAN = 0; O_CN_LUC = 0; } }; }catch(e){}
 setTimeout(function(){ try{ donDepOnl().catch(function(){}); }catch(e){} }, 25000);
 setInterval(function(){ try{ donDepOnl().catch(function(){}); }catch(e){} }, 600000);
 /* ═════════════════════════════════════════════════════════════════════════
@@ -33862,8 +33969,8 @@ function laRm(){ try{ return M.flag('rm'); }catch(e){ return false; } }
 function nganhOnl(){ return laRm() ? 'rm' : (laFs() ? 'fs' : ''); }
 /* Trạng thái két ngành: 'ok' · 'cho' (đang tải) · 'loi' (mạng) · 'khoa' (hết hạn gói ngành) */
 function ketNg(ns){ try{ if(window.SKNG){ window.SKNG.mo(ns); return window.SKNG.tt(ns); } }catch(e){} return 'ok'; }
-function ngSanSang(){ return !(laFs() && ketNg('fs') !== 'ok') && !(laRm() && ketNg('rm') !== 'ok'); }
-function tenKetNg(){ return laRm() ? 'dữ liệu phòng' : 'size/màu'; }
+function ngSanSang(){ return !(laFnb() && ketNg('fnb') === 'cho') && !(laFs() && ketNg('fs') !== 'ok') && !(laRm() && ketNg('rm') !== 'ok'); }
+function tenKetNg(){ return laFnb() ? 'công thức món' : laRm() ? 'dữ liệu phòng' : 'size/màu'; }
 
 /* ───────── size / màu ───────── */
 function bienThe(p){
@@ -34272,6 +34379,7 @@ async function moLich(id, pid, vao){
     if(!p || !rr){ noi('⚠️ Phòng này không còn'); return; }
     var dangCo = Number(rr.openAt) > 0;
     if(!vao && dangCo){ noi('⚠️ ' + p.name + ' đang có khách — chọn phòng khác'); chonPhongLich(id); return; }
+    if(vao && window.rmDangGoi && window.rmDangGoi() === p.id){ noi('⚠️ Máy này đang gọi thêm đồ cho ' + p.name + '. Bấm 💾 Giữ phòng trước rồi làm lại'); return; }   /* [SN119] không thì giỏ cũ đè mất món đặt trước */
     if(vao && !dangCo){ noi(p.name + ' đang trống — bấm "Mở phòng này"'); chonPhongLich(id); return; }
     var r = lichCua(d), gio = vao ? JSON.parse(JSON.stringify(Array.isArray(rr.cart) ? rr.cart : [])) : [];
     r.lines.forEach(function(l){ gopDong(gio, JSON.parse(JSON.stringify(l))); });
@@ -34439,7 +34547,8 @@ setInterval(function(){ xetLich(); }, 4000);
 
 /* ───────── HÀNH ĐỘNG ───────── */
 M.act('qrd-sw',   function(){ batTat(); });
-M.act('qrd-day',  function(){ dayThucDon(true); });
+M.act('qrd-day',  function(){ dayThucDon((TOKEN && SHARE) ? undefined : true); });   /* [SN119] cập nhật món không tự bật lại nhận đơn đang tắt */
+M.act('qrd-bchon', function(){ chonOnl(); });
 M.act('qrd-in',   function(){ menuIn(); });
 M.act('qrd-doi',  function(){ doiMa(); });
 M.act('qrd-nhan', function(el,ds){ nhanDon(ds.id); });

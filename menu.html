@@ -86,6 +86,8 @@ button{font-family:inherit;cursor:pointer}
 #xong p{margin:0 0 26px;font-size:14.5px;color:#4a6a61;line-height:1.65;max-width:300px}
 #xong button{border:none;background:#0d7a5f;color:#fff;border-radius:13px;padding:14px 30px;font-size:15.5px;font-weight:800}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.mon.het{opacity:.55}
+.tag-het{flex:none;font-size:12px;font-weight:700;color:#b02a2a;background:#fdecec;border-radius:8px;padding:5px 9px}
 </style>
 </head>
 <body>
@@ -178,18 +180,28 @@ function napGio(){
   try{ const v=JSON.parse(localStorage.getItem(KGIO)||'[]'); if(Array.isArray(v)) GIO=v; }catch(e){ GIO=[]; }
 }
 function luuGio(){ try{ localStorage.setItem(KGIO, JSON.stringify(GIO)); }catch(e){} }
-function slCua(id){ const l=GIO.find(x=>x.i===id); return l?l.q:0; }
+/* [2026-12-25] món có nhiều đơn vị (ly nhỏ, ly lớn, chai…): mỗi đơn vị 1 dòng, khoá riêng k = mã món|đơn vị */
+function moRong(ds){
+  const r=[];
+  (Array.isArray(ds)?ds:[]).forEach(m=>{
+    if(!m || !m.i || !m.n) return;
+    r.push(Object.assign({}, m, {k:String(m.i)}));
+    (Array.isArray(m.d)?m.d:[]).forEach(d=>{ if(d && d.n) r.push(Object.assign({}, m, {k:m.i+'|'+d.n, u:String(d.n), p:Number(d.p)||0, dv:1})); });
+  });
+  return r;
+}
+function slCua(id){ const l=GIO.find(x=>x.k===id); return l?l.q:0; }
 function tongTien(){ return GIO.reduce((s,x)=>s+(x.p||0)*(x.q||0),0); }
 function tongMon(){ return GIO.reduce((s,x)=>s+(x.q||0),0); }
 
 function themMon(id){
-  const m=MENU.find(x=>x.i===id); if(!m) return;
-  const l=GIO.find(x=>x.i===id);
-  if(l) l.q++; else GIO.push({i:m.i,n:m.n,p:Number(m.p)||0,u:m.u||'',q:1,g:''});
-  luuGio(); ve(); veThanh();
+  const m=MENU.find(x=>x.k===id); if(!m || m.h) return;
+  const l=GIO.find(x=>x.k===id);
+  if(l) l.q++; else GIO.push({k:m.k,i:m.i,n:m.n,dv:m.dv?1:0,p:Number(m.p)||0,u:m.u||'',q:1,g:''});
+  luuGio(); ve(); veThanh(); if($('#khay').classList.contains('on')) veGio();
 }
 function botMon(id){
-  const k=GIO.findIndex(x=>x.i===id); if(k<0) return;
+  const k=GIO.findIndex(x=>x.k===id); if(k<0) return;
   GIO[k].q--; if(GIO[k].q<=0) GIO.splice(k,1);
   luuGio(); ve(); veThanh(); if($('#khay').classList.contains('on')) veGio();
 }
@@ -208,14 +220,14 @@ function ve(){
   nhom.forEach(g=>{
     h += '<div class="nhom">'+esc(g)+'</div>';
     theo[g].forEach(m=>{
-      const q=slCua(m.i);
-      h += '<div class="mon">'
+      const q=slCua(m.k);
+      h += '<div class="mon'+(m.h?' het':'')+'">'
          + (m.a ? '<img class="mon-a" src="'+esc(m.a)+'" alt="" loading="lazy" onerror="this.remove()">' : '')
          + '<div class="mon-t"><b>'+esc(m.n)+'</b><span>'+vnd(m.p)
          + (m.u ? ' <i>/ '+esc(m.u)+'</i>' : '') + '</span></div>'
-         + (q>0
-             ? '<div class="dem"><button type="button" data-bot="'+esc(m.i)+'" aria-label="Bớt">−</button><b>'+q+'</b><button type="button" data-them="'+esc(m.i)+'" aria-label="Thêm">+</button></div>'
-             : '<button class="them" type="button" data-them="'+esc(m.i)+'" aria-label="Thêm '+esc(m.n)+'">+</button>')
+         + (m.h ? '<span class="tag-het">Tạm hết</span>' : q>0
+             ? '<div class="dem"><button type="button" data-bot="'+esc(m.k)+'" aria-label="Bớt">−</button><b>'+q+'</b><button type="button" data-them="'+esc(m.k)+'" aria-label="Thêm">+</button></div>'
+             : '<button class="them" type="button" data-them="'+esc(m.k)+'" aria-label="Thêm '+esc(m.n)+'">+</button>')
          + '</div>';
     });
   });
@@ -227,14 +239,15 @@ function veThanh(){
   $('#xem-sl').textContent = n + ' món';
   $('#xem-tien').textContent = vnd(tongTien());
 }
+const tenDong = l => l.n + (l.dv && l.u ? ' ('+l.u+')' : '');
 function veGio(){
   if(!GIO.length){ dongKhay(); return; }
   $('#gio').innerHTML = GIO.map(l =>
       '<div class="dong"><div class="dong-h">'
-    + '<b>'+esc(l.n)+'</b>'
-    + '<div class="dem"><button type="button" data-bot="'+esc(l.i)+'">−</button><b>'+l.q+'</b><button type="button" data-them="'+esc(l.i)+'">+</button></div>'
+    + '<b>'+esc(tenDong(l))+'</b>'
+    + '<div class="dem"><button type="button" data-bot="'+esc(l.k)+'">−</button><b>'+l.q+'</b><button type="button" data-them="'+esc(l.k)+'">+</button></div>'
     + '<span class="gia">'+vnd((l.p||0)*(l.q||0))+'</span></div>'
-    + '<input class="ghi" type="text" maxlength="80" placeholder="Ghi chú món này…" data-ghi="'+esc(l.i)+'" value="'+esc(l.g||'')+'">'
+    + '<input class="ghi" type="text" maxlength="80" placeholder="Ghi chú món này…" data-ghi="'+esc(l.k)+'" value="'+esc(l.g||'')+'">'
     + '</div>').join('');
   $('#tong b').textContent = vnd(tongTien());
 }
@@ -255,9 +268,9 @@ function khSo(hoi, q, kieu, cb){
 document.addEventListener('click', e=>{
   const b=e.target.closest('.dem b'); if(!b) return;
   const n=b.parentElement&&b.parentElement.querySelector('[data-them]'); if(!n) return;
-  const id=n.dataset.them, l0=GIO.find(x=>x.i===id); if(!l0) return;
+  const id=n.dataset.them, l0=GIO.find(x=>x.k===id); if(!l0) return;
   khSo('Số lượng '+l0.n+(l0.u?' ('+l0.u+')':''), l0.q, 'nguyen', v=>{
-    const l=GIO.find(x=>x.i===id); if(!l) return;
+    const l=GIO.find(x=>x.k===id); if(!l) return;
     const q=Math.round(parseFloat(String(v).replace(/\s/g,'').replace(',','.')));
     if(!(q>0)) GIO.splice(GIO.indexOf(l),1); else l.q=Math.min(q,999);
     luuGio(); ve(); veThanh(); if($('#khay').classList.contains('on')) veGio();
@@ -265,7 +278,7 @@ document.addEventListener('click', e=>{
 });
 document.addEventListener('input', e=>{
   const t=e.target.closest('[data-ghi]'); if(!t) return;
-  const l=GIO.find(x=>x.i===t.dataset.ghi); if(l){ l.g=t.value.slice(0,80); luuGio(); }
+  const l=GIO.find(x=>x.k===t.dataset.ghi); if(l){ l.g=t.value.slice(0,80); luuGio(); }
 });
 $('#tim').addEventListener('input', ve);
 $('#xem').onclick = moKhay;
@@ -367,12 +380,13 @@ async function chay(){
   }
 
   SHOP = d;
-  MENU = (Array.isArray(d.menu)?d.menu:[]).filter(m=>m && m.i && m.n);
-  /* Món đã bỏ khỏi thực đơn thì cũng bỏ khỏi giỏ cũ */
-  GIO = GIO.filter(l=>MENU.some(m=>m.i===l.i));
+  MENU = moRong(d.menu);
+  /* Món đã bỏ khỏi thực đơn / đang tạm hết thì cũng bỏ khỏi giỏ cũ */
+  GIO.forEach(l=>{ if(l && !l.k) l.k=String(l.i); });
+  GIO = GIO.filter(l=>l && MENU.some(m=>m.k===l.k && !m.h));
   /* [2026-10-09] Món còn bán thì lấy lại TÊN · GIÁ · ĐƠN VỊ mới nhất của quán — giỏ để từ lần trước
      không còn tính theo giá cũ (trước đây quán đổi giá mà giỏ cũ vẫn hiện, vẫn cộng giá cũ). */
-  GIO.forEach(l=>{ const m=MENU.find(x=>x.i===l.i); if(m){ l.n=m.n; l.p=Number(m.p)||0; l.u=m.u||''; } });
+  GIO.forEach(l=>{ const m=MENU.find(x=>x.k===l.k); if(m){ l.n=m.n; l.dv=m.dv?1:0; l.p=Number(m.p)||0; l.u=m.u||''; } });
   luuGio();
 
   $('#bao').style.display='none';
@@ -417,7 +431,7 @@ $('#gui').onclick = async ()=>{
     banId:    BAN,
     banTen:   tenBan().slice(0,60),
     items:    GIO.slice(0,40).map(l=>({
-                i:String(l.i), n:String(l.n).slice(0,80),
+                i:String(l.i), n:tenDong(l).slice(0,80),
                 p:Number(l.p)||0, q:Number(l.q)||1,
                 u:String(l.u||'').slice(0,20), g:String(l.g||'').slice(0,80)
               })),
