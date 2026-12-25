@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN112"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN113"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -3216,6 +3216,10 @@ function qcTagKhach(o){ try{ var t=window.qcKhachMoiNV?window.qcKhachMoiNV():(LA
 window.saveNewCustomer=async()=>{
   const name=document.getElementById('new-name').value.trim();
   if(!name){alert('Vui lòng nhập tên!');return;}
+  /* [SN113] trùng tên / trùng số điện thoại ⇒ hỏi, kẻo một người bị chia nợ ra 2 sổ */
+  {const _g=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' '),_so=x=>cleanTel(String(x||'')).replace(/\D/g,''),_p=_so(document.getElementById('new-phone').value),_bo=window._khMoiOk;window._khMoiOk=0;
+    const _tr=_bo?null:((_p.length>=8&&customers.find(x=>_so(x.phone)===_p))||customers.find(x=>_g(x.name)===_g(name)));
+    if(_tr){const _n=Math.round(Number(_tr.debt)||0);if(!confirm('Trong sổ đã có khách "'+(_tr.name||'')+'"'+(_tr.phone?' ('+_tr.phone+')':'')+(_n>0?', đang nợ '+fmt(_n):'')+'.\n\nNếu là người khác thì bấm OK để thêm.\nNếu là một người thì bấm Hủy, rồi mở khách đó ra ghi.'))return;}}
   const _kh=qcTagKhach({
     name,phone:document.getElementById('new-phone').value.trim(),
     address:document.getElementById('new-addr').value.trim(),debt:0,createdAt:serverTimestamp()
@@ -3730,7 +3734,11 @@ window.delTxFromEdit=()=>{
   const id=editingTxId;
   if(!id)return;
   if(LA_NV){toast('📱 Máy nhân viên không xoá được giao dịch — nhờ chủ shop xoá trên máy chủ shop');return;}   /* [SN45] */
-  if(!confirm('Xoá giao dịch này?'))return;
+  /* [SN113] nói rõ xoá dòng nào, nợ thành bao nhiêu */
+  {const _t=((_curTxs||[]).find(t=>t.id===id)||((_txSuaGoc&&_txSuaGoc.id===id)?_txSuaGoc:null)),_c=customers.find(x=>x.id===currentCustomerId);
+   let _h='Xoá giao dịch này?';
+   if(_t){const _m=Number(_t.amount)||0,_no=Math.round((Number(_c&&_c.debt)||0)+(_t.type==='mua'?-_m:_m));_h='Xoá dòng '+(_t.type==='mua'?'MUA':'TRẢ')+' '+fmt(_m)+(_t.note?' ('+String(_t.note).slice(0,60)+')':'')+'?\n\nXoá xong: '+(_no>0?'khách còn nợ '+fmt(_no):(_no<0?'mình nợ khách '+fmt(-_no):'khách hết nợ'))+'.'+(_t.orderId&&_t.type==='mua'?'\n\nDòng này do bán hàng ghi nợ. Xoá ở đây thì hàng không về lại kho. Muốn bỏ cả đơn thì vào Bán hàng, mở Đơn hàng rồi xoá đơn đó.':'');}
+   if(!confirm(_h))return;}
   closeModal('modal-tx');
   delTx(id);
 };
@@ -3943,6 +3951,7 @@ window.saveTx=async()=>{
   const amount=_giuGoc?_txAmtGoc.n:snDocTien(_amtRaw,_amtGhi);
   if(!amount||amount<=0){alert((_amtRaw&&isNaN(amount))?'Số tiền chưa đúng!\n\nChỉ gõ số, ví dụ: 150000\n(gõ 150.000 cũng được)':'Nhập số tiền!');return;}
   if(_amtGhi.le&&!confirm('Bạn gõ: '+_amtRaw+'\nApp hiểu là: '+fmt(amount)+'\n\nĐÚNG thì bấm OK.\nSAI thì bấm Hủy rồi gõ lại — chỉ gõ số, ví dụ: 150000'))return;
+  if(amount<1000&&!_giuGoc&&!_amtGhi.le&&!confirm('Số tiền chỉ '+fmt(amount)+'?\n\nNếu là '+fmt(amount*1000)+' thì bấm Hủy rồi gõ lại.'))return;   /* [SN113] */
   const note=document.getElementById('tx-note').value.trim();
   const memo=document.getElementById('tx-memo').value.trim();
   const dateVal=document.getElementById('tx-date').value;
@@ -3955,6 +3964,12 @@ window.saveTx=async()=>{
       date=(dateVal===_localYMD(new Date()))?new Date():new Date(+m[1],(+m[2])-1,+m[3],12,0,0,0);
     }else{
       date=dateVal?new Date(dateVal):new Date();
+    }
+    /* [SN113] chọn nhầm năm / nhầm tháng ⇒ dòng nợ nằm sai chỗ, tìm không ra */
+    const _nay=Date.now(),_goc=(editingTxId&&_txSuaGoc&&_txSuaGoc.id===editingTxId)?txMs(_txSuaGoc.date):0;
+    if(!(_goc&&_localYMD(new Date(_goc))===dateVal)&&(isNaN(date)||date.getTime()>_nay+36e5*12||date.getFullYear()<2010)){
+      if(isNaN(date)||date.getFullYear()<2010){alert('Ngày chưa đúng. Bạn chọn lại ngày nhé.');return;}
+      if(!confirm('Ngày ghi là '+_localYMD(date).split('-').reverse().join('/')+', sau ngày hôm nay.\n\nĐúng vậy thì bấm OK. Chọn nhầm thì bấm Hủy rồi chọn lại.'))return;
     }
   }
   const c=customers.find(x=>x.id===currentCustomerId);
@@ -28438,6 +28453,7 @@ try{
     sua('Thêm sản phẩm mới vào kho',function(a){ return a+'<div class="snai-tip">🔢 <b>Gõ số cho đúng:</b> số lẻ gõ dấu phẩy, ví dụ <i>2,5</i> kg. Số ngàn gõ <i>1200</i> hay <i>1.200</i> đều được. Hàng cân như kg, lít thì <i>1.200</i> hiểu là 1,2, nên một ngàn hai trăm kg gõ liền <i>1200</i>.</div><div class="snai-tip">⚠️ <b>Giá dưới 500đ:</b> app hỏi lại vì hay gõ thiếu số 0. Giá đúng rồi thì bấm <b>Lưu</b> lần nữa. Trong tab <b>Kho</b>, món nào giá dưới 500đ sẽ có dải vàng nhắc, bấm <b>Xem ngay</b> để sửa.</div>'; });
     sua('Nhập hàng từ nhà cung cấp',function(a){ return a+'<div class="snai-tip">🏭 <b>Chưa trả đủ tiền?</b> Nhớ chọn <b>nhà cung cấp</b> trước khi lưu thì app mới ghi được mình còn nợ ai. Quên chọn thì app nhắc một lần. Bấm <b>Lưu</b> lần nữa là chỉ cộng hàng vào kho, không ghi nợ.</div>'; });
     sua('Sửa hoặc xóa sản phẩm',function(a){ return a+'<div class="snai-tip">🗑 Bấm <b>Xóa</b> thì app hỏi lại một lần, vì xóa rồi không lấy lại được. Lỡ bấm nhầm thì chọn <b>Hủy</b>. Xóa nhà cung cấp hay nhân viên cũng hỏi như vậy.</div>'; });
+    sua('Thêm khách hàng mới',function(a){ return a+'<div class="snai-tip">👥 <b>Tên hoặc số điện thoại đã có trong sổ</b> thì app hỏi lại. Nếu là một người thì bấm <b>Hủy</b>, mở khách đó ra ghi tiếp, để nợ khỏi bị chia ra hai sổ. Nếu là người khác thì bấm <b>OK</b>, nên ghi thêm dấu hiệu như <i>Cô Bảy chợ</i>.</div>'; });
     sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Thêm nhiều hàng một lượt</b>: chọn tệp Excel, hoặc đọc / dán cả danh sách là hàng vào kho.</div>'; });
   })();
   TOURS['them-nhieu']={n:'Thêm nhiều hàng một lượt',e:'Thêm nhiều hàng một lượt (từ Excel, đọc hoặc dán danh sách)',g:'pos',st:[S_POS,S_TAB('kho','Kho'),
@@ -45648,6 +45664,7 @@ async function themKhachMoi(ten, sdt, dc){
   await sleep(50);
   if(!$('modal-add-cust').classList.contains('active')) throw new Error(ngheTu(t0).join(' · ') || 'Bạn chưa có quyền thêm khách (hoặc Sổ Nợ đang khoá).');
   $('new-name').value = ten; $('new-phone').value = sdt || ''; $('new-addr').value = dc || '';
+  window._khMoiOk = 1;   /* [SN113] thẻ AI đã cho xem khách trùng rồi */
   window.saveNewCustomer();
   var dong_ = await doi(function(){ return !$('modal-add-cust').classList.contains('active'); }, 2000);
   if(!dong_){ try{ window.closeModal('modal-add-cust'); }catch(e){} throw new Error(ngheTu(t0).join(' · ') || 'App chưa lưu được khách mới.'); }
