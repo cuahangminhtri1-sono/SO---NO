@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN122"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN123"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -23393,6 +23393,12 @@ function ask(q,asUser){
       h+='</div>';
       push('ai',h); setChips(HOT); return;
     }
+    if(window.__tlChac&&!window.__tlChac(q,res)){   /* [TL1] không chắc ⇒ hỏi lại, không trả bừa */
+      var hl='<b class="snai-h">🤔 Bạn muốn hỏi việc nào?</b>Chạm vào đúng việc bạn cần:<div class="snai-more">';
+      res.slice(0,4).forEach(function(r){ hl+='<button type="button" class="snai-sg" data-snaiq="'+esc(r.e.t).replace(/"/g,'&quot;')+'">'+esc(r.e.t)+'</button>'; });
+      hl+='</div><div class="snai-tip">Không thấy việc mình cần? Hỏi lại ngắn hơn, hoặc bấm <b>🆘 Chỉ tôi</b> để mình khoanh chỗ cần bấm.</div><button type="button" class="snai-sg" data-snaiq="Gọi hỗ trợ khi bí — số hotline">📞 Gọi người hỗ trợ</button>';
+      push('ai',hl); setChips(HOT); return;
+    }
     var top=res[0].e;
     push('ai',answerHtml(top,suggests(res.slice(1),top.id)));
     /* Đổi gợi ý nhanh sang cùng nhóm cho tiện hỏi tiếp */
@@ -28910,6 +28916,176 @@ try{
     done:'Từ giờ hóa đơn nào in ra cũng có tên tiệm của bạn.'};
   TOURBY['Tên tiệm, địa chỉ, số điện thoại trên hóa đơn']='ten-hoa-don';
 }catch(e){ try{ console.warn('[HD1] trợ lý',e); }catch(x){} }
+/* ═════════════ 6a7) [TL1] TRỢ LÝ HIỂU CÂU HỎI THƯỜNG NGÀY ═════════════
+   Cách tìm cũ cộng điểm theo từng chữ nên bài nào dài, nhiều từ khoá là hay thắng oan ("khách trả bớt nợ" ra bài Giao ca).
+   Lớp này so câu hỏi với các CÁCH HỎI quen của từng bài, chữ hiếm nặng ký hơn chữ thường gặp; chỉ khi chắc hơn mới đổi bài đứng đầu. */
+try{
+(function(){
+  /* chữ người ta hay nói ⇒ chữ dùng để so (làm khi còn dấu, để "lời" khác "lỗi", "bán" khác "bàn") */
+  var DOI=[[/(^| )\d[\d ]*(ngàn|nghìn|k|triệu|đồng|chục|trăm)(?= |$)/g,' tiền'],[/(^| )(momo|zalopay|vnpay|viettel money|vietqr)(?= |$)/g,' chuyển khoản'],[/(^| )(kì kèo|kỳ kèo|mặc cả|xin bớt|bớt)(?= (giá|tiền|cho|\d|$))/g,' giảm giá'],[/(^| )(ngưng bán|ngừng bán|hết bán|không bán nữa|nghỉ bán món|thôi bán)(?= |$)/g,' xóa hàng'],[/(^| )(app |máy )?(đơ|lag|giật|đứng hình|đứng máy|treo|xoay hoài|quay hoài)(?= (?!đơn)|$)/g,' app chậm'],
+    [/(^| )(không|ko|chẳng|hổng) (kêu|reo|đổ chuông|nghe chuông|báo gì)(?= |$)/g,' khôngnghe chuông'],[/(^| )(hết pin|sập nguồn|tắt nguồn|tắt máy ngang)(?= |$)/g,' tắtmáy mất'],[/(^| )(rớt|rơi|té) (điện thoại|máy)(?= |$)/g,' mất điện thoại'],[/(^| )(rớt nước|xuống nước|vô nước|bể màn hình)(?= |$)/g,' mất'],[/(^| )bao nhiêu(?= |$)/g,' nhiêu'],[/(^| )nhiêu(?= |$)/g,' bao nhiêu'],[/(^| )(bữa nay|bữa ni|hổm nay)(?= |$)/g,' hôm nay'],
+    [/(^| )(mọt|mốc|nát|úng|ôi|thúi|hôi)(?= |$)/g,' hỏng'],[/(^| )(lỡ tay|lỡ)(?= |$)/g,' sai'],[/(^| )(thiệt ra|thực tế|ngoài kệ)(?= |$)/g,' thựctế sai'],[/(^| )(số âm|bị âm|ra âm|âm)(?= |$)/g,' âmkho'],[/(^| )(giấu|không cho|không muốn|đừng cho|đừng|cấm)(?= |$)/g,' cấm'],[/(^| )(giá nhập|giá mua vô|giá gốc)(?= |$)/g,' giá vốn'],[/(^| )(cộng thêm|cộng|ghi thêm)(?= nợ)/g,' ghi'],[/(^| )(lấy hàng|lấy|mua) (?=.*(tháng trước|lần trước|hôm trước|bữa trước|kỳ trước))/g,' nhập '],[/(tháng trước|lần trước|hôm trước|bữa trước) (lấy|mua)(?= )/g,'$1 nhập'],
+    [/(^| )(nhập một|dồn|ghép|nhập chung)(?= |$)/g,' gộp'],[/(^| )(dời|dọn)(?= .*bàn)/g,' đổi'],[/(^| )(đại lý|công ty giao hàng|công ty giao|người giao|nhà phân phối|ncc)(?= |$)/g,' nhà cung cấp'],[/(^| )(sỉ)(?= |$)/g,' giá sỉ'],[/(^| )(chủ app|chủ phần mềm|người làm app|tổng đài|hotline|hỗ trợ)(?= |$)/g,' hỗtrợ'],[/(^| )(dòm|thấy|nhìn)(?= |$)/g,' xem'],[/(^| )(wifi|4g|5g|internet)(?= |$)/g,' mạng'],[/(^| )(gram|gam|gr)(?= |$)/g,' gam'],[/(^| )tự (gọi|kêu)(?= |$)/g,' tựgọi'],[/(^| )(người ta|người mua)(?= |$)/g,' khách'],[/(^| )(vô|vào)(?= |$)/g,' vào'],[/(^| )(mã vào bán hàng|mã vào bán)(?= |$)/g,' pin'],[/(^| )(tiệm|quán|shop|cửa tiệm)(?= |$)/g,' cửa hàng'],[/(^| )(coi|dòm|ngó|kiếm)(?= |$)/g,' xem'],[/(^| )(xài|sài)(?= |$)/g,' dùng'],[/(^| )(hình|tấm hình)(?= |$)/g,' hìnhảnh'],[/(^| )(ảnh)(?= |$)/g,' hìnhảnh'],[/(^| )bấm (nút )?(hoài |mãi )?(không|ko|hổng|chẳng) (ăn|được|chạy|có gì|nhúc nhích)(?= |$)/g,' nútkhôngăn'],[/(^| )nút không (ăn|chạy)(?= |$)/g,' nútkhôngăn'],[/(^| )(máy )?in (hoài |mãi )?(không|ko|hổng|chẳng) (ra chữ|ra|được|in|chạy|lên)(?= |$)/g,' máyinhư'],[/(^| )không in (được|ra)(?= |$)/g,' máyinhư'],[/(^| )(dế|đt|sđt)(?= |$)/g,' điện thoại'],
+    [/(^| )(mua thiếu|bán thiếu|bán chịu|mua chịu|thiếu chịu|ký sổ|ghi sổ)(?= |$)/g,' ghi nợ bán'],[/(^| )(lời|lãi)(?= |$)/g,' tiềnlời'],[/(^| )lỗ(?= |$)/g,' lỗvốn'],[/(^| )(lỗi)(?= |$)/g,' báolỗi'],[/(^| )(bàn)(?= |$)/g,' bànăn'],[/(^| )(lộn|nhầm|trật|sai)(?= |$)/g,' sai'],
+    [/(^| )(rớt mạng|rớt wifi|hết 4g|hết mạng|không có mạng|không mạng|ngoại tuyến|mất wifi)(?= |$)/g,' mất mạng'],[/(^| )(bể|vỡ|hư|hỏng|thiu|móc|dập)(?= |$)/g,' hỏng'],[/(^| )(bỏ đi|vứt|vất|quăng)(?= |$)/g,' hủy'],[/(^| )huỷ(?= |$)/g,' hủy'],[/(^| )xoá(?= |$)/g,' xóa'],[/(^| )(bớt giá|bớt tiền|giảm tiền)(?= |$)/g,' giảm giá'],
+    [/(^| )(kí)(?= |$)/g,' ký'],[/(^| )(tập tin|tệp)(?= |$)/g,' file'],[/(^| )(sang|qua)(?= |$)/g,' sang'],[/(^| )(vợ|chồng|con|em)(?= (bán|coi|trông|đứng))/g,' nhân viên'],[/(^| )(người làm|người bán|nv|thu ngân)(?= |$)/g,' nhân viên'],[/(^| )(đòi nợ|đòi tiền)(?= |$)/g,' nhắc nợ'],[/(^| )(nợ nần)(?= |$)/g,' nợ'],[/(^| )(món|sản phẩm|mặt hàng|sp)(?= |$)/g,' hàng'],[/(^| )(bill|biên lai|toa)(?= |$)/g,' hóa đơn'],[/(^| )(hoá đơn)(?= |$)/g,' hóa đơn'],[/(^| )(két|hộc tiền|ngăn kéo)(?= |$)/g,' két'],[/(^| )(ck|chuyển tiền|banking)(?= |$)/g,' chuyển khoản'],[/(^| )(tạp hoá)(?= |$)/g,' tạp hóa'],[/(^| )(karaoke|bi a|bida|nhà nghỉ)(?= |$)/g,' phòng'],[/(^| )(cỡ)(?= |$)/g,' size']];
+  var BO={};'lam sao the nao cach toi muon duoc khong gi va cho de thi la co bi ra vao nay do nhu khi ma voi cua hay dau o con se neu tren duoi trong ngoai mot 1 hoi giup xin em huong dan phai nen tai vi boi minh a u ha vay nha nhi roi gio bam nut cai nhu vay di voi app ban anh chi day kia dum giùm gium ho may luon nua thoi can'.split(' ').forEach(function(w){ BO[w]=1; });
+  delete BO.ban; delete BO.may; delete BO.con;
+  function chu(q){
+    var s=' '+String(q==null?'':q).normalize('NFC').replace(/(^|\s)(bà|ông|cô|chú|dì|thím|bác|cậu|mợ|anh|chị|Bà|Ông|Cô|Chú|Dì|Thím|Bác|Cậu|Mợ|Anh|Chị)\s+\p{Lu}\p{L}*/gu,'$1khách').toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
+    DOI.forEach(function(d){ s=s.replace(d[0],d[1]); }); var ds=[],mk={}; nrm(s).split(' ').forEach(function(w){ if(w&&!BO[w]&&!mk[w]){ mk[w]=1; ds.push(w); } }); return ds;
+  }
+  /* cách hỏi quen của từng bài (khoá = đầu tên bài) */
+  var H={
+  '🆘 Đang kẹt':'không biết dùng|không biết làm gì tiếp|rối quá không biết bấm đâu|chỉ tôi với|bí rồi',
+  'Đọc hiểu bảng báo cáo':'tiền lời tính sao|lời gộp là gì|không hiểu báo cáo',
+  'Giao ca cho nhân viên':'giao cửa hàng cho người khác một bữa|nghỉ một bữa giao cho nhân viên|giao cửa hàng cho nhân viên trông',
+  'Dự báo sắp hết hàng':'hàng để lâu bán không được|hàng ế|hàng nằm hoài',
+  'Ghi khách trả tiền':'khách trả tiền ghi chỗ nào|khách đưa trước một phần|khách góp|khách trả bớt nợ|khách trả nợ ghi sao|khách trả tiền bấm đâu|thu nợ|khách đưa tiền trả nợ|khách trả hết nợ|trừ nợ cho khách|ghi trả nợ',
+  'Ghi khách mua hàng (ghi nợ)':'ghi nợ cho khách|khách thiếu tiền ghi ở đâu|khách nợ thêm|cộng nợ cho khách|ghi nợ mới|ghi thiếu',
+  'Ghi nợ cho khách khi bán hàng':'bán cho người quen chưa lấy tiền|bán mà chưa thu tiền|bán thiếu cho khách ghi ở đâu|bán chịu ghi sao|khách mua thiếu|bán hàng mà khách chưa trả tiền',
+  'Sửa lại một giao dịch đã ghi':'ghi sai số tiền nợ|ghi nhầm nợ sửa sao|sửa số tiền nợ|sửa dòng nợ|ghi lộn nợ khách này sang khách kia',
+  'Xóa một giao dịch':'ghi sai 2 lần một món nợ|ghi trùng nợ|ghi nhầm nợ giờ xóa sao|xóa dòng nợ|xóa lần mua ghi sai|bỏ một dòng nợ',
+  'Xóa khách hàng':'sai xóa khách rồi|lấy lại khách đã xóa|xóa khách|xóa nhầm khách có lấy lại được không|bỏ khách này khỏi sổ',
+  'Thêm khách hàng mới':'thêm khách mới|tạo khách|ghi tên khách mới|thêm người nợ',
+  'Tìm nhanh một khách hàng':'khách hỏi còn nợ bao nhiêu|xem khách nợ bao nhiêu|khách này còn thiếu mấy|tìm khách|tìm tên khách|khách nằm đâu',
+  'Sửa tên, số điện thoại, địa chỉ của khách':'đổi số điện thoại của khách|sửa tên khách|sửa địa chỉ khách|ghi sai tên khách',
+  'Chấm điểm rủi ro nợ':'ai nợ mình|muốn xem ai nợ mình|danh sách người nợ|khách nào nợ nhiều nhất|ai nợ lâu nhất|nên đòi ai trước|khách nào khó đòi',
+  'Nhắc nợ nhanh qua Zalo / SMS':'tới tháng nhắc khách trả tiền|hối khách trả tiền|nhắc khách trả nợ|đòi nợ qua zalo|gửi tin nhắc nợ|nhắn khách trả tiền',
+  'Bật nhắc nợ tự động':'tự nhắc nợ|hẹn ngày đòi nợ|tới ngày nhắc nợ',
+  'Chia sẻ link công nợ cho khách xem':'khách xin xem lại mấy lần mua|cho khách xem lịch sử mua|cho khách tự xem nợ trên điện thoại|khách tự xem nợ|gửi số nợ cho khách xem|cho khách xem nợ|gửi link nợ|gửi sổ nợ qua zalo',
+  'Xin chữ ký xác nhận của khách':'khách cãi nợ|khách cãi không có nợ|khách không nhận nợ|khách ký xác nhận nợ|ký tên nợ|cho khách ký',
+  'In bảng kê công nợ khổ A4 / A5':'in sổ nợ của khách|in nợ ra giấy|in danh sách nợ|in bảng nợ',
+  'Lọc bảng kê theo khoảng ngày':'in nợ tháng này thôi|in nợ theo tháng|in nợ từ ngày tới ngày',
+  'Số nợ hiển thị bị sai':'số nợ bị sai|nợ không đúng|tiền nợ không khớp|cộng nợ sai',
+  'Đính kèm ảnh chứng từ vào giao dịch':'chụp ảnh hóa đơn gắn vào nợ|gắn ảnh vào nợ|lưu ảnh giấy nợ',
+  'Mất mạng có bán hàng được không?':'hết pin giữa chừng đơn có mất không|mạng yếu|mạng chập chờn|tắt máy đơn có mất không|mất mạng có bán được không|mất mạng thì sao|mất mạng đơn có mất không|đang bán mà mất mạng',
+  'Bán hàng cơ bản':'bán hàng làm sao|cách bán hàng|bán cho khách bấm gì|tính tiền cho khách',
+  'Quét mã vạch để bán':'bán bằng quét mã|quét mã bán hàng|bắn mã vạch',
+  'Không quét được mã vạch':'quét mã trên gói mì không ra gì hết|quét không nhận|quét mã không được|quét hoài không ra|camera không nhận mã|máy quét không ăn',
+  'Thanh toán tiền mặt':'khách đưa 500 thối lại bao nhiêu|tính tiền thối|thối tiền|khách đưa dư tiền',
+  'Thanh toán chuyển khoản VietQR':'khách trả bằng chuyển khoản|khách trả qua ví|khách chuyển khoản|hiện mã qr cho khách chuyển khoản|khách quét qr trả tiền|nhận chuyển khoản|bán chuyển khoản',
+  'Cài số tài khoản ngân hàng':'cài số tài khoản|đổi số tài khoản|đổi ngân hàng|số tài khoản nhận tiền',
+  'Giảm giá cả đơn hàng':'giảm giá|giảm giá cho khách|bớt cho khách|khách trả giá|giảm phần trăm',
+  'Giữ đơn (treo đơn)':'khách để đó lát tính tiền|giữ đơn|khách chưa lấy hàng để đó|treo đơn|đang bán khách khác chen vô',
+  'Trả hàng / hoàn tiền cho khách':'bán xong khách không lấy nữa|khách đổi ý không mua|khách trả lại đồ|khách trả hàng|khách đổi hàng|trả lại hàng|hoàn tiền|khách trả lại',
+  'Xem lại đơn hàng đã bán':'xem lại đơn hôm qua|xem đơn cũ|đơn đã bán nằm đâu|xem lịch sử bán|khách này mua gì',
+  'Xóa một đơn hàng đã bán':'bán sai đơn giờ xóa sao|xóa đơn|hủy đơn|bán nhầm|tính tiền sai',
+  'Chọn đơn vị khi bán':'bán theo thùng|bán nguyên lốc|bán lẻ từng lon',
+  'Cài đơn vị quy đổi':'một thùng 24 lon cài sao|thùng mấy lon|thêm đơn vị thùng|quy đổi thùng ra lon',
+  'Gửi link hóa đơn':'chưa có máy in thì đưa hóa đơn cho khách sao|không có máy in|gửi hóa đơn qua zalo|gửi hóa đơn cho khách|hóa đơn điện thoại',
+  'In bill nhiệt 58mm / 80mm':'in tờ giấy nhỏ cho khách|in phiếu tính tiền|giấy in 58 hay 80|chọn khổ giấy|in hóa đơn|in hóa đơn 80mm|in hóa đơn nhỏ|in cho khách tờ hóa đơn',
+  'Không in được':'máy in không ra chữ|máy in không in|in ra giấy trắng|in không được|máy in báo lỗi|in mờ',
+  'Kết nối máy in Bluetooth':'kết nối máy in|nối máy in|cài máy in|gắn máy in',
+  'Tên tiệm, địa chỉ, số điện thoại trên hóa đơn':'hóa đơn không có tên tiệm|đổi tên tiệm trên hóa đơn|đổi tên quán|đổi tên cửa hàng|thêm địa chỉ vào hóa đơn|hóa đơn hiện tên chủ tài khoản|thêm số điện thoại vào hóa đơn|sửa lời cảm ơn',
+  'Thêm sản phẩm mới vào kho':'thêm gói mì mới vào bán|có hàng mới muốn bán|thêm hàng mới|thêm món mới|tạo hàng|bỏ hàng vô kho|thêm món vào thực đơn',
+  'Thêm nhiều hàng một lượt':'có 200 hàng gõ từng món|nhiều món quá gõ mệt|nhập hàng từ excel|thêm nhiều hàng|có danh sách hàng sẵn|thêm cả trăm món',
+  'Sửa hoặc xóa sản phẩm':'bỏ hàng này khỏi kho|xóa hàng khỏi kho|xóa hàng|hàng này xóa|sửa giá hàng ở đâu|sửa giá bán|đổi giá hàng|tăng giá|xóa hàng không bán nữa|sửa tên hàng|sửa món|hàng lên giá|ghi sai giá',
+  'Nhập hàng từ nhà cung cấp':'mới lấy 10 thùng bia về|lấy hàng về ghi sao|nhập hàng về|nhập hàng thiếu tiền nhà cung cấp|hàng mới về ghi sao|mua hàng về|lấy hàng về|cộng thêm hàng vô kho',
+  'Quản lý nhà cung cấp & trả tiền NCC':'trả tiền nhà cung cấp|trả nợ nhà cung cấp|nợ nhà cung cấp|thêm nhà cung cấp|trả tiền đại lý',
+  'Xem lại phiếu nhập cũ':'tháng trước nhập bia giá bao nhiêu|lần trước lấy hàng giá nào|xem lại phiếu nhập|lần trước nhập giá bao nhiêu|đã trả nhà cung cấp bao nhiêu|lịch sử nhập hàng',
+  'Cảnh báo sắp hết hàng':'hàng sắp hết|báo hết hàng|hàng gần hết|còn ít hàng thì báo',
+  'Ngày hết hạn (HSD)':'hàng hết hạn|hàng quá đát|sữa hết hạn có báo không|cận đát|hạn sử dụng|hàng nhập 2 đợt hạn khác nhau',
+  'Nhập nhanh / Xuất hủy hàng hỏng':'bánh bán không hết phải bỏ|đồ ế phải bỏ|hàng hỏng phải bỏ|gạo hỏng|trứng hỏng|bỏ hàng hỏng|hủy hàng hỏng|hàng hỏng|hàng bể bỏ đi|xuất hủy|chuột cắn hàng|hàng hết hạn bỏ đi',
+  'Tồn kho bị sai':'kho ghi còn 5 mà thực tế còn 3|kho lệch|số lượng trong kho bị sai|kho không đúng|sửa số tồn|kho báo sai|hàng còn mà app báo hết',
+  'Kiểm kho bằng quét mã':'đếm lại kho|kiểm kho|đếm hàng|kiểm hàng cuối tháng',
+  'Bán quá số tồn':'số lượng hàng ra âm|âm kho|kho bị âm|tồn âm|hết hàng mà vẫn bán được',
+  'Chuyển kho sang chi nhánh khác':'chuyển hàng sang cửa hàng khác|chuyển hàng qua tiệm khác|đem hàng qua tiệm kia',
+  'In tem mã vạch cho sản phẩm':'in tem dán hàng|in giá dán hàng|hàng không có mã vạch|in mã vạch',
+  'Ảnh minh họa cho sản phẩm':'thêm ảnh cho món|chụp ảnh hàng|gắn ảnh hàng|đổi ảnh món',
+  'Xem báo cáo doanh thu':'cộng sổ cuối tháng|tổng kết tháng|hôm qua bán được mấy triệu|hôm nay bán được bao nhiêu|tháng này lời bao nhiêu|món nào bán chạy|doanh thu tháng này|xem tiền lời|hôm qua bán bao nhiêu|lời lỗ',
+  'Mặt hàng nào đang lỗ':'món nào bán lỗ|hàng nào lời ít|bán món nào không lời',
+  'Sổ thuế: cả năm bán bao nhiêu':'nộp thuế sao|in sổ cho thuế|thuế hộ kinh doanh|sổ doanh thu cho thuế',
+  'Bán dưới 1 tỷ một năm':'có phải nộp thuế không|bán ít có đóng thuế không|bao nhiêu thì phải đóng thuế',
+  'Mở ca':'mở ca|đầu ngày mở ca|tiền đầu ngày|bỏ tiền lẻ vô két',
+  'Chốt ca':'két dư|két thiếu|hết ngày làm gì|tối nghỉ bán làm gì|chốt ca|két thiếu tiền|két dư tiền|cuối ngày đếm tiền|kết ca|tiền trong két không khớp',
+  'Ghi chi vặt':'lấy tiền két đi mua đồ|rút tiền trong két|chi tiền chợ|trả tiền điện bằng tiền két|nộp tiền cho chủ|ghi tiền chi',
+  'Bắt bất thường':'nhân viên ăn gian|nhân viên gian lận|nhân viên lấy tiền|sợ nhân viên ăn cắp|bắt nhân viên bán khống',
+  'Thêm nhân viên và đặt mã PIN':'cho cháu bán phụ|người nhà bán phụ|có người bán phụ|con tôi trông cửa hàng|nhờ người trông tiệm|nhân viên nghỉ việc|thêm nhân viên|tạo nhân viên|thuê người bán|cho nhân viên bán',
+  'Phân quyền chi tiết':'cấm nhân viên xem giá vốn|cấm nhân viên xem tiền lời|cấm nhân viên sửa giá|cấm nhân viên xóa đơn|nhân viên xem được tiền lời không|không cho nhân viên sửa giá|giấu giá vốn với nhân viên|không cho nhân viên xóa|quyền của nhân viên|nhân viên bán ghi sai giá',
+  'Quên mã PIN nhân viên':'quên mã pin|quên pin|đổi mã pin',
+  'Tài khoản đăng nhập riêng cho máy nhân viên':'máy nhân viên đăng nhập sao|cho nhân viên dùng điện thoại riêng|tạo tài khoản cho nhân viên',
+  'Chuyển sang điện thoại / máy mới':'mất điện thoại|điện thoại mất có lấy lại sổ được không|đổi điện thoại mới có mất dữ liệu không|mua điện thoại mới|chuyển qua máy khác|mất điện thoại|điện thoại hư',
+  'Sao lưu dữ liệu':'sao lưu|lưu dữ liệu lại|cất dữ liệu',
+  'Phục hồi dữ liệu':'lấy lại dữ liệu cũ|mất hết dữ liệu|phục hồi|khôi phục',
+  'Xuất file Excel':'xuất excel|tải ra excel|lấy file excel',
+  'Quên mật khẩu':'quên mật khẩu|không nhớ mật khẩu',
+  'Đổi mật khẩu':'đổi mật khẩu|sửa mật khẩu',
+  'Gia hạn tài khoản':'nâng gói thêm tháng|mua thêm tháng|đóng thêm tháng|gia hạn bao nhiêu tiền|đóng tiền app|giá thuê app|trả tiền tháng|app bao nhiêu một tháng|nâng cấp',
+  'Chuyển khoản gia hạn xong':'đóng tiền rồi mà app chưa mở|chuyển khoản rồi sao chưa mở|gia hạn xong chưa được',
+  'Tài khoản hết hạn':'hết hạn thuê app có mất dữ liệu không|không đóng tiền nữa có mất sổ không|app hết hạn rồi làm sao|bị khóa app|hết hạn dùng|app khóa không vô được',
+  'App chậm hoặc trắng màn hình':'app tự nhiên văng ra|app tự thoát|app bị văng|app chậm|app chậm quá|app bị chậm|màn hình trắng|app bị đứng|app lag|app treo',
+  'Bấm nút mà không thấy gì xảy ra':'bấm không ăn|bấm không được|bấm nút không chạy|nút không ăn',
+  'Cách dùng chính Trợ lý này':'chữ nhỏ quá|cho chữ to lên|phóng to chữ|đọc to lên|mắt kém',
+  'Gọi hỗ trợ khi bí':'xin số hỗ trợ|gọi hỗ trợ|số hỗ trợ|gọi ai giúp|số điện thoại hỗ trợ|gọi hỗ trợ|liên hệ chủ app|cần người chỉ',
+  'Một tài khoản dùng được mấy máy':'hai người bán một lúc|hai người cùng bán|dùng hai điện thoại một lúc được không|dùng 2 máy|vợ chồng dùng chung|mấy máy dùng chung',
+  'Cài app vào màn hình chính':'cài app ra màn hình|cài app|tải app về máy|bỏ app ra ngoài màn hình',
+  'Module Karaoke / Nhà nghỉ':'tính tiền giờ karaoke|tính tiền phòng|mở phòng tính giờ|thêm phòng|chuyển phòng|tính tiền bida',
+  'Module F&B':'quán nhậu nhiều bàn|quán có nhiều bàn|sơ đồ bàn|khách ngồi bàn 5 đổi sang bàn 7|đổi bàn khách|khách đổi sang bàn khác|hai bàn gộp|gộp hai bàn|đổi bàn cho khách|thêm bàn|gộp bàn|chuyển bàn|tính tiền bàn|bàn đang có khách|xóa bàn|quán ăn|quán cà phê',
+  'Đơn QR tại bàn là gì':'khách tự gọi món bằng điện thoại|khách ngồi bàn tự gọi|khách gọi món bằng điện thoại|khách tự gọi món|quét mã gọi món',
+  'In mã QR dán lên từng bàn':'in mã qr dán bàn|dán mã lên bàn',
+  'Cập nhật thực đơn lên mã QR':'bán cà phê có ly lớn ly nhỏ|món có 2 cỡ ly|hết trà đào cấm khách gọi|hết món cấm khách gọi|tạm hết món trên mã|hết món thì sao cho khách khỏi gọi|đổi món trên thực đơn|tạm hết món|sửa thực đơn|khách chọn ly lớn',
+  'Module Thời trang':'bán quần áo có size|size màu|shop quần áo|bán giày',
+  'Module Cân ký':'lấy sỉ 10 thùng rẻ hơn|giá sỉ|mua nhiều rẻ hơn|bán cá thịt theo ký|bán theo ký|cân ký|mua nhiều giá rẻ hơn|bán sỉ giá khác|giá sỉ|bán lẻ gram',
+  'Định lượng nguyên vật liệu':'trừ nguyên liệu pha chế|một ly trừ bao nhiêu sữa|công thức món|nguyên liệu',
+  'Thêm và chuyển chi nhánh':'mở cửa hàng thứ hai|mở thêm cửa hàng|đổi sang cửa hàng kia|có hai cửa hàng|thêm cửa hàng|chuyển cửa hàng',
+  'Bán online là gì':'cho khách đặt hàng ở nhà|khách ở nhà đặt hàng|bán hàng trên mạng|bán online|bán qua mạng',
+  'Nhận đơn online':'khách đặt hàng qua link|có đơn online|nhận đơn trên mạng',
+  'Gửi link cửa hàng cho khách':'gửi link cửa hàng|đăng link lên facebook',
+  'Bật / tắt nhận đơn online':'đêm khuya cấm nhận đơn|tối tắt nhận đơn|hết giờ không nhận đơn|tắt nhận đơn online|nghỉ bán không nhận đơn|mở nhận đơn',
+  'Chuông báo đơn':'có đơn mà điện thoại không kêu|không nghe chuông báo đơn|có đơn mà không kêu|chuông không reo|không báo đơn',
+  'Đổi tên cửa hàng hiện cho khách':'đổi tên trên link online|đổi tên cửa hàng online',
+  'Trả lời tin nhắn của khách':'nhắn tin với khách|trả lời khách|khách nhắn',
+  'Nút Nói':'nói để ghi nợ|nói cho app ghi|ghi bằng giọng nói|bấm nói',
+  '🎙️ Micro không nghe':'micro không nghe|nói mà app không nghe|nói không ăn',
+  'Nhóm hàng — sắp xếp kho':'sắp xếp hàng theo loại|chia nhóm hàng|gom hàng theo loại',
+  'Giá vốn':'giá vốn là gì|ghi giá nhập|chưa ghi giá vốn',
+  'Giới thiệu kiếm tiền':'giới thiệu bạn bè được gì|hoa hồng|giới thiệu người khác dùng app',
+  'Dữ liệu của tôi ai xem được':'người khác có xem được sổ của tôi không|sợ lộ sổ|dữ liệu có bị lộ không|ai xem được sổ của tôi|có an toàn không',
+  'Khách không mở được link chia sẻ':'khách không mở được link|link không vô được',
+  'Khóa sổ':'không cho sửa sổ nợ|khóa sổ|chống sửa nợ',
+  'Đối chiếu kho':'mất hàng trong kho|hàng bị hụt|soát hàng',
+  'Đổi ngành nghề cho cửa hàng':'đổi ngành|đổi từ tạp hóa sang quán ăn',
+  'Doanh thu theo từng nhân viên':'nhân viên nào bán nhiều|mỗi nhân viên bán bao nhiêu',
+  'Ghi chú cho đơn hàng':'ghi chú vào đơn|ghi thêm lời dặn',
+  'Không đăng nhập được':'không đăng nhập được|đăng nhập không vô',
+  'Hai máy hiện số liệu khác nhau':'hai máy hiện khác nhau|máy này có máy kia không có'
+  };
+  var IX=null, IDF={}, N=0;
+  function dung(){
+    if(IX&&N===KB.length) return; N=KB.length; IX=[]; var df={},i;
+    for(i=0;i<N;i++){ var e=KB[i], t=chu(e.t), k=chu(e.t+' '+(e.k||'')), h=[]; for(var g in H) if(e.t.replace(/^[^\p{L}\p{N}"]+/u,'').indexOf(g.replace(/^[^\p{L}\p{N}"]+/u,''))===0) h=h.concat(H[g].split('|').map(chu));
+      var mk={}; k.concat([].concat.apply([],h)).forEach(function(w){ mk[w]=1; }); for(var w in mk) df[w]=(df[w]||0)+1;
+      IX.push({e:e,t:t,k:k,h:h,phu:/^(Phía khách|Dòng |Tin nhắn khách:|Khách nói )|báo |app hỏi|— và các|nghĩa là gì/.test(e.t)?.82:1}); }
+    IDF={}; for(var x in df) IDF[x]=Math.log(1+N/(df[x]+.5));
+  }
+  function nang(w){ return IDF[w]||0; }
+  function tong(a){ var s=0; a.forEach(function(w){ s+=IDF[w]===undefined?2.2:IDF[w]; }); return s; }
+  function giong(a,b){ var c=0; a.forEach(function(w){ if(b.indexOf(w)>=0) c+=nang(w); }); if(!c) return 0; var ta=tong(a), tb=tong(b), v=2*c/(ta+tb);
+    var cap=0,co=0; for(var i=0;i<a.length-1;i++){ cap++; var j=b.indexOf(a[i]); if(j>=0&&b[j+1]===a[i+1]) co++; } return v*(cap?(.88+.12*co/cap):1); }
+  function cham(q){
+    dung(); var a=chu(q); if(!a.length) return []; var ta=tong(a), ra=[];
+    IX.forEach(function(x){ var s=0,h=0; x.h.forEach(function(p){ var g=giong(a,p); if(g>h) h=g; }); var gt=giong(a,x.t), ph=0,pt=0; a.forEach(function(w){ var n=nang(w); if(x.k.indexOf(w)>=0) ph+=n; if(x.t.indexOf(w)>=0) pt+=n; });
+      s=Math.max(h>=.75?h*1.35:h,gt*.95)+(ph/ta)*.45+(pt/ta)*.25; s*=x.phu; if(s>.25) ra.push({e:x.e,s:s,h:1,g:Math.max(h,gt)}); });
+    return ra.sort(function(x,y){ return y.s-x.s; });
+  }
+  var cu=search;
+  search=function(q){
+    var r=cu(q)||[], m, nq=nrm(q); for(var i=0;i<KB.length;i++) if(KB[i]._t===nq){ var e0=KB[i]; return [{e:e0,s:(r[0]&&r[0].s||60)+20,h:1}].concat(r.filter(function(x){ return x.e!==e0; })).slice(0,6); }   /* bấm đúng tên bài */
+    try{ m=cham(q); }catch(e){ return r; }
+    if(!m.length) return r;
+    var d=m[0], c0=r[0]&&r[0].e, dc=0; if(c0) m.forEach(function(x){ if(x.e===c0) dc=x.s; });
+    if(c0&&!(d.g>=.5&&d.s>=dc+.12)&&!(d.s>=dc+.55)) return r;     /* không chắc hơn hẳn thì giữ bài cũ */
+    if(!c0&&d.s<.55) return r;
+    var ra=[], co={}, diem=(r[0]&&r[0].s||60)+20; m.slice(0,3).filter(function(x){ return x.s>=d.s*.6; }).forEach(function(x){ co[x.e.id]=1; ra.push({e:x.e,s:diem,h:1}); diem-=1; });
+    r.forEach(function(x){ if(!co[x.e.id]) ra.push(x); }); return ra.slice(0,6);
+  };
+  window.__tlCham=cham;
+  /* không chắc thì HỎI LẠI bằng vài nút, đừng trả bừa một bài */
+  window.__tlChac=function(q,r){ try{ var m=cham(q), e=r&&r[0]&&r[0].e, s=0; m.forEach(function(x){ if(x.e===e) s=x.s; }); var nq=nrm(q); if(!e||e._t===nq||(nq.length>5&&e._t.indexOf(nq)>=0)) return true; return s>=.9||(s>=.6&&m[0].e===e&&(!m[1]||s>=m[1].s*1.5)); }catch(x){ return true; } };
+})();
+}catch(e){ try{ console.warn('[TL1]',e); }catch(x){} }
+try{ (function(){ var x=byTitle('Có gì mới trong app? (tính năng vừa thêm)'); if(x){ x.a+='<div class="snai-tip">🆕 <b>Trợ lý hiểu câu hỏi thường ngày hơn</b>: hỏi như nói chuyện, vd <i>khách trả bớt nợ ghi sao</i>. Chưa rõ ý thì mình đưa vài việc cho bạn chọn.</div>'; x._a=nrm(strip(x.a)); } })(); }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
