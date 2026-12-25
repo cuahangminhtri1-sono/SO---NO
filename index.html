@@ -765,7 +765,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN137"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN138"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -9577,7 +9577,7 @@ async function buildFullBackupV2(){
   for(const b of branches){const bd={};
     for(const n of cols){try{const snap=await getDocs(_posPath(b.id,n));
       bd[n]=snap.docs.map(d=>{const x=d.data();const o=Object.assign({id:d.id},x);['createdAt','at','date'].forEach(f=>{if(o[f]!==undefined)o[f]=_tsIso(o[f]);});return o;});
-    }catch(e){_bo(e);bd[n]=[];}}
+    }catch(e){_bo(e);if(n!=='pos_chi')bd[n]=[];}}   /* [QT61] máy chủ không cho đọc lương, tiền chi (tài khoản nhân viên) ⇒ tệp KHÔNG có phần đó, lúc phục hồi giữ nguyên cái đang có */
     bd.pos_meta=[];for(const k of ['vochai','dathang']){try{const s=await getDoc(doc(_posPath(b.id,'pos_meta'),k));if(s.exists())bd.pos_meta.push(Object.assign({id:k},s.data()));}catch(e){_bo(e);}}   /* [VO1] vỏ khách lẻ, vỏ nhà cung cấp, đơn đặt hàng đang chờ */
     out.pos.byBranch[b.id]=bd;
   }
@@ -29610,6 +29610,14 @@ try{
        +'<div class="snai-tip">🧮 Đang có ca mở thì app hỏi tiền lấy ở đâu. Chọn <b>Trong két ca</b> thì két tự trừ, đếm két vẫn khớp.</div>'
        +'<div class="snai-tip">🎤 Nói: <i>Lan ứng 500 nghìn</i>, <i>thưởng Lan 200 nghìn</i>.</div>'
        +'<div class="snai-tip">↩️ Bấm nhầm: chạm tên người đó → <b>Bỏ dấu đã trả lương</b>, hoặc bấm 🗑 bên khoản ứng.</div>'});
+    /* [QT61] */
+    them({c:'pos',t:'Nhân viên có xem được lương không?',
+      k:'nhan vien xem duoc luong thay luong biet luong giau luong khoa luong nhan vien xem trom luong tai khoan nhan vien rieng khong cho nhan vien coi',
+      a:'<b class="snai-h">🔒 Nhân viên có xem được lương không?</b><b>Không</b>, nếu nhân viên dùng <b>tài khoản riêng cho máy nhân viên</b>. Máy đó không mở được <b>Chấm công, tính lương</b> và <b>Lời thật</b>.'
+       +'<div class="snai-tip">📊 Tiền lãi trong <b>Báo cáo</b> thì do bạn cho phép hay không: <b>👤 Nhân viên → Tùy chỉnh quyền chi tiết</b>, tắt phần xem báo cáo.</div>'
+       +'<div class="snai-warn">⚠️ Máy nhân viên mà đăng nhập bằng <b>email của chủ</b> thì app coi như máy của chủ. Nên tạo tài khoản riêng: <b>👤 Nhân viên → Tài khoản máy nhân viên</b>.</div>'
+       +'<div class="snai-tip">💾 Sao lưu nên làm trên <b>máy của chủ</b>. Tệp sao lưu làm trên máy nhân viên không có phần lương và tiền chi của tiệm.</div>'});
+    sua('Sao lưu CỨU HỘ toàn bộ (Sổ Nợ + Bán hàng)',function(a){ return a+'<div class="snai-tip">👤 Làm trên <b>máy của chủ</b> mới đủ hết. Tệp làm trên máy nhân viên không có phần lương và tiền chi của tiệm.</div>'; });
     sua('Mục khác: tìm chức năng ở đâu?',function(a){ return a.replace('Nhập hàng · ','Nhập hàng · Chấm công, tính lương · '); });
     sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Chấm công, tính lương</b>: app tự lấy giờ từ ca bán hàng, trừ tiền ứng, gửi phiếu lương qua Zalo. Vào Mục khác → Chấm công, tính lương.</div>'; });
     sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">🕒 <b>Chấm công, lương:</b> <i>chấm công</i>, <i>hôm nay Lan nghỉ</i>, <i>Lan ứng 500 nghìn</i>, <i>lương của Lan tháng này</i>. App mở sẵn, bạn bấm mới ghi.</div>'; });
@@ -29665,8 +29673,9 @@ try{
   'Phía khách: đặt hàng qua link':'khách đặt hàng qua link thế nào|khách bấm vào link rồi làm gì',
   'Khuyến mãi trên link bán online':'khách đặt online có được khuyến mãi không|đưa khuyến mãi lên link|link bán online có khuyến mãi không|đơn online có được giảm giá không|khách đặt ở nhà có được bớt không|khuyến mãi cho khách mua online|khách mua qua link có được giảm giá không|khách ở nhà đặt có được tặng không|khách ở nhà đặt có được mua 5 tặng 1 không|khách chuyển khoản trước có được khuyến mãi không|lúc đặt khách thấy là sao',
   'Bán hàng lúc có khuyến mãi':'sao không thấy giảm khuyến mãi|khuyến mãi không chạy|khách được tặng bấm đâu|lấy hàng tặng|giỏ tự bớt tiền|giỏ không tự bớt tiền|giỏ không tự bớt tiền khuyến mãi|đặt khuyến mãi rồi mà không bớt|đặt khuyến mãi rồi mà giỏ không giảm',
+  'Nhân viên có xem được lương không?':'nhân viên có thấy lương không|nhân viên có xem được lương không|không muốn nhân viên biết lương người khác|giấu lương với nhân viên|khóa lương không cho nhân viên xem',
   'Chấm công, tính lương nhân viên':'chấm công nhân viên|tính lương cho người làm|nhân viên làm mấy ngày|người làm nghỉ thì ghi sao|đặt mức lương|trả lương theo giờ|lương theo ngày công|hoa hồng cho nhân viên bán hàng|xem giờ làm của nhân viên|thêm người phụ bếp|nhân viên quên chốt ca thì tính giờ sao|sửa ngày công|người làm không dùng app|biết nhân viên làm mấy giờ|cho nhân viên ăn phần trăm tiền bán',
-  'Ứng lương, trả lương, gửi':'nhân viên ứng tiền|ứng lương trước ghi sao|trả lương cuối tháng|phát lương|gửi phiếu lương|thưởng tết nhân viên|trừ lương nhân viên|người làm mượn tiền trước|còn thiếu lương bao nhiêu|lấy tiền trong két trả lương|gửi bảng lương qua zalo|phạt tiền nhân viên làm hư bể đồ',
+  'Ứng lương, trả lương, gửi':'trả lương cho nhân viên|nhân viên ứng tiền|ứng lương trước ghi sao|trả lương cuối tháng|phát lương|gửi phiếu lương|thưởng tết nhân viên|trừ lương nhân viên|người làm mượn tiền trước|còn thiếu lương bao nhiêu|lấy tiền trong két trả lương|gửi bảng lương qua zalo|phạt tiền nhân viên làm hư bể đồ',
   'Vỏ chai, két, bình: ghi khách':'khách mượn vỏ chai|khách lấy két bia chưa có vỏ|ghi vỏ khách giữ|khách giữ vỏ bình nước|lấy tiền cọc vỏ|cọc bình gas|khách nợ vỏ|tiền cọc vỏ ghi ở đâu|vỏ két bia ghi sao|đặt cọc vỏ chai|vỏ của đại lý bia|mượn két của đại lý|bật phần vỏ chai|thêm loại vỏ|sửa tiền cọc vỏ',
   'Khách trả vỏ, xem ai':'khách trả vỏ thì làm sao|ai còn giữ vỏ của mình|trả lại tiền cọc vỏ cho khách|xem khách còn giữ mấy vỏ|nhắc khách mang vỏ trả|khách mang vỏ tới trả|mất vỏ chai|thu hồi vỏ két|khách giữ vỏ lâu quá chưa trả|hoàn cọc vỏ|nhắc khách trả két trả bình',
   'Đặt hàng nhà cung cấp':'gọi hàng đại lý|đặt hàng đại lý bia|soạn đơn đặt hàng|hàng sắp hết muốn đặt thêm|gửi đơn đặt hàng qua zalo cho nhà cung cấp|kêu hàng công ty giao|nhắn đại lý giao hàng|đặt thêm hàng của mối|lập đơn đặt hàng|quên đặt hàng',
@@ -29681,7 +29690,7 @@ try{
   'Giao ca cho nhân viên':'giao cửa hàng cho người khác một bữa|nghỉ một bữa giao cho nhân viên|giao cửa hàng cho nhân viên trông',
   'Dự báo sắp hết hàng':'điểm đặt hàng là gì|điểm đặt hàng nghĩa là sao|hàng để lâu bán không được|hàng ế|hàng nằm hoài',
   '💵 Khách đưa thiếu tiền':'khách mua đưa một nửa còn lại thiếu|khách trả trước một phần|trả một ít còn lại ghi nợ|khách đưa trước một phần còn thiếu|đưa thiếu tiền cho thiếu lại|trả trước còn lại nợ|mua hàng trả một nửa|khách đưa không đủ tiền|trả trước một ít',
-  'Lời thật':'lời thật|trừ hết chi phí còn lời bao nhiêu|tiền nhà tiền điện ghi ở đâu|ghi tiền thuê nhà|ghi tiền mặt bằng|ghi tiền điện nước|ghi lương nhân viên|trả lương ghi ở đâu|trừ tiền nhà rồi còn bao nhiêu|lời ròng|chi phí của tiệm|mỗi ngày bán bao nhiêu mới đủ|bán bao nhiêu mới hòa vốn|ghi chi phí hàng tháng',
+  'Lời thật':'lời thật|lời thật xem ở đâu|trừ hết chi phí còn lời bao nhiêu|tiền nhà tiền điện ghi ở đâu|ghi tiền thuê nhà|ghi tiền mặt bằng|ghi tiền điện nước|ghi lương nhân viên|trả lương ghi ở đâu|trừ tiền nhà rồi còn bao nhiêu|lời ròng|chi phí của tiệm|mỗi ngày bán bao nhiêu mới đủ|bán bao nhiêu mới hòa vốn|ghi chi phí hàng tháng',
   'Ghi khách trả tiền':'khách trả tiền ghi chỗ nào|khách góp|khách trả bớt nợ|khách trả nợ ghi sao|khách trả tiền bấm đâu|thu nợ|khách đưa tiền trả nợ|khách trả hết nợ|trừ nợ cho khách|ghi trả nợ',
   'Ghi khách mua hàng (ghi nợ)':'ghi nợ cho khách|khách thiếu tiền ghi ở đâu|khách nợ thêm|cộng nợ cho khách|ghi nợ mới|ghi thiếu',
   'Ghi nợ cho khách khi bán hàng':'bán cho người quen chưa lấy tiền|bán mà chưa thu tiền|bán thiếu cho khách ghi ở đâu|bán chịu ghi sao|khách mua thiếu|bán hàng mà khách chưa trả tiền',
