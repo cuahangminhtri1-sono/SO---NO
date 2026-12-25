@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN123"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN124"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -29081,11 +29081,22 @@ try{
     r.forEach(function(x){ if(!co[x.e.id]) ra.push(x); }); return ra.slice(0,6);
   };
   window.__tlCham=cham;
+  /* nút Nói / AI làm giúp: câu HỎI CÁCH LÀM thì đưa bài hướng dẫn, đừng tưởng là một việc phải ghi */
+  var HOI=/ (sao|the nao|o dau|cho nao|bam dau|bam gi|dau|duoc khong|la gi|khong ra( chu| giay| gi)?|khong duoc|khong in|khong nghe|khong an)( vay| ha| ta| a| nhi| day| gio| nua| bay gio| em| ban| app)* $|^ (lam sao|cach|huong dan|chi (toi |minh |em )?cach|(toi |minh |em )?muon biet|sao (khong|app|may)) /;
+  window.__tlCachLam=function(t,cau){
+    try{ var s=' '+nrm(t)+' '; cau=cau||[]; if(s.length>90) return null;
+      if(cau.some(function(c){ return /^(hoi_|mo$|giup$|hoantac$)/.test(c.y||'')||(c.kh&&c.kh.ds&&c.kh.ds.length)||(c.ds&&c.ds.length)||c.tien>0||c.ten; })) return null;
+      var hoi=HOI.test(s)&&!/ (bao nhieu|ai|nao) /.test(s.replace(/ (the|cho) nao /g,' ')); if(!hoi&&(cau.length||!/^ (app|may in|may quet|may|link|chuong|micro|camera|man hinh|hoa don|ma qr|so no|kho|ket) (.* )?(khong|bi|cham|treo|trang|do|lag|sai|thieu|am) /.test(s))) return null;
+      var m=cham(t); if(!m.length||m[0].s<(hoi?.9:1.15)) return null;
+      return m.filter(function(x){ return x.s>=m[0].s*.75; }).slice(0,3).map(function(x){ return x.e.t; });
+    }catch(e){ return null; }
+  };
   /* không chắc thì HỎI LẠI bằng vài nút, đừng trả bừa một bài */
   window.__tlChac=function(q,r){ try{ var m=cham(q), e=r&&r[0]&&r[0].e, s=0; m.forEach(function(x){ if(x.e===e) s=x.s; }); var nq=nrm(q); if(!e||e._t===nq||(nq.length>5&&e._t.indexOf(nq)>=0)) return true; return s>=.9||(s>=.6&&m[0].e===e&&(!m[1]||s>=m[1].s*1.5)); }catch(x){ return true; } };
 })();
 }catch(e){ try{ console.warn('[TL1]',e); }catch(x){} }
 try{ (function(){ var x=byTitle('Có gì mới trong app? (tính năng vừa thêm)'); if(x){ x.a+='<div class="snai-tip">🆕 <b>Trợ lý hiểu câu hỏi thường ngày hơn</b>: hỏi như nói chuyện, vd <i>khách trả bớt nợ ghi sao</i>. Chưa rõ ý thì mình đưa vài việc cho bạn chọn.</div>'; x._a=nrm(strip(x.a)); } })(); }catch(e){}
+try{ (function(){ ['Nút Nói: bấm rồi nói, app ghi giùm','🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app'].forEach(function(t){ var x=byTitle(t); if(x){ x.a+='<div class="snai-tip">❓ Hỏi cách làm cũng được, vd <i>khách trả bớt nợ ghi sao</i>, <i>máy in không ra chữ</i>: app đưa đúng bài hướng dẫn để chạm vào xem.</div>'; x._a=nrm(strip(x.a)); } }); })(); }catch(e){}
 /* ═════════════ 6) KHỞI ĐỘNG ═════════════ */
 function boot(){ try{ build(); }catch(e){} }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
@@ -47211,6 +47222,9 @@ function chuaHieu(t){
 
 /* ═════════════ 10) NHẬN CÂU ⇒ HIỂU ⇒ THẺ ═════════════ */
 var CO_HANG = /(bán|ban|nhập|nhap|kho|giá|gia|tồn|ton|xuất|xuat|hủy|huỷ|huy|kiểm|kiem|thùng|thung|lon|chai|gói|goi|kg|ký|hộp|hop|bao|lốc|chục|còn bao nhiêu|còn mấy|sắp hết|hết hạn|bán chạy)/i;
+function theHuongDan(t, bai){
+  themAI('<div class="alg-c">📖 Bạn đang hỏi <b>cách làm</b>. Chạm để xem hướng dẫn:<div class="alg-ch">' + bai.map(function(b){ return '<button type="button" data-alg="snai" data-t="' + esc(b) + '">👉 ' + esc(b) + '</button>'; }).join('') + '<button type="button" data-alg="lam-luon" data-t="' + esc(t) + '">Không phải, làm việc này giùm mình</button></div></div>');
+}
 async function gui(chu, imMe, opt){
   opt = opt || {};
   var t = String(chu != null ? chu : (IN ? IN.value : '')).trim(); if(!t) return;
@@ -47226,6 +47240,8 @@ async function gui(chu, imMe, opt){
   /* [SN108] app vừa mở, danh sách khách chưa về ⇒ chờ chút rồi đọc lại, kẻo khách cũ bị coi là khách mới */
   if(KH_CHO < 2 && !dsKhach().length && ((r.cau || []).some(function(c){ return c && (c.ten || c.tenHoi) && !/^(themkhach|themsp)$/.test(c.y || ''); }) || (!/^\s*(thêm|tạo|them|tao)\s/i.test(t) && /(^|\s)(cô|chú|bác|anh|chị|em|ông|bà|dì|cậu|mợ|thím|co|chu|bac|chi|ong|di|cau)\s/i.test(t)))){ KH_CHO++; if(await doi(function(){ return dsKhach().length; }, 4500)){ TC_CTX.c = null; try{ r = NLU.parse(t, ctxHieu()); }catch(e){ loi(e); } } }
   var cau = (r.cau || []).filter(function(c){ return c && c.y; });
+  /* [TL1] hỏi cách làm ⇒ đưa bài hướng dẫn */
+  if(!opt.tuOnline && !opt.boOnline && !opt.boHD && !(ONL.truoc && Date.now() - ONL.truoc.luc < 300000)){ var bai = window.__tlCachLam && window.__tlCachLam(t, cau); if(bai){ theHuongDan(t, bai); return; } }
   /* [SN22] AI online vừa hỏi lại: câu này tự nó là 1 việc ĐỦ (AI trong máy làm được) ⇒ việc mới, bỏ câu hỏi cũ;
      còn lại (vd "200k", "cô Ba Lan") là câu TRẢ LỜI ⇒ hỏi tiếp AI online kèm ngữ cảnh */
   if(!opt.tuOnline && ONL.truoc && Date.now() - ONL.truoc.luc < 300000 && cheDoOnl() !== 'tat'){
@@ -47377,6 +47393,7 @@ function bamAI(el, ev){
     case 'lenh': gui(el.getAttribute('data-t')); return;
     case 'dien': IN.value = el.getAttribute('data-t') || ''; IN.dispatchEvent(new Event('input')); try{ IN.focus(); var L = IN.value.length; IN.setSelectionRange(L, L); }catch(e){} return;
     case 'pos-lenh': (async function(){ var t = el.getAttribute('data-t'); el.disabled = true; try{ await moPOS(null, true); await doi(hangSong, 6000); }catch(e){ themAI('<div class="alg-c loi">❌ ' + esc(e.message || e) + '</div>'); return; } if(t) gui(t, true); })(); return;
+    case 'lam-luon': gui(el.getAttribute('data-t') || '', true, { boHD: true }); return;   /* [TL1] */
     case 'snai': dong(); try{ if(window.SNAI_ASK) window.SNAI_ASK(el.getAttribute('data-t') || ''); }catch(e){} return;
     case 'onl-1': el.disabled = true; hoiOnline(el.getAttribute('data-t') || ''); return;
     case 'onl-luon': el.disabled = true; CAI.online = 'luon'; luuCai(); themAI('<div class="alg-c ok">🌐 Từ nay câu nào AI trong máy chưa hiểu sẽ <b>tự hỏi AI online</b> (đổi lại ở nút ⚙️). Việc vẫn hiện thẻ xem lại, bấm ✅ mới làm.</div>'); hoiOnline(el.getAttribute('data-t') || ''); return;
