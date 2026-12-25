@@ -764,7 +764,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN134"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN135"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6475,7 +6475,7 @@ function udTen(r){const m=x=>fmt(x),mon=r.ap==='het'?'tất cả hàng':r.ap==='
   if(r.k==='giam')return 'Giảm '+bot+' '+mon;
   return 'Đơn từ '+m(r.tu)+' bớt '+bot;}
 /* người bán đã sửa giá thấp bằng tay ⇒ khỏi cộng thêm khuyến mãi */
-function udTay(l,p){if(l._gr!==undefined&&l._gr===l.price)return true;   /* [GR1] đã có giá riêng */if(l._kgSet!==undefined&&l._kgSet===l.price)return false;const u=skUnitOpts(p).find(x=>x.name===l.unit);if(!u)return false;let g=udSo(u.price);if(l._kgSet===undefined&&u.ratio===1&&window.SKKG)try{g=Math.min(g,udSo(window.SKKG.gia(p,udSo(l.qty),g))||g);}catch(e){}return Math.round(udSo(l.price))<Math.round(g);}
+function udTay(l,p){if(l._gr!==undefined&&l._gr===l.price)return true;   /* [GR1] đã có giá riêng */if(l._tay&&udSo(l._tg)>0&&udSo(l.price)<udSo(l._tg))return true;   /* [SN135] có size: trước đây sửa giá thấp vẫn cộng thêm khuyến mãi */if(l._kgSet!==undefined&&l._kgSet===l.price)return false;const u=skUnitOpts(p).find(x=>x.name===l.unit);if(!u)return false;let g=udSo(u.price);if(l._kgSet===undefined&&u.ratio===1&&window.SKKG)try{g=Math.min(g,udSo(window.SKKG.gia(p,udSo(l.qty),g))||g);}catch(e){}return Math.round(udSo(l.price))<Math.round(g);}
 /* bớt trên món: đi từ rẻ tới mắc, lấy n cái */
 function udRe(L,n){let t=0;L.slice().sort((a,b)=>udSo(a.price)-udSo(b.price)).forEach(l=>{if(n<=0)return;const q=Math.min(n,udSo(l.qty));t+=q*udSo(l.price);n-=q;});return Math.round(t);}
 /* cart ⇒ {t: tổng bớt, ds:[{id,n,t}], goi:[{chu,pid,dv,n}]} */
@@ -55176,7 +55176,7 @@ var dem=0;
 (function cho(){ if(window.SKMOD&&window.SKUD&&document.getElementById('sk-sup')&&document.querySelector('#sk-v-nhap .sk-np-bar')){ try{ chay(window.SKMOD); }catch(e){ try{ console.error('[DH1]',e); }catch(x){} } } else if(++dem<200) setTimeout(cho,100); })();
 function chay(M){
 if(window.DATHANG) return;
-var C=M.core, F=M.fb, D=document, U=window.SKUD, S={man:'ds',br:null,don:{},co:0,nguon:null,nluc:0,x:null,id:'',goc:'',tim:'',loi:''};
+var C=M.core, F=M.fb, D=document, U=window.SKUD, S={man:'ds',br:null,don:{},co:0,nguon:null,nluc:0,x:null,id:'',goc:'',tim:'',loi:'',v:0};
 function $(i){ return D.getElementById(i); }
 function esc(s){ return C.esc(String(s==null?'':s)); }
 function so(v){ v=Number(v); return isFinite(v)?v:0; }
@@ -55199,7 +55199,8 @@ function ds(){ return Object.keys(S.don).map(function(k){ return Object.assign({
 /* ───────── ĐỌC, GHI ───────── */
 async function tai(){
   var br=C.branch(); if(S.br!==br){ S.br=br; S.don={}; S.co=0; S.nguon=null; S.nluc=0; }
-  try{ var s=await F.getDoc(ref()); if(S.br!==C.branch()) return; var d=s.exists()?(s.data()||{}):{}, o=d.don&&typeof d.don==='object'?d.don:{}, bo=null, k; S.don={}; for(k in o) if(o[k]&&typeof o[k]==='object'){ if(so(o[k].luc)>0&&Date.now()-so(o[k].luc)>1296e7){ (bo=bo||{})[k]=window.LT_H.xoaO(); continue; } S.don[k]=o[k]; } S.co=1; S.loi='';
+  var v0=S.v; try{ var s=await F.getDoc(ref()); if(S.br!==C.branch()) return; if(S.v!==v0) return tai();   /* vừa lưu trong lúc đang đọc: đọc lại, kẻo bản cũ đè lên */
+    var d=s.exists()?(s.data()||{}):{}, o=d.don&&typeof d.don==='object'?d.don:{}, bo=null, k; S.don={}; for(k in o) if(o[k]&&typeof o[k]==='object'){ if(so(o[k].luc)>0&&Date.now()-so(o[k].luc)>1296e7){ (bo=bo||{})[k]=window.LT_H.xoaO(); continue; } S.don[k]=o[k]; } S.co=1; S.loi='';
     if(bo) F.setDoc(ref(),{don:bo},{merge:true}).catch(function(){});   /* đơn quá 5 tháng: tự dọn */
   }catch(e){ if(!S.co) S.loi='Mạng yếu, chưa đọc được đơn đang chờ.'; }
   veNut(); if(S.man==='ds'&&dangMo()) ve();
@@ -55212,7 +55213,7 @@ async function napNguon(){
   }catch(e){}
   S.nguon=g; if(dangMo()&&(S.man==='ds'||S.man==='soan')) ve();
 }
-function ghi(id,d){ var o={}; o[id]=d||window.LT_H.xoaO(); if(d) S.don[id]=d; else delete S.don[id]; veNut(); F.setDoc(ref(),{don:o},{merge:true}).catch(function(e){ C.err(e,'Lưu đơn đặt hàng'); }); }
+function ghi(id,d){ S.v++; var o={}; o[id]=d||window.LT_H.xoaO(); if(d) S.don[id]=d; else delete S.don[id]; veNut(); F.setDoc(ref(),{don:o},{merge:true}).catch(function(e){ C.err(e,'Lưu đơn đặt hàng'); }); }
 
 /* ───────── GỢI Ý ───────── */
 function dangDat(){ var g={}; ds().forEach(function(d){ if(d._!==S.id) d.i.forEach(function(z){ g[z.i]=1; }); }); return g; }
@@ -55293,7 +55294,7 @@ function nhan(id,items){
   if(thieu.length&&confirm('Còn thiếu so với đơn đã đặt:\n'+thieu.slice(0,6).map(function(z){ return '• '+z.n+': '+n(z.q)+' '+dvi(z.u); }).join('\n')+(thieu.length>6?'\n• và '+(thieu.length-6)+' món nữa':'')+'\n\nOK = giữ phần thiếu, chờ họ giao tiếp\nHủy = thôi, coi như xong đơn này')) return {id:id,con:Object.assign({},d,{i:thieu})};
   return {id:id,con:null};
 }
-function xong(k){ if(k.con) S.don[k.id]=k.con; else delete S.don[k.id]; veNut(); }
+function xong(k){ S.v++; if(k.con) S.don[k.id]=k.con; else delete S.don[k.id]; veNut(); }
 function veNp(id){ var o=$('dh-np'), d=id&&S.don[id]; if(!o){ if(!d) return; o=D.createElement('div'); o.id='dh-np'; var b=$('sk-np-items'); b.parentNode.insertBefore(o,b); } o.style.display=d?'':'none'; if(d) o.innerHTML='📥 Đang nhận hàng theo đơn đặt '+ngay(so(d.luc))+(d.t?' của <b>'+esc(d.t)+'</b>':'')+'. Món nào họ chưa giao thì xóa khỏi phiếu, giao thiếu thì sửa số.'; }
 
 /* ───────── VẼ ───────── */
