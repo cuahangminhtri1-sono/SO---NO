@@ -159,6 +159,13 @@ button{font-family:inherit;cursor:pointer}
 .dp-sua button{border:1px solid #cfe0da;background:#fff;color:#0d7a5f;border-radius:9px;padding:6px 11px;font-size:13px;font-weight:800}
 #f-hen-w{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#km{display:none;margin:10px 12px 2px;background:#fdf1ec;border:1px solid #f3cfc2;border-radius:15px;padding:11px 14px;color:#7d2711;font-size:15.5px;line-height:1.45}
+#km b{display:block;font-size:16px;margin-bottom:3px}#km div{overflow-wrap:anywhere;padding:2px 0}#km small{display:block;font-size:13.5px;color:#8a4a36}
+.km-n{display:inline-block;font-style:normal;margin-top:5px;background:#fdf1ec;border:1px solid #f3cfc2;border-radius:8px;padding:2px 8px;color:#a8380f;font-size:13.5px;font-weight:700;overflow-wrap:anywhere}
+#km-gio{font-size:15px;line-height:1.45;padding:6px 4px 0}
+#km-gio .r{display:flex;gap:10px;justify-content:space-between;padding:3px 0;color:#a8380f}#km-gio .r.g{color:#4a5a54}#km-gio .r span{overflow-wrap:anywhere;min-width:0}#km-gio .r b{white-space:nowrap}
+#km-gio .q{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fdf1ec;border:1px dashed #e9a98f;border-radius:11px;padding:8px 10px;margin:6px 0;color:#7d2711}
+#km-gio .q button{flex:0 0 auto;min-height:42px;border:none;border-radius:10px;padding:0 14px;background:#a8380f;color:#fff;font-size:15px;font-weight:700;font-family:inherit}
 </style>
 </head>
 <body>
@@ -172,6 +179,7 @@ button{font-family:inherit;cursor:pointer}
 <div id="offline">Đang xem danh sách hàng đã lưu — mạng yếu</div>
 <div id="donCu" role="button" tabindex="0"></div>
 <div id="loi"></div>
+<div id="km"></div>
 
 <div id="bao"><div class="ic">⏳</div><h2>Đang mở cửa hàng…</h2><p>Chờ một chút nhé.</p></div>
 <div id="ds"></div>
@@ -189,6 +197,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="grip"></div>
     <h3 id="khay-h">Giỏ hàng của bạn</h3>
     <div id="gio"></div>
+    <div id="km-gio"></div>
     <div id="tong"><span>Tạm tính</span><b>0đ</b></div>
     <div class="tamtinh" id="khay-tt">Giá tạm tính — cửa hàng xác nhận lại khi nhận đơn.</div>
 
@@ -455,7 +464,100 @@ function giaDong(l){
   }
   return gia;
 }
-function tongTien(){ return Math.round(GIO.reduce((s, l) => s + giaDong(l) * (Number(l.q) || 0), 0)); }
+function tienGoc(){ return Math.round(GIO.reduce((s, l) => s + giaDong(l) * (Number(l.q) || 0), 0)); }
+function tongTien(){ return tienGoc() - kmGia().t; }
+
+/* ═════════ [UD3] KHUYẾN MÃI ═════════
+   Cửa hàng đưa khuyến mãi lên link (SHOP.km). Mấy hàm ud… chép NGUYÊN từ app bán hàng (lam132.py tự chép) để hai bên tính y hệt nhau.
+   Cửa hàng nhận đơn thì app tính lại theo giờ khách đặt, nên số gửi lên có bị sửa cũng không lấy được giá rẻ. */
+function udSo(v){v=Number(v);return isFinite(v)?v:0;}
+function udPhut(s){const m=/^(\d{1,2}):(\d{2})$/.exec(String(s||''));return m?Number(m[1])*60+Number(m[2]):-1;}
+function udNgay(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function udTrang(r,now){
+  if(!r||!r.on)return 'tat';now=now||new Date();const p=now.getHours()*60+now.getMinutes(),a=udPhut(r.g1),b=udPhut(r.g2),co=a>=0&&b>=0&&a!==b,dem=co&&a>b;
+  let d=now;if(dem&&p<b){d=new Date(now);d.setDate(d.getDate()-1);}   /* 22 giờ tới 2 giờ sáng: sau nửa đêm vẫn tính là của hôm trước */
+  const n=udNgay(d);if(r.d1&&n<r.d1)return 'cho';if(r.d2&&n>r.d2)return 'het';
+  if(co&&!(dem?(p>=a||p<b):(p>=a&&p<b)))return 'gio';if(Array.isArray(r.t)&&r.t.length&&r.t.length<7&&r.t.indexOf(d.getDay())<0)return 'gio';return '';}
+function udHop(r,p){return !!p&&(r.ap==='het'||(r.ap==='nhom'?String(p.category||'')===String(r.nhom||''):(r.ids||[]).indexOf(p.id)>=0));}
+function udRe(L,n){let t=0;L.slice().sort((a,b)=>udSo(a.price)-udSo(b.price)).forEach(l=>{if(n<=0)return;const q=Math.min(n,udSo(l.qty));t+=q*udSo(l.price);n-=q;});return Math.round(t);}
+function udTinh(cart,R){
+  R=R||udChay();const ra={t:0,ds:[],goi:[]};if(!R.length||!(cart||[]).length)return ra;
+  const L=[];let sub=0;cart.forEach(l=>{sub+=udSo(l.price)*udSo(l.qty);if(l.phongGio||!(udSo(l.qty)>0)||!(udSo(l.price)>0))return;const p=udSP(l.id);if(p&&!udTay(l,p))L.push({l:l,p:p});});sub=Math.round(sub);
+  const dung={},conL=f=>L.filter(x=>!dung[x.p.id]&&f(x)).map(x=>x.l),dvOk=(l,p,dv)=>{const r1=(udSo(l.ratio)||1)===1;if(!dv||l.unit===dv)return !!dv||r1;const u=skUnitOpts(p);return r1&&!u.some(x=>x.name===l.unit)&&(u.find(x=>x.name===dv)||{ratio:1}).ratio===1&&!kmLe(p,dv);};   /* món có size: dòng ghi tên size, vẫn là 1 cái */
+  const ung=()=>{const U=[];R.forEach(r=>{if(r.k==='don')return;const G=L.filter(x=>!dung[x.p.id]&&udHop(r,x.p)),ids=G.map(x=>x.p.id).filter((v,i,a)=>a.indexOf(v)===i);if(!ids.length)return;
+    if(r.k==='giam'){ids.forEach(id=>{let t=0;G.forEach(x=>{if(x.p.id!==id)return;const g=udSo(x.l.price),q=udSo(x.l.qty);t+=r.kieu==='pt'?g*q*Math.min(100,udSo(r.v))/100:Math.min(g,udSo(r.v)*(udSo(x.l.ratio)||1))*q;});U.push({r:r,ids:[id],t:Math.round(t)});});return;}
+    const n=Math.floor(udSo(r.mua)),m=Math.floor(udSo(r.tang));if(!(n>0)||!(m>0))return;
+    if(r.k==='tang'){(r.tron?[ids]:ids.map(i=>[i])).forEach(nh=>{const M=G.filter(x=>nh.indexOf(x.p.id)>=0&&dvOk(x.l,x.p,r.dv)).map(x=>x.l),q=Math.floor(M.reduce((s,l)=>s+Math.floor(udSo(l.qty)+1e-9),0)),du=q%(n+m),f=Math.floor(q/(n+m))*m+Math.max(0,du-n);
+      if(du>=n&&nh.length===1)U.goi=(U.goi||[]).concat([{chu:'Khách được tặng thêm '+skN(n+m-du)+' '+(skUnitOpts(udSP(nh[0])).some(z=>z.name===M[0].unit)?M[0].unit:(udSP(nh[0]).baseUnit||'cái'))+' '+udSP(nh[0]).name,pid:nh[0],dv:M[0].unit,n:n+m-du,r:r.id}]);
+      if(f>0)U.push({r:r,ids:nh,t:udRe(M,f)});});return;}
+    if(r.k==='khac'){const q=Math.floor(G.filter(x=>dvOk(x.l,x.p,r.dv)).reduce((s,x)=>s+udSo(x.l.qty),0)+1e-9),f=Math.floor(q/n)*m;if(!f||ids.indexOf(r.qid)>=0)return;const Q=L.filter(x=>x.p.id===r.qid&&!dung[r.qid]&&dvOk(x.l,x.p,r.qdv)).map(x=>x.l),co=Math.floor(Q.reduce((s,l)=>s+udSo(l.qty),0)+1e-9),h=Math.min(f,co);
+      if(co<f&&!dung[r.qid]&&udSP(r.qid))U.goi=(U.goi||[]).concat([{chu:'Khách được tặng '+skN(f-co)+' '+(r.qdv||udSP(r.qid).baseUnit||'')+' '+udSP(r.qid).name,pid:r.qid,dv:r.qdv||udSP(r.qid).baseUnit||'cái',n:f-co,r:r.id}]);
+      if(h>0)U.push({r:r,ids:ids.concat([r.qid]),t:udRe(Q,h)});}
+  });return U;};
+  let U=ung();const goi=U.goi||[],gop={};
+  for(let i=0;i<60;i++){U=U.filter(u=>u.t>0);if(!U.length)break;let b=U[0];U.forEach(u=>{if(u.t>b.t)b=u;});b.ids.forEach(id=>{dung[id]=b.r.id;});const k=b.r.id;if(!gop[k]){gop[k]={id:k,n:udTen(b.r),t:0};ra.ds.push(gop[k]);}gop[k].t+=b.t;U=ung();}
+  let con=sub-ra.ds.reduce((s,x)=>s+x.t,0),bd=null,gan=null;
+  R.forEach(r=>{if(r.k!=='don'||!(udSo(r.v)>0))return;const tu=udSo(r.tu);if(con>=tu&&con>0){const t=Math.min(con,Math.round(r.kieu==='pt'?con*Math.min(100,udSo(r.v))/100:udSo(r.v)));if(t>0&&(!bd||t>bd.t))bd={id:r.id,n:udTen(r),t:t};}});
+  R.forEach(r=>{if(r.k!=='don'||!(udSo(r.v)>0))return;const tu=udSo(r.tu),t=r.kieu==='pt'?tu*udSo(r.v)/100:udSo(r.v);if(con<tu&&con>0&&tu-con<=tu*0.4&&(!bd||t>bd.t)&&(!gan||tu<gan.tu))gan={tu:tu,r:r};});
+  if(bd)ra.ds.push(bd);
+  goi.forEach(x=>{if((!dung[x.pid]||dung[x.pid]===x.r)&&ra.goi.length<2)ra.goi.push(x);});
+  if(gan)ra.goi.push({chu:'Mua thêm '+fmt(gan.tu-con)+' nữa là được bớt '+(gan.r.kieu==='pt'?skN(gan.r.v)+'%':fmt(gan.r.v))});
+  ra.t=Math.min(sub,ra.ds.reduce((s,x)=>s+x.t,0));return ra;}
+const fmt = n => vnd(n), skN = x => soDep(x);
+function udTen(r){ return String(r.n || ''); }
+function udTay(){ return false; }
+function kmLe(p, dv){ return kmDS().some(r => (r.dv === dv && (r.xdv || []).indexOf(p.id) >= 0) || (r.qdv === dv && (r.xqdv || []).indexOf(p.id) >= 0)); }
+function udSP(i){ const m = MAP[i]; return m ? { id: m.i, name: m.n, category: String(m.c || 'Khác'), baseUnit: String(m.u || 'cái'), m: m } : null; }
+function skUnitOpts(p){ return dvDS(p.m).map(x => ({ name: x.n, ratio: x.r, price: x.p })); }
+function udChay(){ return []; }
+const vnNow = ms => { const d = new Date(ms || Date.now()); return new Date(d.getTime() + (420 + d.getTimezoneOffset()) * 60000); };   /* giờ Việt Nam, máy khách đặt múi giờ nào cũng đúng */
+function kmDS(){ return (SHOP && Array.isArray(SHOP.km) ? SHOP.km : []).filter(r => r && r.k && r.n); }
+let _kmC = null, _kmL = 0, _kmS = null;
+function kmChay(){                                           /* nhớ 1 giây: vẽ cả nghìn món vẫn nhẹ */
+  const t = Date.now(); if(_kmC && _kmS === SHOP && t >= _kmL && t - _kmL < 1000) return _kmC;
+  const n = vnNow(); _kmL = t; _kmS = SHOP; return (_kmC = kmDS().filter(r => udTrang(Object.assign({ on: 1 }, r), n) === ''));
+}
+function kmGia(){                                            /* {t: bớt bao nhiêu, ds, goi} cho giỏ đang có */
+  try{
+    if(GIAO === 'hen' || coPhongGio()) return { t: 0, ds: [], goi: [] };          /* đặt lịch: trừ lúc tính tiền tại quán, theo giờ khách tới */
+    const R = kmChay(); if(!R.length || !GIO.length) return { t: 0, ds: [], goi: [] };
+    const C = GIO.map(l => { const m = MAP[l.i]; if(!m) return null; if(l.v) return { id: l.i, unit: String(l.v), ratio: 1, price: giaDong(l), qty: Number(l.q) || 0 };
+      const u = dvDS(m).find(x => x.n === l.u); return { id: l.i, unit: l.u, ratio: u ? u.r : 1, price: giaDong(l), qty: Number(l.q) || 0 }; }).filter(Boolean);
+    return udTinh(C, R);
+  }catch(e){ return { t: 0, ds: [], goi: [] }; }
+}
+function kmNhan(m){ if(m.h) return ''; const p = udSP(m.i), r = p && kmChay().find(r => r.k !== 'don' && udHop(r, p));
+  return r ? '<div><em class="km-n">🎁 ' + (r.k === 'tang' ? 'Mua ' + skN(r.mua) + ' tặng ' + skN(r.tang) : r.k === 'khac' ? esc(r.n) : 'Giảm ' + (r.kieu === 'pt' ? skN(r.v) + '%' : vnd(r.v))) + '</em></div>' : ''; }
+const kmGio = s => { const m = String(s).split(':'); return Number(m[0]) + ' giờ' + (m[1] === '00' ? '' : ' ' + m[1]); };
+let KM_DANG = '', TONG_THAY = 0;
+function veKM(){
+  const o = $('#km'), n = vnNow(), p = n.getHours()*60 + n.getMinutes(); let dang = '', sau = '';
+  kmDS().forEach(r => { const x = Object.assign({ on: 1 }, r), t = udTrang(x, n), g = r.g1 && r.g2 && r.g1 !== r.g2;
+    if(t === '') dang += '<div>' + esc(r.n) + (g ? '<small>Tới ' + kmGio(r.g2) + '</small>' : '') + '</div>';
+    else if(t === 'gio' && g && p < udPhut(r.g1) && udTrang(Object.assign({}, x, { g1: '', g2: '' }), n) === '') sau += '<div>' + esc(r.n) + '<small>Từ ' + kmGio(r.g1) + ' tới ' + kmGio(r.g2) + '</small></div>'; });
+  o.innerHTML = (dang ? '<b>🎁 Đang khuyến mãi</b>' + dang : '') + (sau ? '<b' + (dang ? ' style="margin-top:7px"' : '') + '>🎁 Lát nữa có khuyến mãi</b>' + sau : '');
+  o.style.display = dang || sau ? 'block' : 'none';
+  KM_DANG = kmChay().map(r => r.id).join();
+}
+function veKMGio(k){
+  let h = '';
+  if((GIAO === 'hen' || coPhongGio()) && kmDS().length) h = '<div class="canh">🎁 Khuyến mãi được trừ lúc quán tính tiền, theo giờ bạn tới.</div>';
+  k.goi.forEach((x, j) => { const m = x.pid ? MAP[x.pid] : null; if(x.pid && (!m || m.h || (!laBT(m) && x.dv && !dvDS(m).some(y => y.n === x.dv)))) return;
+    h += '<div class="q"><span>🎁 ' + esc(String(x.chu).replace(/^Khách được/, 'Bạn được')) + '</span>' + (x.pid ? '<button type="button" data-lay="' + j + '">Lấy thêm</button>' : '') + '</div>'; });
+  if(k.t > 0) h += '<div class="r g"><span>Tiền hàng</span><b>' + vnd(tienGoc()) + '</b></div>' + k.ds.map(x => '<div class="r"><span>🎁 ' + esc(x.n) + '</span><b>-' + vnd(x.t) + '</b></div>').join('');
+  $('#km-gio').innerHTML = h;
+}
+function layThem(j){
+  const x = kmGia().goi[j], m = x && MAP[x.pid]; if(!m || m.h) return;
+  if(laBT(m)){ moBT(m.i); return; }
+  const u = dvDS(m).find(y => y.n === x.dv) || dvDS(m)[0], k = m.i + '|' + u.n, l = GIO.find(y => y.k === k);
+  if(l) l.q = Math.min(lt(l.q + x.n), 99999);
+  else{
+    if(GIO.length >= TOI_DA_DONG){ alert('Mỗi đơn tối đa ' + TOI_DA_DONG + ' mặt hàng.'); return; }
+    GIO.push({ k: k, i: m.i, n: m.n, u: u.n, p: u.p, q: x.n, g: '' }); DVC[m.i] = u.n;
+  }
+  doiGio();
+}
 
 /* ═════════ GIỎ (giữ lại khi lỡ tắt trình duyệt) ═════════ */
 function napGio(){ const v = docJSON(KGIO, []); GIO = Array.isArray(v) ? v : []; }
@@ -563,6 +665,7 @@ function theBT(m){
     + (m.a && String(m.a).slice(0, 8) === 'https://' ? '<img class="mon-a" src="' + esc(m.a) + '" alt="" loading="lazy" onerror="this.remove()">' : '')
     + '<div class="mon-t"><b>' + esc(m.n) + '</b><span>' + (gias.length > 1 ? 'Từ ' : '') + vnd(gias.length ? gias[0] : m.p) + (m.u ? ' <i>/ ' + esc(m.u) + '</i>' : '') + '</span>'
     + '<div class="bt-tom">' + [ss.length ? 'Size ' + ss.slice(0, 8).map(esc).join(' · ') + (ss.length > 8 ? ' …' : '') : '', cs.length ? cs.length + ' màu' : ''].filter(Boolean).join(' — ') + '</div>'
+    + kmNhan(m)
     + (n > 0 ? '<div class="bt-gio">Trong giỏ: ' + soDep(n) + '</div>' : '')
     + '</div>';
   if(m.h) h += '<span class="het-t">Tạm hết</span>';
@@ -593,6 +696,7 @@ function theMon(m){
   if(ds.length > 1 && !m.h){
     h += '<div class="dv">' + ds.map(x => '<button type="button" class="' + (x.n === u.n ? 'on' : '') + '" data-dv="' + esc(m.i) + '" data-dvn="' + esc(x.n) + '">' + esc(x.n || 'lẻ') + '</button>').join('') + '</div>';
   }
+  h += kmNhan(m);
   if(bac.length && !m.h) h += '<div class="bac">' + bac.map(b => 'Từ ' + soDep(b.m) + ' ' + esc(m.u || '') + ': ' + vnd(b.p)).join(' · ') + '</div>';
   h += '</div>';
   if(m.h) h += '<span class="het-t">Tạm hết</span>';
@@ -659,7 +763,8 @@ function veGio(){
     + (l.r ? '<div class="dp-sua"><button type="button" data-dp="' + esc(l.i) + '">Đổi ngày giờ / phòng</button></div>'
            : '<input class="ghi" type="text" maxlength="80" placeholder="Ghi chú món này…" data-ghi="' + esc(l.k) + '" value="' + esc(l.g || '') + '">')
     + '</div>').join('');
-  $('#tong b').textContent = vnd(tongTien());
+  const km = kmGia(); TONG_THAY = tienGoc() - km.t; veKMGio(km);
+  $('#tong b').textContent = vnd(TONG_THAY); $('#xem-tien').textContent = vnd(TONG_THAY);
   $('#khay-h').textContent = GIAO === 'hen' ? 'Đặt lịch của bạn' : 'Giỏ hàng của bạn';                        /* [ĐỢT 2] */
   $('#khay-tt').textContent = coPhongGio() ? 'Giá tạm tính — tiền phòng tính theo giờ dùng thực tế, cửa hàng xác nhận lại khi nhận lịch.'
                                            : 'Giá tạm tính — cửa hàng xác nhận lại khi nhận đơn.';
@@ -722,7 +827,7 @@ function veTT(){
   }
   $('#xong-ic').textContent = ic;
   $('#xong-ic').style.background = mauIc;
-  $('#xong-ma').textContent = 'Mã đơn ' + maDon(info.id) + ' · ' + vnd(info.tong);
+  $('#xong-ma').textContent = 'Mã đơn ' + maDon(info.id) + ' · ' + vnd(info.tong) + (info.bot > 0 ? ' (đã bớt ' + vnd(info.bot) + ')' : '');
   $('#xong-tt').innerHTML = '<div class="dong1">' + esc(d1) + '</div><div>' + esc(d2) + '</div>';
   $('#xong-ck').innerHTML = ((TT_DON === 'nhan' || TT_DON === 'lich') && ck && coCK()) ? ckHtml(info) : '';   /* [ĐỢT 2] */
   const sdt = sdtShop();
@@ -762,10 +867,11 @@ function moXong(info, moi){
 
 /* ═════════ BẤM ═════════ */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-them],[data-cong],[data-bot],[data-sl],[data-dv],[data-nhom],[data-giao],[data-tt],[data-bt],[data-bts],[data-btc],[data-dp],[data-hen-ngay]');
+  const t = e.target.closest('[data-them],[data-cong],[data-bot],[data-sl],[data-dv],[data-nhom],[data-giao],[data-tt],[data-bt],[data-bts],[data-btc],[data-dp],[data-hen-ngay],[data-lay]');
   if(!t) return;
   const d = t.dataset;
   if(d.them !== undefined) them(d.them);
+  else if(d.lay !== undefined) layThem(Number(d.lay));
   else if(d.cong !== undefined) cong(d.cong);
   else if(d.bot !== undefined) bot(d.bot);
   else if(d.sl !== undefined) nhapSL(d.sl);
@@ -890,8 +996,9 @@ $('#donCu').onclick = () => { if(DON_XEM) moXong(DON_XEM, false); };
 $('#donCu').onkeydown = e => { if((e.key === 'Enter' || e.key === ' ') && DON_XEM){ e.preventDefault(); moXong(DON_XEM, false); } };
 
 /* ═════════ KHỞI ĐỘNG ═════════ */
+let SHOP_LUC = 0;
 function napShop(d){
-  SHOP = d;
+  SHOP = d; SHOP_LUC = Date.now();
   MENU = (Array.isArray(d.menu) ? d.menu : []).filter(m => m && m.i && m.n).map(m => {
     m.i = String(m.i); m.n = String(m.n); return m;
   });
@@ -957,7 +1064,7 @@ async function chay(){
     }
   }else{
     LS.set(KMENU, JSON.stringify({ kieu: 'online', quan: d.quan, ownerUid: d.ownerUid, chiNhanh: d.chiNhanh,
-      nhanDon: d.nhanDon, cfg: d.cfg || null, bank: d.bank || null, menu: d.menu || [],
+      nhanDon: d.nhanDon, cfg: d.cfg || null, bank: d.bank || null, menu: d.menu || [], km: d.km || [],
       ...(d.phong ? { phong: d.phong } : {}), ...(d.nganh ? { nganh: d.nganh } : {}) }));   /* [ĐỢT 2] */
   }
 
@@ -966,8 +1073,9 @@ async function chay(){
 
   $('#bao').style.display = 'none';
   $('#top').style.display = 'block';
-  veTop(); veNhom(); veDS(); veThanh();
+  veTop(); veNhom(); veDS(); veThanh(); veKM();
   setInterval(() => { try{ if(SHOP) veTop(); }catch(e){} }, 60000);   /* qua giờ nhận đơn thì tự đổi nhãn */
+  setInterval(() => { try{ if(!SHOP || $('#khay').classList.contains('on')) return; const c = KM_DANG; veKM(); if(c !== KM_DANG){ veDS(); veThanh(); } }catch(e){} }, 30000);   /* [UD3] khuyến mãi tới giờ / hết giờ */
 
   /* Đơn gần nhất (trong 3 ngày) — khách mở lại link là xem được cửa hàng đã nhận chưa */
   const cu = docJSON(KDON, null);
@@ -1023,6 +1131,20 @@ $('#gui').onclick = async () => {
     return $('#gui').onclick();
   }
 
+  /* [UD3] mở trang đã lâu: hỏi lại cửa hàng giá và khuyến mãi mới nhất, để số khách thấy đúng với số cửa hàng thu */
+  if(Date.now() - SHOP_LUC > 180000){
+    SHOP_LUC = Date.now(); dangGui = true; $('#gui').disabled = true; $('#gui').textContent = 'Đang xem lại giá…';
+    try{
+      const s = await Promise.race([getDoc(doc(db, 'shares_qr', TK)), new Promise(r => setTimeout(() => r(null), 5000))]), d2 = s && s.exists() ? s.data() : null;
+      if(d2 && d2.kieu === 'online'){ napShop(d2); locGio(); veTop(); veNhom(); veDS(); veThanh(); veKM(); }
+    }catch(e){}
+    dangGui = false; $('#gui').disabled = false; $('#gui').textContent = GIAO === 'hen' ? 'Đặt lịch' : 'Đặt hàng';
+    if(!GIO.length){ dongKhay(); alert('Hàng bạn chọn vừa hết hoặc cửa hàng vừa bỏ khỏi link. Bạn chọn món khác nhé.'); return; }
+    return $('#gui').onclick();
+  }
+  if(tongTien() !== TONG_THAY){ const cu = TONG_THAY; veDS(); veThanh(); veKM(); veGio(); alert('Cửa hàng vừa đổi giá hoặc khuyến mãi. Tổng tiền trước là ' + vnd(cu) + ', bây giờ là ' + vnd(TONG_THAY) + '. Bạn xem lại rồi bấm ' + (GIAO === 'hen' ? 'Đặt lịch' : 'Đặt hàng') + ' lần nữa nhé.'); return; }
+
+  const bot = kmGia().t;
   const don = {
     token:    TK,
     ownerUid: String(SHOP.ownerUid || ''),
@@ -1062,6 +1184,7 @@ $('#gui').onclick = async () => {
     LS.set(KLAST, String(Date.now()));
     LS.set(KKH, JSON.stringify({ ten: ten, sdt: sdt, dc: dc || (docJSON(KKH, {}) || {}).dc || '', giao: GIAO }));
     const info = { id: ref.id, ts: Date.now(), tong: don.tong, ttoan: ttoan, giao: GIAO };
+    if(bot > 0) info.bot = bot;                                          /* [UD3] */
     if(henDon){ info.hen = henDon; const ph = don.items.find(x => x.r); if(ph) info.phong = ph.n; HEN = null; luuHen(); }   /* [ĐỢT 2] */
     LS.set(KDON, JSON.stringify(info));
     GIO = []; luuGio(); $('#note').value = '';
