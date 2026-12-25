@@ -762,7 +762,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-25-SN114"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-25-SN115"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -21386,7 +21386,7 @@ a:`<b class="snai-h">📢 Thông báo &amp; bản cập nhật mới</b>
 <b>👉 Bạn có thể gặp 2 kiểu:</b>
 <ol>
 <li><b>Thông báo của chủ phần mềm</b> — hiện ở <b>đầu màn hình</b>, hoặc một <b>hộp giữa màn hình</b> khi là tin quan trọng. Đọc xong bấm đóng là được.</li>
-<li><b>Thanh báo có bản mới</b> — app vừa được nâng cấp. Bấm nút trên thanh đó để nạp bản mới.</li>
+<li><b>Thanh báo có bản mới</b> — app vừa được nâng cấp. Bấm nút trên thanh đó để nạp bản mới. Đang mở giỏ hàng hay bảng ghi nợ thì thanh này tạm ẩn, đóng bảng là hiện lại.</li>
 </ol>
 <div class="snai-ok">✅ <b>Yên tâm khi đang bán:</b> app <b>không tự tải lại</b> giữa lúc bạn đang có giỏ hàng, đơn giữ hay phiếu nhập. Máy rảnh thì app tự cập nhật; đang bận thì chỉ hiện thanh để bạn bấm lúc tiện.</div>
 <div class="snai-tip">💡 Muốn biết máy đã lên bản mới chưa: màn Sổ Nợ → <b>⚙️ Cài đặt → 🏦 Số tài khoản</b>, nhìn dòng <b>Phiên bản</b> ở dưới cùng bảng. Vẫn thấy bản cũ thì <b>vuốt tắt hẳn app</b> (xóa khỏi danh sách app đang mở) rồi mở lại khi <b>có mạng</b>.</div>`},
@@ -25142,6 +25142,7 @@ function ktToastSeen(el,moi){
 function ktToastBiChe(el){
   try{
     var r=el.getBoundingClientRect(),me={z:ktZ(el),el:el},ls=ktLayers();
+    if(ktvs('#pwaUpdateBar,#nhac-wrap,#qtx-tin,#alg-mini.on,#pwaNetBadge.show').some(function(b){ var q=b.getBoundingClientRect(); return q.right>r.left&&q.left<r.right&&q.bottom>r.top&&q.top<r.bottom; })) return true;   /* [SN115] dải báo đang đè lên câu báo */
     for(var i=0;i<ls.length;i++){
       var L=ls[i]; if(L.k==='sono'||L.k==='pub') continue;
       if(ktZcmp({z:L.z,el:L.el},me)<=0) continue;
@@ -25168,7 +25169,7 @@ function ktMirror(){
     }
     else{
       var tp=H;
-      ktvs('#km-nav,#km-nav2,#pos-screen .sk-tabs,#sk-cartbar:not(.hide)').forEach(function(b){ var rr=b.getBoundingClientRect(); if(rr.top<tp&&rr.top>H*0.5) tp=rr.top; });
+      ktvs('#km-nav,#km-nav2,#pos-screen .sk-tabs,#sk-cartbar:not(.hide),#bn-xong.on,#pwaUpdateBar,#nhac-wrap,#qtx-tin,#alg-mini.on,#pwaNetBadge.show').forEach(function(b){ var rr=b.getBoundingClientRect(); if(rr.top<tp&&rr.top>H*0.5) tp=rr.top; });
       ktTo.style.top='auto'; ktTo.style.bottom=Math.round(Math.max(24+sf.b,H-tp+12))+'px';
     }
     ktTo.classList.add('on');
@@ -25462,14 +25463,38 @@ function ktFree(x,y,w,h){
   return true;
 }
 var ktSos=null,ktSosLay='',ktSosAt=0,KT_LL=null;
-function ktSosPlace(){
+/* [SN115] mép trên của bảng đang mở (phần trên nó là nền tối, đặt nút ở đó không che chữ nào) */
+function ktMepBang(L){
+  try{
+    var H=ktH(),W=ktW(),x=L&&L.el,r; if(!x||L.base) return 0;
+    for(var i=0;i<4&&x;i++){ r=x.getBoundingClientRect(); if(r.height>40&&r.width>W*0.6&&r.top>24) return r.top; 
+      var c=null,k=x.children; for(var j=0;j<k.length;j++){ var q=k[j].getBoundingClientRect(); if(q.height>H*0.15&&q.width>W*0.6){ c=k[j]; break; } } x=c; }
+  }catch(e){}
+  return 0;
+}
+/* [SN115] chỗ này có chữ của app không */
+function ktCoChu(x,y,w,h){
+  try{
+    var da=[]; for(var i=0;i<=4;i++) for(var j=0;j<=1;j++){
+      var el=ktAt(x+3+(w-6)*i/4,y+4+(h-8)*j); if(!el||da.indexOf(el)>=0) continue; da.push(el);
+      for(var n=el.firstChild;n;n=n.nextSibling){ if(n.nodeType!==3||!String(n.nodeValue).trim()) continue;
+        var g=document.createRange(); g.selectNodeContents(n); var a=g.getClientRects();
+        for(var k=0;k<a.length;k++) if(a[k].right>x&&a[k].left<x+w&&a[k].bottom>y&&a[k].top<y+h) return true; }
+    }
+  }catch(e){}
+  return false;
+}
+function ktSosPlace(L){
   var V=ktVis(),W=V.w,H=V.h,X=V.l,Y=V.t,sf=ktSafe();
   ktSos.style.left='-9999px'; ktSos.style.top='0px';
   var w=ktSos.offsetWidth||124,h=ktSos.offsetHeight||36,y0=Math.round(Y+sf.t+8);
   try{ var hb=0; ['#snbh-topbar','#snbh-posnav','#pos-screen .sk-top'].forEach(function(s){ var e=document.querySelector(s); if(e){ var r=e.getBoundingClientRect(); if(r.height>0&&r.top<80&&r.bottom>hb) hb=r.bottom; } }); if(hb>0&&hb<H*0.3) y0=Math.max(y0,Math.round(Y+hb+8)); }catch(e){}   /* [GD56] */
   var C=[[Math.round(X+(W-w)/2),y0],[Math.round(X+8),y0],[Math.round(X+W-w-8),y0],[Math.round(X),Math.round(Y+H*0.42)],[Math.round(X+8),Math.round(Y+H-h-sf.b-12)],[Math.round(X+W-w-8),Math.round(Y+H-h-sf.b-12)]];
-  var pk=C[0];
-  for(var i=0;i<C.length;i++){ if(ktFree(C[i][0],C[i][1],w,h)){ pk=C[i]; break; } }
+  var pk=null,i,mb=ktMepBang(L);
+  if(mb&&mb-h-6>=Y+sf.t+4) pk=[Math.round(X+(W-w)/2),Math.round(mb-h-6)];
+  for(i=0;i<C.length&&!pk;i++){ if(ktFree(C[i][0],C[i][1],w,h)&&!ktCoChu(C[i][0],C[i][1],w,h)) pk=C[i]; }
+  for(i=0;i<C.length&&!pk;i++){ if(ktFree(C[i][0],C[i][1],w,h)) pk=C[i]; }
+  if(!pk) pk=C[0];
   ktSos.style.left=pk[0]+'px'; ktSos.style.top=pk[1]+'px';
 }
 function ktSosSync(){
@@ -25490,7 +25515,7 @@ function ktSosSync(){
     }
     var was=ktSos.classList.contains('on'),now=Date.now();
     ktSos.classList.add('on');
-    if(!was||L.k!==ktSosLay||now-ktSosAt>2500){ ktSosLay=L.k; ktSosAt=now; ktSosPlace(); ktMirror(); }
+    if(!was||L.k!==ktSosLay||now-ktSosAt>2500){ ktSosLay=L.k; ktSosAt=now; ktSosPlace(L); ktMirror(); }
   }catch(e){}
 }
 
@@ -51304,6 +51329,11 @@ body.km.km-x-home:not(.km-pos) #tnk-fab,body.km.km-x-muc:not(.km-pos) #tnk-fab{d
 /* các dải báo ở đáy màn hình (mất mạng, có bản mới, nhắc việc…): đứng trên thanh nút dưới, không đè lên nút */
 body.km #pwaNetBadge,body.km #pwaUpdateBar,body.km #nhac-wrap,body.km #qtx-tin,body.km #dsl-sync-pill,body.km .toast,body.km #alg-mini{bottom:calc(98px + var(--safe-bot)) !important}
 body.km.km-pos #pwaNetBadge,body.km.km-pos #pwaUpdateBar,body.km.km-pos #nhac-wrap,body.km.km-pos #qtx-tin,body.km.km-pos #dsl-sync-pill,body.km.km-pos .toast{bottom:calc(144px + var(--safe-bot)) !important}
+body.km.km-pos #alg-mini{bottom:calc(144px + var(--safe-bot)) !important}   /* [SN115] khỏi đè thanh giỏ hàng */
+/* [SN115] đang mở bảng (giỏ, tính tiền, ghi nợ…): giấu các dải báo ở đáy, kẻo đè lên nút Lưu, nút tiền; đóng bảng là hiện lại */
+body.km:has(.modal-overlay.active) #pwaUpdateBar,body.km:has(.modal-overlay.active) #nhac-wrap,body.km:has(.modal-overlay.active) #qtx-tin,body.km:has(.modal-overlay.active) #pwaNetBadge,
+body.km:has(#pos-screen.on .sk-sheet.on) #pwaUpdateBar,body.km:has(#pos-screen.on .sk-sheet.on) #nhac-wrap,body.km:has(#pos-screen.on .sk-sheet.on) #qtx-tin,body.km:has(#pos-screen.on .sk-sheet.on) #pwaNetBadge,
+body.km:has(#pos-screen.on .sk-modal.on) #pwaUpdateBar,body.km:has(#pos-screen.on .sk-modal.on) #nhac-wrap,body.km:has(#pos-screen.on .sk-modal.on) #qtx-tin,body.km:has(#pos-screen.on .sk-modal.on) #pwaNetBadge{visibility:hidden !important}
 body.km:not(.km-pos) #pwaNetBadge.off{display:none}                                   /* mất mạng: phần Sổ Nợ đã có dải "Mất mạng" riêng, khỏi hiện 2 dải chồng nhau */
 body.km #dsl-sync-pill{max-width:calc(100vw - 104px) !important}
 body.km #pwaNetBadge{box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);white-space:normal}
@@ -51317,6 +51347,25 @@ body.km #pwaNetBadge{box-sizing:border-box;width:max-content;max-width:calc(100v
 "use strict";
 try{ if(new URLSearchParams(location.search).get('view')) return; }catch(e){}   /* trang khách xem nợ / hoá đơn: không chạy */
 if(window.KM) return;
+/* [SN115] nhiều thứ nổi ở đáy màn hình cùng lúc (có bản mới, nhắc gia hạn, mất mạng, nút Trợ lý…): xếp chồng lên nhau, không che nhau */
+window.KM_XEP=function(){
+  try{
+    var H=window.innerHeight||0,dat=[],hien=function(e){ if(!e) return null; var c=getComputedStyle(e); if(c.display==='none'||c.visibility==='hidden') return null; var r=e.getBoundingClientRect(); return (r.width>4&&r.height>4)?r:null; };
+    var bar=['alg-mini','pwaNetBadge','qtx-tin','pwaUpdateBar','nhac-wrap'].map(function(i){ return document.getElementById(i); }).filter(function(e){ return e&&(e.id!=='alg-mini'||e.classList.contains('on'))&&(e.id!=='pwaNetBadge'||e.classList.contains('show'))&&hien(e); });
+    var fab=['snai-fab','tnk-fab'].map(function(i){ return document.getElementById(i); }).filter(Boolean);
+    if(!bar.length){ fab.forEach(function(e){ if(e._xep){ e.style.marginBottom=''; e._xep=0; } }); return; }
+    var x=hien(document.getElementById('bn-xong')); if(x) dat.push({l:x.left,r:x.right,t:x.top,b:x.bottom});
+    bar.concat(fab).forEach(function(e){
+      var r=hien(e),m=e._xep||0,them=0; if(!r) return;
+      var o={l:r.left,r:r.right,t:r.top+m,b:r.bottom+m}; if(o.t<H*0.35) return;
+      for(var v=0;v<8;v++){ var d=null; dat.forEach(function(p){ if(!d&&p.r>o.l&&p.l<o.r&&p.b+6>o.t&&p.t-6<o.b) d=p; }); if(!d) break; var len=o.b-(d.t-8); o.t-=len; o.b-=len; them+=len; }
+      them=Math.round(them); if(o.t<60) them=0;
+      if(them!==m){ e._xep=them; e.style.marginBottom=them?them+'px':''; }
+      dat.push(o);
+    });
+  }catch(e){}
+};
+setInterval(function(){ if(!document.hidden) window.KM_XEP(); },900);
 try{
 
 function $(i){ return document.getElementById(i); }
