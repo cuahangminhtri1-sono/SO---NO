@@ -767,7 +767,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-26-SN144"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-26-SN145"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -1306,9 +1306,10 @@ if(viewToken){
   document.getElementById('public-view').style.display='block';
   (async()=>{
     try{
-      const shareSnap=await getDoc(doc(db,'shares',viewToken));
+      let shareSnap=await getDoc(doc(db,'shares',viewToken));
+      for(let i=0;i<3&&!shareSnap.exists();i++){ await new Promise(r=>setTimeout(r,2000)); shareSnap=await getDoc(doc(db,'shares',viewToken)); }   /* [SN145] cửa hàng vừa gửi, trang đang lưu dở */
       if(!shareSnap.exists()){
-        document.getElementById('public-content').innerHTML='<div class="pub-card" style="text-align:center;color:#999;padding:40px">Link không hợp lệ hoặc đã hết hạn.</div>';
+        document.getElementById('public-content').innerHTML='<div class="pub-card" style="text-align:center;color:#999;padding:40px">Trang này chưa mở được.<br>Bạn nhắn cửa hàng gửi lại link nhé.</div>';
         return;
       }
       const d=shareSnap.data();
@@ -1368,7 +1369,7 @@ if(viewToken){
 /* ═══ [VV1] LỊCH TRẢ GÓP trên trang của khách: tính ngày trễ theo ngày khách đang xem ═══ */
 function pubGop(d){
   const V=d.gop&&Array.isArray(d.gop.v)?d.gop.v:[]; if(!V.length) return null; const so=v=>{v=Number(v);return isFinite(v)?Math.round(v):0;}, dau=t=>{const a=new Date(t);return new Date(a.getFullYear(),a.getMonth(),a.getDate()).getTime();}, nay=dau(Date.now()), ng=t=>{const a=new Date(so(t));return String(a.getDate()).padStart(2,'0')+'/'+String(a.getMonth()+1).padStart(2,'0')+'/'+a.getFullYear();};
-  let toi=0, gan=0, thuGan=0; const the=V.map(v=>{const R=Array.isArray(v.R)?v.R:[], c=R.filter(x=>so(x[2])>so(x[3])); if(!c.length) return ''; const han=c.filter(x=>dau(so(x[1]))<=nay).reduce((t,x)=>t+so(x[2])-so(x[3]),0), k=c[0], tre=Math.max(0,Math.round((nay-dau(so(k[1])))/864e5)); toi+=han; if(!han){const n=dau(so(k[1]));if(!gan||n<gan){gan=n;thuGan=so(k[2])-so(k[3]);}else if(n===gan)thuGan+=so(k[2])-so(k[3]);}
+  let toi=0, gan=0, thuGan=0; const the=V.map(v=>{const R=(Array.isArray(v.R)?v.R:[]).map(x=>typeof x==='string'?x.split('|'):x).filter(Array.isArray), c=R.filter(x=>so(x[2])>so(x[3])); if(!c.length) return ''; const han=c.filter(x=>dau(so(x[1]))<=nay).reduce((t,x)=>t+so(x[2])-so(x[3]),0), k=c[0], tre=Math.max(0,Math.round((nay-dau(so(k[1])))/864e5)); toi+=han; if(!han){const n=dau(so(k[1]));if(!gan||n<gan){gan=n;thuGan=so(k[2])-so(k[3]);}else if(n===gan)thuGan+=so(k[2])-so(k[3]);}
     return '<div class="pub-card"><div style="font-weight:700;margin-bottom:4px">📋 '+escHtml(v.ten||'Trả góp')+'</div><div style="font-size:1.05em;font-weight:700;color:'+(tre?'#c0392b':'#1a6b3c')+'">'+(tre?'Trễ '+tre+' ngày, cần góp '+fmt(han):(han?'Hôm nay góp '+fmt(han):'Kỳ tới ngày '+ng(k[1])+', góp '+fmt(so(k[2])-so(k[3]))))+'</div><div style="font-size:.9em;color:#666;margin:4px 0 8px">Đã góp '+so(v.da)+'/'+so(v.n)+' kỳ. Còn phải góp '+fmt(so(v.con))+'</div>'
       +R.map((x,i)=>{const xong=so(x[3])>=so(x[2]),t2=!xong&&dau(so(x[1]))<nay;return '<div style="display:'+(i<8?'flex':'none')+';justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #eee;color:'+(xong?'#8a948f':t2?'#c0392b':'inherit')+'"><span>'+(xong?'✅ ':'')+(so(x[0])?'Kỳ '+so(x[0]):'Lãi trễ hẹn')+', '+ng(x[1])+'</span><b style="white-space:nowrap">'+fmt(so(x[2]))+(!xong&&so(x[3])>0?'<br><small style="font-weight:400">đã đưa '+fmt(so(x[3]))+'</small>':'')+'</b></div>';}).join('')+(R.length>8?'<button type="button" class="pub-gopnut" style="width:100%;margin-top:8px" onclick="Array.from(this.parentNode.children).forEach(function(e){e.style.display=e===this?\'none\':e.style.display===\'none\'?\'flex\':e.style.display},this)">Xem đủ các kỳ</button>':'')+'</div>';}).join('');
   return the?{html:the,thu:toi||thuGan}:null;
@@ -2771,11 +2772,11 @@ window.remindCustomer=async(id)=>{
   let token=c.shareToken;
   if(!token){token=skRandTok(22);
     try{updateDoc(doc(db,'users',UID,'customers',id),{shareToken:token}).catch(function(e){toast('⚠️ CHƯA lưu được mã link vào khách: '+((e&&(e.code||e.message))||e));});}catch(e){}c.shareToken=token;}
-  syncShare(token,c.id,c.name,c.phone,c.debt||0,{kieu:'giu'}).catch(()=>{});   /* [SN42] */
+  snLinkGui(token,c,{kieu:'giu'});   /* [SN42] */
   const url=window.location.href.split('?')[0]+'?view='+token;
   const text='Kính gửi '+c.name+', '+(skTenRieng?skTenRieng+' xin báo: ':'')+'hiện bạn còn nợ '+fmt(c.debt||0)+(function(){try{const v=window.SKVO?window.SKVO.giu(c.id):'';return v?' và còn giữ '+v:'';}catch(e){return '';}})()+(window.SKHEN?window.SKHEN.cau(c):'')+'. Vui lòng sắp xếp thanh toán giúp. Xem chi tiết & QR thanh toán: '+url;
   let shared=false;
-  if(navigator.share){try{await navigator.share({title:'Nhắc nợ - '+c.name,text,url});shared=true;}catch(err){if(err&&err.name==='AbortError'){return;}}}
+  if(navigator.share){try{await navigator.share({title:'Nhắc nợ - '+c.name,text});shared=true;}catch(err){if(err&&err.name==='AbortError'){return;}}}
   if(!shared){try{await navigator.clipboard.writeText(text);alert('📋 Đã copy lời nhắc. Dán vào Zalo / SMS gửi cho '+c.name+':\n\n'+text);}catch(e){prompt('Copy lời nhắc gửi '+c.name+':',text);}}
   await markReminded(id);
 };
@@ -4010,7 +4011,7 @@ function voVeKhach(){try{const t=document.getElementById('vo-ct'),V=window.SKVO,
 window.voVeKhach=voVeKhach;
 /* [HN1] đồ nghề cho phần khách hẹn trả nợ (khối HN1 ở cuối tệp): ghi thẳng vào khách, chỉ ĐỌC các dòng Trả ghi sau lúc hẹn */
 let skMucNoC=0;
-window.SKHEN_H={kh:()=>customers||[],dang:()=>currentCustomerId,uid:()=>UID,chu:()=>skHdQuyen(),xoa:deleteField,
+window.SKHEN_H={linkLai:id=>{const c=(customers||[]).find(x=>x.id===id);return c&&c.shareToken?syncShare(c.shareToken,c.id,c.name,c.phone,Number(c.debt)||0):Promise.resolve(true);},kh:()=>customers||[],dang:()=>currentCustomerId,uid:()=>UID,chu:()=>skHdQuyen(),xoa:deleteField,
   sua:(id,o)=>updateDoc(doc(db,'users',UID,'customers',id),o),
   /* [VV1] mọi việc của sổ trả góp ghi qua đây: dòng nợ, số nợ, các khoản vay đi CÙNG một lô, có thì có đủ, lỗi thì không có gì.
      o: vay (null = hết khoản) · them [{a,note,lx: mã khoản giữ mã dòng này}] · dong {lx,b: cộng/trừ dòng tiền lãi,cho: mã khoản} · cu (khoản đã xong) · boHen · log [việc,{…}] */
@@ -4224,10 +4225,10 @@ async function syncShare1(token,custId,name,phone,debt,thay){
   if(thay){
     let no=debt;
     if(thay.pos) no=thay.kieu?await snNoMayChu(custId):null;   /* bán / trả / xoá đơn ghi nợ: lấy số nợ trên máy chủ (đã cộng / trừ đơn vừa ghi) */
-    if(no!=null&&await syncShareNhanh(token,custId,name,phone,no,thay)) return;
+    if(no!=null&&await syncShareNhanh(token,custId,name,phone,no,thay)) return true;
     if(thay.pos){   /* không làm nhanh được ⇒ y như bản cũ: đọc lại toàn bộ giao dịch tính lại nợ, ghi số nợ đúng, rồi chép lại link */
       let nd;
-      try{ nd=await recomputeDebtOnline(custId); if(!(LA_NV&&NV_KHOA))await updateDoc(doc(db,'users',UID,'customers',custId),{debt:nd}); }catch(e){ return; }   /* [SN46] máy NV bị khoá: không ghi đè số nợ */
+      try{ nd=await recomputeDebtOnline(custId); if(!(LA_NV&&NV_KHOA))await updateDoc(doc(db,'users',UID,'customers',custId),{debt:nd}); }catch(e){ return false; }   /* [SN46] máy NV bị khoá: không ghi đè số nợ */
       return syncShareDung(token,custId,name,phone,nd);
     }
   }
@@ -4336,7 +4337,12 @@ async function syncShareDung(token,custId,name,phone,debt){
     if(truncated){docData.truncated=true;docData.txTotal=transactions.length;docData.txShown=kept.length;}
     await setDoc(doc(db,'shares',token),docData);
     toast('🔗 Đã cập nhật trang khách: '+fmt(debt)+(truncated?(' (link hiện '+kept.length+'/'+transactions.length+' GD gần nhất)'):''));
-  }catch(e){console.error(e);toast('⚠️ Cập nhật trang khách CHƯA ĐƯỢC: '+((e&&(e.code||e.message))||e));}
+    return true;
+  }catch(e){console.error(e);toast('⚠️ Cập nhật trang khách CHƯA ĐƯỢC: '+((e&&(e.code||e.message))||e));return false;}
+}
+/* [SN145] vừa gửi link cho khách mà trang của khách chưa lưu được ⇒ báo rõ, đừng để khách bấm vào thấy trang trống */
+function snLinkGui(token,c,thay){
+  return syncShare(token,c.id,c.name,c.phone,c.debt||0,thay).then(function(ok){ if(ok===false&&navigator.onLine!==false) alert('⚠️ Trang của '+(c.name||'khách')+' chưa lưu được, nên khách bấm link sẽ chưa xem được.\n\nBạn đợi một chút rồi bấm gửi lại. Link cũ vẫn dùng được, khỏi gửi link khác.'); return ok; },function(){ return false; });
 }
 window.generateShareLink=async()=>{
   const c=customers.find(x=>x.id===currentCustomerId);
@@ -4346,13 +4352,13 @@ window.generateShareLink=async()=>{
     updateDoc(doc(db,'users',UID,'customers',currentCustomerId),{shareToken:token}).catch(function(e){toast('⚠️ CHƯA lưu được mã link vào khách: '+((e&&(e.code||e.message))||e));});
     c.shareToken=token;
   }
-  syncShare(token,c.id,c.name,c.phone,c.debt||0).catch(()=>{});
+  snLinkGui(token,c);
   const url=window.location.href.split('?')[0]+'?view='+token;
   const debtTxt=(c.debt||0)>0?('Công nợ hiện tại: '+fmt(c.debt)):((c.debt||0)<0?('Cửa hàng đang nợ bạn: '+fmt(-(c.debt||0))):'Đã thanh toán xong');
   const text=(skTenRieng?skTenRieng+': xem':'Xem')+' công nợ của '+c.name+' — '+debtTxt+'\n'+url;
   // Mở thẳng cửa sổ chia sẻ của máy (Zalo, Messenger, Email, SMS...) — không cần copy/dán
   if(navigator.share){
-    try{await navigator.share({title:'Công nợ - '+c.name,text,url});return;}
+    try{await navigator.share({title:'Công nợ - '+c.name,text});return;}
     catch(err){if(err&&err.name==='AbortError')return;} // huỷ thì thôi; lỗi khác → rơi xuống copy
   }
   // Dự phòng (máy tính / trình duyệt không hỗ trợ chia sẻ): copy link
@@ -5403,7 +5409,7 @@ function hdgGui(){
   if(hd.bat===false){ hd.bat=true; upd['hopDong.bat']=true; }
   if(!hd.guiLuc){ hd.guiLuc=Date.now(); upd['hopDong.guiLuc']=hd.guiLuc; }
   if(Object.keys(upd).length) updateDoc(doc(db,'users',UID,'customers',c.id),upd).catch(function(e){ toast('⚠️ CHƯA lưu được: '+((e&&(e.code||e.message))||e)); });
-  syncShare(token,c.id,c.name,c.phone,c.debt||0).catch(function(){});
+  snLinkGui(token,c);
   if(!_hdg.unsub) hdgNghe(c);
   var url=window.location.href.split('?')[0]+'?view='+token;
   var text='Mời '+(c.name||'anh/chị')+' xem và ký '+N.ten+' số '+hd.id+N.so+(hdgS(hd.benA&&hd.benA.ten).trim()?(' với '+hdgS(hd.benA.ten).trim()):'')+'. Bấm vào link, đọc hết nội dung rồi ký tên ở cuối:\n'+url;
@@ -5412,7 +5418,7 @@ function hdgGui(){
     catch(e){ prompt('Copy link gửi cho '+(c.name||'khách')+':',url); }
   };
   var p=null;
-  if(navigator.share){ try{ p=navigator.share({title:N.ngan+' – '+(c.name||''),text:text,url:url}); }catch(e){ p=null; } }   /* gọi NGAY trong cú chạm, trước khi vẽ lại bảng */
+  if(navigator.share){ try{ p=navigator.share({title:N.ngan+' – '+(c.name||''),text:text}); }catch(e){ p=null; } }   /* gọi NGAY trong cú chạm, trước khi vẽ lại bảng */
   hdgVe(); hdgNut();
   if(p&&typeof p.then==='function'){ p.then(function(){},function(err){ if(err&&err.name==='AbortError') return; chep(); }); return; }
   chep();
@@ -7494,7 +7500,7 @@ async function skShareInvoice(){
   const url=window.location.href.split('?')[0]+'?view='+token;
   const text='Hóa đơn'+(docData.soHD?(' '+docData.soHD):'')+' – '+(shop.name||'cửa hàng')+'\nTổng: '+fmt(o.total||0)+'\nMở link để xem & ký xác nhận đã nhận hàng:\n'+url;
   if(navigator.share){
-    try{await navigator.share({title:'Hóa đơn'+(docData.soHD?(' '+docData.soHD):''),text:text,url:url});return;}
+    try{await navigator.share({title:'Hóa đơn'+(docData.soHD?(' '+docData.soHD):''),text:text});return;}
     catch(err){if(err&&err.name==='AbortError')return;}
   }
   try{await navigator.clipboard.writeText(url);alert('📋 Máy này chưa mở được cửa sổ chia sẻ nên link đã được copy.\nDán vào Zalo / Messenger / SMS để gửi khách:\n\n'+url);}
@@ -57673,7 +57679,13 @@ moi();
 #modal-vay .hg .g{flex:1;min-width:0;overflow-wrap:anywhere}#modal-vay .hg small{display:block;font-size:14.5px;color:#53645c;font-weight:500}#modal-vay .hg .p{flex:none;text-align:right;font-weight:800;white-space:nowrap}#modal-vay .hg .do{color:#9c2f14;font-weight:700}#modal-vay .hg.toi{background:#fdf6e3}
 #modal-vay .ng{color:#53645c;font-size:15px;margin:10px 2px 0}#modal-vay .ng.to{color:#0a4a39;font-weight:700;font-size:16px}#modal-vay .loi{color:#9c2f14;font-weight:700}
 #modal-vay .kq{background:#eef6f2;border:1px solid #cfe3d9;border-radius:16px;padding:12px 14px;margin:14px 0 0;color:#0a4a39}#modal-vay .kq b.to{font-size:18px;display:block}
-#modal-vay table{width:100%;border-collapse:collapse;font-size:13.5px;letter-spacing:-.1px;margin-top:10px}#modal-vay th{font-size:13px;color:#53645c;text-align:right;padding:7px 2px;border-bottom:1.5px solid #cfdcd5}#modal-vay td{padding:9px 2px;text-align:right;border-bottom:1px solid #edf2ef;white-space:nowrap;font-variant-numeric:tabular-nums}#modal-vay th:first-child,#modal-vay td:first-child{text-align:left;white-space:nowrap}#modal-vay tr.x td{color:#7b8a82}#modal-vay tr.toi td{background:#fdf6e3;font-weight:700}#modal-vay tr.tre td{color:#9c2f14}#modal-vay td small{display:block;font-size:12.5px}
+/* [SN145] lịch từng kỳ: mỗi kỳ một ô, số phải góp chữ to; dòng Cộng là khung riêng, mỗi số một hàng */
+#modal-vay .kyb{margin:12px 0 0;border:1px solid #dfe8e3;border-radius:16px;overflow:hidden;background:#fff}#modal-vay .kyl{padding:11px 13px;border-top:1px solid #e3ebe6;color:#10231c;font-variant-numeric:tabular-nums}#modal-vay .kyl:first-child{border-top:none}
+#modal-vay .kyl .a{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}#modal-vay .kyl .a span{font-size:16px;font-weight:700}#modal-vay .kyl .a small{font-size:14.5px;font-weight:500;color:#53645c;margin-left:8px;white-space:nowrap}#modal-vay .kyl .a b{font-size:19px;font-weight:800;margin-left:auto;white-space:nowrap}
+#modal-vay .kyl .c{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:4px;font-size:14.5px;color:#53645c}#modal-vay .kyl .c span{white-space:nowrap}
+#modal-vay .kyl.x .a span,#modal-vay .kyl.x .a b{color:#6b7a72}#modal-vay .kyl.toi{background:#fdf6e3}#modal-vay .kyl.tre .a span,#modal-vay .kyl.tre .a b{color:#9c2f14}
+#modal-vay .kyc{margin:12px 0 0;border:2px solid #0b5a45;border-radius:16px;padding:12px 14px;background:#fff;color:#10231c;font-variant-numeric:tabular-nums}#modal-vay .kyc .t{font-size:17px;font-weight:800;color:#0a4a39;margin-bottom:4px}
+#modal-vay .kyc .d{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding:7px 0;font-size:16px;border-top:1px solid #edf2ef}#modal-vay .kyc .d b{font-size:19px;font-weight:800;margin-left:auto;white-space:nowrap}#modal-vay .kyc .d.to{font-weight:800;color:#0a4a39}#modal-vay .kyc .d.to b{font-size:22px}
 #tx-vay{margin:0 0 12px}#tx-vay .c{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}#tx-vay button{flex:1 1 auto;min-height:48px;padding:6px 12px;border-radius:14px;border:1.5px solid #cfdcd5;background:#fff;font:700 15.5px inherit;font-family:inherit;color:#3f5249}#tx-vay button.on{background:#0b5a45;border-color:#0b5a45;color:#fff}
 </style>
 <script>
@@ -57809,7 +57821,12 @@ function ghi(c,o,x){ x=x||{}; var n=Object.keys(o).filter(function(k){ return k!
 function veNgoai(){ try{ window.SKHEN.veDong(); }catch(e){} try{ window.renderList(); }catch(e){} try{ if(window.KM&&window.KM.xem()==='home') window.KM.ve(); }catch(e){} }
 function ma(){ return 'v'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36); }
 function moi(){ clearTimeout(hoan); hoan=setTimeout(chayMoi,350); }
-async function chayMoi(){ nap(); if(!H.uid()) return; var L=ds().filter(co), can=L.filter(function(c){ return !tuoi(c); }), i, t0=CK; for(i=0;i<can.length;i+=4){ await Promise.all(can.slice(i,i+4).map(function(c){ return doc1(c); })); if(CK!==t0) return; } if(can.length||Object.keys(P).length) cat(); ds().filter(co).forEach(don); if(can.length) veNgoai(); chuyenCu(); veLai(); }
+async function chayMoi(){ nap(); if(!H.uid()) return; var L=ds().filter(co), can=L.filter(function(c){ return !tuoi(c); }), i, t0=CK; for(i=0;i<can.length;i+=4){ await Promise.all(can.slice(i,i+4).map(function(c){ return doc1(c); })); if(CK!==t0) return; } if(can.length||Object.keys(P).length) cat(); ds().filter(co).forEach(don); if(can.length) veNgoai(); chuyenCu(); veLai(); chuaLink(); }
+/* [SN145] bản SN143, SN144 không chép được link của khách trả góp ⇒ chép lại một lần cho từng khách, khỏi phải gửi link mới */
+var LINK=0;
+async function chuaLink(){ var k='vay_lk145_'+H.uid(), xong, L, i, ok; if(LINK||!H.chu()||navigator.onLine===false) return; try{ xong=JSON.parse(localStorage.getItem(k)||'{}')||{}; }catch(e){ xong={}; }
+  L=ds().filter(function(c){ return c.shareToken&&!xong[c.id]&&(co(c)||(Array.isArray(c.vayCu)&&c.vayCu.length)); }); if(!L.length) return; LINK=1;
+  try{ for(i=0;i<L.length;i++){ ok=await H.linkLai(L[i].id); if(ok!==false){ xong[L[i].id]=1; try{ localStorage.setItem(k,JSON.stringify(xong)); }catch(e){} } } }catch(e){} LINK=0; }
 /* đợt trả góp lập ở bản trước (nằm trong hen) ⇒ chuyển sang sổ mới, một lần */
 function chuyenCu(){ if(!H.chu()||navigator.onLine===false||DANG) return; ds().forEach(function(c){ var h=c.hen, k=h&&h.ke, g, n, o, v, key; if(!k||co(c)||!(so(h.tg)>0)||!(so(h.t)>0)||no(c)<=0) return; key='cu|'+c.id+'|'+h.tao; if(XONG[key]) return; XONG[key]=1; g=Math.max(1,lt0(h.tg)-lt0(k.l)); n=Math.max(1,Math.ceil(lt0(h.tg)/lt0(h.t)-1e-9)); v={g:g,g0:lt0(k.g)||g,n:n,n0:lt0(k.n)||n,m:KY[h.m]?h.m:'thang',kieu:'so',ls:lt0(h.tg)-g,L:lt0(k.l),d:so(h.d),f:k.f==null?1:so(k.f),tao:so(h.tao),moc:so(h.tao),nn:h.nn||''}; if(k.lx) v.lx=k.lx; if(h.g) v.gc=h.g; if(so(h.khat)) v.khat=so(h.khat); o={_t:so(h.tao)-1}; o[ma()]=v; H.vayGhi(c.id,{vay:o,boHen:1}).then(function(){ moi(); }).catch(function(){ setTimeout(function(){ delete XONG[key]; },3e5); }); }); }
 
@@ -57872,7 +57889,11 @@ function veVay(){
   return h+'<div class="hai"><button type="button" class="nut" data-vay="khach" data-id="'+esc(y.c.id)+'">👤 Mọi khoản của khách</button><button type="button" class="nut" data-vay="so">Xem tất cả</button></div>';
 }
 /* bảng từng kỳ: R = dòng(), xem thử thì không có p */
-function bangHtml(R,g){ var con=g, k=0; return '<div style="overflow-x:auto"><table><tr><th>Kỳ</th><th>Gốc</th><th>Lãi</th><th>Phải góp</th><th>Gốc còn</th></tr>'+R.map(function(x){ con-=x.g; var toi=!x.x&&!k&&x.p!=null; if(toi) k=1; var tre=!x.x&&x.p!=null&&cach(x.d)<0; return '<tr class="'+(x.x?'x':tre?'tre':'')+(toi?' toi':'')+'"><td>'+(x.x?'✅ ':'')+(x.i?x.i:'Trễ')+'<small>'+ngayNgan(x.d)+'</small></td><td>'+chuSo(x.g)+'</td><td>'+chuSo(x.l)+'</td><td>'+chuSo(x.g+x.l)+(x.p&&!x.x?'<small>đã đưa '+chuSo(x.p)+'</small>':'')+'</td><td>'+chuSo(con)+'</td></tr>'; }).join('')+'<tr><td><b>Cộng</b></td><td><b>'+chuSo(R.reduce(function(s,x){ return s+x.g; },0))+'</b></td><td><b>'+chuSo(R.reduce(function(s,x){ return s+x.l; },0))+'</b></td><td><b>'+chuSo(R.reduce(function(s,x){ return s+x.g+x.l; },0))+'</b></td><td></td></tr></table></div>'; }
+/* [SN145] không kẻ bảng 5 cột nữa: màn điện thoại hẹp, chữ to là cột cuối bị che, dòng Cộng dính số */
+function bangHtml(R,g){ var con=g, k=0, G=0, L=0, n=0; R.forEach(function(x){ G+=x.g; L+=x.l; if(x.i) n++; });
+  return '<div class="kyb">'+R.map(function(x){ con-=x.g; var toi=!x.x&&!k&&x.p!=null; if(toi) k=1; var tre=!x.x&&x.p!=null&&cach(x.d)<0;
+    return '<div class="kyl'+(x.x?' x':tre?' tre':'')+(toi?' toi':'')+'"><div class="a"><span>'+(x.x?'✅ ':'')+(x.i?'Kỳ '+x.i:'Lãi trễ hẹn')+'<small>'+ngay(x.d)+'</small></span><b>'+tien(x.g+x.l)+'</b></div><div class="c">'+(L>0?'<span>Gốc '+chuSo(x.g)+'</span><span>Lãi '+chuSo(x.l)+'</span>':'')+'<span>'+(Math.round(con)>0?(L>0?'Gốc còn ':'Còn lại ')+chuSo(con):'Hết nợ gốc')+'</span>'+(x.p&&!x.x?'<span>Đã đưa '+chuSo(x.p)+'</span>':'')+'</div></div>'; }).join('')+'</div>'
+    +'<div class="kyc"><div class="t">Cộng '+(n>1?'cả '+n+' kỳ':'lại')+'</div>'+(L>0?'<div class="d"><span>Tiền gốc</span><b>'+tien(G)+'</b></div><div class="d"><span>Tiền lãi</span><b>'+tien(L)+'</b></div>':'')+'<div class="d to"><span>Khách phải góp</span><b>'+tien(G+L)+'</b></div></div>'; }
 function veLich(){ var y=layZ(); if(!y) return veKhach(); return '<h3>📋 '+esc(y.c.name)+', '+esc(ten(y.v))+'</h3><div class="ng to">'+hoa(chuKieu(y.v))+(so(y.v.cl)?'. Đã tính lại lịch '+so(y.v.cl)+' lần, bảng này tính từ ngày '+ngay(y.v.moc||y.v.tao):'')+'</div>'+bangHtml(y.z.R,lt0(y.v.g))+'<button type="button" class="nut dam" data-vay="guilich">📤 Gửi khách qua Zalo</button><button type="button" class="nut" data-vay="inlich">🖨 In ra giấy</button>'+nutLui(); }
 /* ── đã góp: mỗi lần khách đưa tiền, bao nhiêu gốc bao nhiêu lãi */
 function dsGop(y){ return (y.v.nk||[]).concat(y.z.nk).slice().sort(function(a,b){ return b.t-a.t; }); }
@@ -57999,7 +58020,7 @@ D.addEventListener('click',function(e){
   else if(CAN.indexOf(a)>=0) canMoi(a);
 });
 /* ───────── CHO LINK CỦA KHÁCH, LỜI NHẮC, TRANG KHÁCH ───────── */
-async function link(id){ var c=kh(id), B, L=[]; if(!c||!co(c)) return null; await doc1(c,1); c=kh(id)||c; B=phanBo(c); B.V.forEach(function(v){ var z=B.K[v.id], r=tomVay(z), i=0; if(r.xong) return; while(i<z.R.length&&z.R[i].x) i++; L.push({ten:ten(v),g:lt0(v.g0||v.g),con:r.con,da:r.da,n:r.n,d:r.d,thu:r.thu,tre:r.tre,R:z.R.slice(Math.max(0,i-3),Math.max(0,i-3)+60).map(function(x){ return [x.i,x.d,x.g+x.l,x.p]; })}); }); return L.length?{v:L,ngoai:B.ngoai}:null; }
+async function link(id){ var c=kh(id), B, L=[]; if(!c||!co(c)) return null; await doc1(c,1); c=kh(id)||c; B=phanBo(c); B.V.forEach(function(v){ var z=B.K[v.id], r=tomVay(z), i=0; if(r.xong) return; while(i<z.R.length&&z.R[i].x) i++; L.push({ten:ten(v),g:lt0(v.g0||v.g),con:r.con,da:r.da,n:r.n,d:r.d,thu:r.thu,tre:r.tre,R:z.R.slice(Math.max(0,i-3),Math.max(0,i-3)+60).map(function(x){ return [x.i||0,x.d,x.g+x.l,x.p||0].join('|'); })}); }); return L.length?{v:L,ngoai:B.ngoai}:null; }
 function dongChu(c){ var r=tom(c); if(!r||r.xong) return '📋 Đang trả góp'; return (r.tre?'🔴 <b>Trễ góp '+r.tre+' ngày</b>, phải thu <b>':'📋 <b>'+(r.so>1?r.so+' khoản trả góp':'Trả góp')+'</b>, '+chuNgay(r.d)+' thu <b>')+tien(r.con)+'</b>'; }
 function cauNhac(c){ var r=tom(c); if(!r||r.xong) return ''; return '. Tiền góp '+(r.tre?'tới nay còn thiếu ':'kỳ '+chuNgay(r.d)+' là ')+tien(r.con); }
 window.SKVAY={quen:function(id){ if(P[id]) P[id].t=0; moi(); },mo:mo,moi:moi,co:co,tom:tom,the:the,link:link,dong:dongChu,cau:cauNhac,laiThang:laiThang,uyTin:chuUyTin,du:function(){ return ds().filter(co).every(tuoi); },_s:function(){ return S; },_th:{bang:bang,dong:dong,phanBo:phanBo,tomVay:tomVay,chot:chot,laiTre:laiTre,laiThat:laiThat,laiMax:laiMax,ptMax:ptMax,soKy:soKy,cong:cong,kyDau:kyDau,chotMoc:chotMoc,tatCa:tatCa,doc1:doc1,vtMax:vtMax}};
