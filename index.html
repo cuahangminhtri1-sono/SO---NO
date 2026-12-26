@@ -387,8 +387,8 @@
     <input type="email" id="email-input" placeholder="Email" autocomplete="email">
     <input type="password" id="pass-input" placeholder="Mật khẩu" autocomplete="current-password">
     <div id="dn1" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-6px 0 10px"><label style="display:flex;align-items:center;gap:8px;font-size:.92em;color:#3c4a44;cursor:pointer;min-height:40px"><input type="checkbox" style="width:20px;height:20px;margin:0;padding:0;flex:none" onchange="document.getElementById('pass-input').type=this.checked?'text':'password'">Hiện mật khẩu</label><span onclick="doForgot()" style="color:var(--primary);font-size:0.85em;cursor:pointer;text-decoration:underline">Quên mật khẩu?</span></div>
-    <button class="btn-primary" onclick="doLogin()">Đăng nhập</button>
-    <button onclick="doRegister()" style="width:100%;padding:13px;margin-top:10px;background:#fff;color:var(--primary);border:1.5px solid var(--primary);border-radius:8px;font-size:1em;font-weight:600;cursor:pointer;">Đăng ký tài khoản mới</button>
+    <button class="btn-primary" id="dn-vao" onclick="doLogin()">Đăng nhập</button>
+    <button id="dn-moi" onclick="doRegister()" style="width:100%;padding:13px;margin-top:10px;background:#fff;color:var(--primary);border:1.5px solid var(--primary);border-radius:8px;font-size:1em;font-weight:600;cursor:pointer;">Đăng ký tài khoản mới<small>Dùng thử miễn phí 14 ngày</small></button>
     <div id="auth-error"></div>
     <div id="auth-hint" style="font-size:0.8em;color:#888;margin-top:10px;line-height:1.5;">Khách mới: nhập email + mật khẩu rồi bấm <b>"Đăng ký tài khoản mới"</b> để được <b>DÙNG THỬ MIỄN PHÍ 14 NGÀY</b> ngay.</div>
   </div>
@@ -767,7 +767,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-26-SN154"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-27-SN155"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -1761,26 +1761,39 @@ window.doLogout=async()=>{if(!confirm('🔒 Bạn có chắc muốn đăng xuấ
 window.snTheApp=async()=>{const u=auth.currentUser;return u?String(await u.getIdToken()||''):'';};   /* [HT2] */
 window.snPhienDangNhapMs=async()=>{try{const u=auth.currentUser;if(!u)return 0;const r=await u.getIdTokenResult();const t=Date.parse((r&&r.authTime)||'');return isNaN(t)?0:t;}catch(e){return 0;}};
 window.snDangXuatNgay=async()=>{try{if(unsub)unsub();}catch(e){}await signOut(auth);};
+window.snTaoLuc=()=>{try{return Date.parse(auth.currentUser.metadata.creationTime)||0;}catch(e){return 0;}};   /* [KM2] tài khoản tạo lúc nào */
+const SN_EMAIL_MAU=' Email có dạng tenban@gmail.com.'+(/iPhone|iPad|iPod/.test(navigator.userAgent||'')?' Quên email của mình thì mở Cài đặt của máy, chạm vào tên mình ở trên cùng là thấy.':/Android/.test(navigator.userAgent||'')?' Quên email của mình thì mở CH Play, chạm hình tròn ở góc trên là thấy.':'');
+let _dkBan=false;
 window.doRegister=async()=>{
-  const email=document.getElementById('email-input').value.trim();
+  if(_dkBan)return;
+  const email=document.getElementById('email-input').value.trim().replace(/\s+/g,'');
   const pass=document.getElementById('pass-input').value;
   const err=document.getElementById('auth-error');
   err.style.color='';err.textContent='';
-  if(!email||!pass){err.textContent='Nhập email và mật khẩu để đăng ký.';return;}
-  if(pass.length<6){err.textContent='Mật khẩu cần ít nhất 6 ký tự.';return;}
+  if(!email||!pass){err.textContent=(!email&&!pass)?'Gõ email và mật khẩu vào 2 ô trên rồi bấm Đăng ký.':(!email?'Chưa gõ email.'+SN_EMAIL_MAU:'Chưa có mật khẩu. Bạn tự đặt, từ 6 chữ hay số trở lên.');return;}
+  if(!/^[^@]+@[^@]+\.[^@.]+$/.test(email)){err.textContent=(/^[\d+.\-]+$/.test(email)?'Ô này cần email, không phải số điện thoại.':'Email gõ chưa đúng.')+SN_EMAIL_MAU;return;}
+  if(pass.length<6){err.textContent='Mật khẩu ngắn quá, cần từ 6 chữ hay số trở lên.';return;}
+  if(navigator.onLine===false){err.textContent='Máy đang mất mạng. Bật mạng rồi bấm Đăng ký lại.';return;}
+  const _nut=document.getElementById('dn-moi'),_nv=document.getElementById('dn-vao'),_chu=_nut?_nut.innerHTML:'';
+  _dkBan=true;if(_nut){_nut.disabled=true;_nut.textContent='Đang tạo tài khoản, chờ chút…';}if(_nv)_nv.disabled=true;
   try{
     const cred=await createUserWithEmailAndPassword(auth,email,pass);
     try{await setDoc(doc(db,'signups',cred.user.uid),{email:email,app:'sono',createdAt:serverTimestamp(),dev:snMaMay()},{merge:true});}catch(e){}
     // Đăng ký xong sẽ tự đăng nhập -> hiện màn hình "chờ kích hoạt"
   }catch(e){
-    let m='Đăng ký không thành công.';
-    if(e.code==='auth/email-already-in-use')m='Email này đã có tài khoản. Hãy bấm "Đăng nhập".';
-    else if(e.code==='auth/invalid-email')m='Email không hợp lệ.';
-    else if(e.code==='auth/weak-password')m='Mật khẩu quá yếu (cần ít nhất 6 ký tự).';
+    const _c=(e&&e.code)||'';let m='Chưa đăng ký được. Bấm Đăng ký thử lại lần nữa, vẫn không được thì gọi 0977 82 3979.';
+    if(_c==='auth/email-already-in-use'){
+      let vao=false;try{await signInWithEmailAndPassword(auth,email,pass);vao=true;}catch(x){if(x&&x.code==='auth/multi-factor-auth-required')m='Email này đã có tài khoản. Hãy bấm "Đăng nhập".';else m='Email này đã có tài khoản rồi, mà mật khẩu chưa đúng. Gõ lại mật khẩu rồi bấm "Đăng nhập", quên thì bấm "Quên mật khẩu?".';}
+      if(vao)m='';
+    }
+    else if(/network/.test(_c))m='Mạng đang yếu hay bị mất. Coi lại mạng rồi bấm Đăng ký lại.';
+    else if(/too-many/.test(_c))m='Bấm nhiều lần quá. Đợi vài phút rồi thử lại.';
+    else if(_c==='auth/invalid-email')m='Email gõ chưa đúng.'+SN_EMAIL_MAU;
+    else if(_c==='auth/weak-password')m='Mật khẩu dễ đoán quá. Đặt dài hơn, từ 6 chữ hay số trở lên.';
     err.textContent=m;
-  }
+  }finally{_dkBan=false;if(_nut){_nut.disabled=false;_nut.innerHTML=_chu;}if(_nv)_nv.disabled=false;}
 };
-document.getElementById('pass-input').addEventListener('keydown',e=>{if(e.key==='Enter')window.doLogin();});
+document.getElementById('pass-input').addEventListener('keydown',e=>{if(e.key==='Enter')(document.querySelector('.auth-box.moi')?window.doRegister:window.doLogin)();});   /* [KM2] */
 
 const ADMIN_EMAIL='cuahangminhtri1@gmail.com';
 function isAdmin(){return auth.currentUser && (auth.currentUser.email||'').toLowerCase()===ADMIN_EMAIL;}
@@ -2737,13 +2750,14 @@ async function loadReminderSettings(){
   loadRemLocal();
   try{const s=await getDoc(doc(db,'users',UID,'meta','reminderSettings'));
     if(s.exists()){const d=s.data();REM={enabled:!!d.enabled,everyDays:d.everyDays||7};try{localStorage.setItem(REM_KEY,JSON.stringify(REM));}catch(e){}}
+    else if(!LA_NV&&!localStorage.getItem(REM_KEY)&&window.snTaoLuc()>Date.UTC(2026,11,26,17))REM={enabled:true,everyDays:15};   /* [KM2] tài khoản mới: bật sẵn, chưa ghi gì lên máy chủ tới khi chủ tự đổi */
   }catch(e){}
 }
 function dueList(){
   if(!REM.enabled)return [];
   const everyMs=(REM.everyDays||7)*86400000;
   const now=Date.now();
-  return customers.filter(c=>(c.debt||0)>0 && !c.noRemind && (now-lrMillis(c.lastRemindedAt))>=everyMs && !(window.SKHEN&&window.SKHEN.khoan(c)));   /* [HN1] đã hẹn ngày tới thì khoan nhắc */
+  return customers.filter(c=>(c.debt||0)>0 && !c.noRemind && (now-(lrMillis(c.lastRemindedAt)||(c.createdAt===null?now:lrMillis(c.createdAt))))>=everyMs && !(window.SKHEN&&window.SKHEN.khoan(c)));   /* [HN1] đã hẹn ngày tới thì khoan nhắc */
 }
 function computeReminders(){
   try{if(window.SKHEN)window.SKHEN.moi();if(window.SKVAY)window.SKVAY.moi();}catch(e){}   /* [HN1] danh sách khách vừa đổi ⇒ tính lại ai tới hẹn, ai trả đủ */
@@ -2851,11 +2865,13 @@ window.saveSettings=async()=>{
   if(!bankBin||!account||!accName){alert('Vui lòng điền đầy đủ!');return;}
   setDoc(doc(db,'users',UID,'meta','shopSettings'),{bankBin,bankName,account,accName},{merge:true}).catch(function(e){alert('Lỗi lưu cài đặt: '+(e.message||e));});
   markDirty();
+  try{skShopBank={bin:bankBin,account:account,accName:accName,bankName:bankName};}catch(e){}   /* [KM2] mã QR ở màn Bán ăn liền số tài khoản vừa ghi */
   closeModal('modal-settings');
   alert('✅ Đã lưu cài đặt ngân hàng!');
 };
 
 // ── CUSTOMERS ──
+window.snCoTK=()=>{try{return !!(skShopBank&&skShopBank.account);}catch(e){return false;}};   /* [KM2] */
 let _custErrN=0;
 function loadCustomers(){
   skLoadBank();   /* [HD1] cần tên tiệm cho tin nhắc nợ, dù chưa mở Bán hàng */
@@ -3021,7 +3037,7 @@ function hideDailyBanner(){const b=document.getElementById('daily-banner');if(b)
 function updateBanner(){
   const b=document.getElementById('daily-banner');if(!b)return;
   const n=getUnsaved();
-  if(autoEnabled()&&!_bannerDismissed&&n>0&&customers.length){
+  if(autoEnabled()&&!_bannerDismissed&&n>0&&customers.length&&!(window.snTaoLuc()>0&&Date.now()-window.snTaoLuc()<3*864e5)){   /* [KM2] 3 ngày đầu chưa nhắc sao lưu, sổ đã nằm trên máy chủ */
     const s=document.getElementById('daily-bmsg');if(s)s.textContent='📝 '+n+' thay đổi chưa sao lưu';
     b.classList.add('show');
   }else b.classList.remove('show');
@@ -6292,7 +6308,7 @@ function skRenderGrid(){
   if(cat===SK_NHOM_HAY?!hay.length:(cat===SK_NHOM_KHAC?(!nKhac||!cats.length):(cat&&!cnt[cat])))cat='';   /* nhóm đã nhớ nay không còn ⇒ về Tất cả */
   skRenderSellCats(cats,cnt,nKhac,hay.length,cat);
   box.classList.remove('sk-grouped');
-  if(!skProducts.length){box.innerHTML='<div class="sk-empty">Chưa có sản phẩm. Vào tab <b>Nhập hàng</b> hoặc <b>Kho</b> để thêm.</div>';return;}
+  if(!skProducts.length){box.innerHTML=skRoleCan('invedit')?'<div class="sk-empty moi-t">Chưa có món nào để bán.<button type="button" class="moi-n chinh" data-act="prod-new">➕ Thêm món đầu tiên</button><button type="button" class="moi-n" data-nk="bat">📋 Thêm nhiều hàng một lượt</button></div>':'<div class="sk-empty">Chưa có sản phẩm. Vào tab <b>Nhập hàng</b> hoặc <b>Kho</b> để thêm.</div>';return;}   /* [KM2] */
   if(toks.length){   /* đang gõ tìm ⇒ tìm trong TẤT CẢ nhóm, giống nhất đứng đầu */
     const list=[];skProducts.forEach(function(p){const sc=skSellScore(p,toks);if(sc)list.push([sc,p]);});
     if(!list.length){box.innerHTML='<div class="sk-empty">Không tìm thấy.<br><span style="font-size:13px">Thử gõ ít chữ hơn, hoặc gõ không dấu — VD <b>hao hao</b>, <b>coca</b>.</span></div>';return;}
@@ -18729,7 +18745,7 @@ a:`<b class="snai-h">🆕 Đăng ký tài khoản</b>
 <li>Nhìn xuống dưới, có 2 nút. Bạn phải bấm đúng nút <b>"Đăng ký tài khoản mới"</b>.</li>
 <li><b>Chờ vài giây.</b> App sẽ tự mở thẳng vào bên trong.</li>
 </ol>
-<div class="snai-ok">✅ <b>Biết là làm đúng khi:</b> app không còn hỏi email/mật khẩu nữa mà hiện thẳng ra màn hình <b>📒 SỔ NỢ</b> trống. Từ giây phút này bạn được <b>DÙNG THỬ MIỄN PHÍ</b>, đầy đủ mọi tính năng, không thiếu gì cả.</div>
+<div class="snai-ok">✅ <b>Biết là làm đúng khi:</b> app không còn hỏi email/mật khẩu nữa mà hiện thẳng ra <b>Trang chủ</b>, có phần <b>3 việc đầu tiên</b> để làm thử. Từ giây phút này bạn được <b>DÙNG THỬ MIỄN PHÍ</b>, đầy đủ mọi tính năng, không thiếu gì cả.</div>
 <div class="snai-warn">⚠️ <b>ĐỪNG bấm nhầm nút "Đăng nhập"</b> ở lần đầu. Nút Đăng nhập dành cho người ĐÃ có tài khoản rồi. Bấm nhầm nó sẽ báo lỗi không tìm thấy tài khoản.</div>
 <div class="snai-tip">📝 <b>Việc quan trọng nhất phải làm ngay bây giờ:</b> lấy giấy bút ghi lại <b>email</b> và <b>mật khẩu</b> vừa tạo, cất vào chỗ chỉ mình bạn biết. Hoặc nhắn cho chính mình qua Zalo. Đây là <b>chìa khóa duy nhất</b> mở dữ liệu của bạn — mất là không ai lấy lại giùm được.</div>`},
 
@@ -23496,6 +23512,7 @@ a:`<b class="snai-h">🛒 Bảng "Vào Bán hàng — chọn ngành nghề"</b>
 </ul>
 <b>🏷️ Dưới tên mỗi ngành có một NHÃN nhỏ. Đọc nhãn là biết ngay tình trạng gói:</b>
 <ul>
+<li><b>👉 CHẠM VÀO ĐÂY ĐỂ BÁN</b> — bạn chưa chọn ngành lần nào, chưa chắc thì chạm vào đây.</li>
 <li><b>✓ ĐANG DÙNG</b> — đây là ngành của cửa hàng bạn đang mở. Có thể kèm <i>"còn … ngày"</i> hoặc <i>"không thời hạn"</i>.</li>
 <li><b>✅ ĐÃ MUA · còn … ngày</b> — đã mua gói ngành này, còn hạn. Chạm là vào dùng.</li>
 <li><b>🎁 DÙNG THỬ MIỄN PHÍ … NGÀY</b> — chưa dùng thử lần nào. <b>Chạm vào là app tự mở dùng thử</b>, báo <i>"🎁 Đã mở dùng thử … ngày"</i>.</li>
@@ -25572,8 +25589,8 @@ KTG['auth']={n:'Màn đăng nhập',rest:false,kb:'Đăng nhập vào app',done:
   if(ktEmpty(em)) return KS(em,'Gõ '+ktB('email')+' của bạn vào ô này.',bao+'Email là địa chỉ thư, VD <i>tenban@gmail.com</i>.','type',{loi:loi});
   if(ktEmpty(pw)) return KS(pw,'Gõ '+ktB('mật khẩu')+' vào ô này.',bao+'Quên mật khẩu thì bấm chữ <b>Quên mật khẩu?</b> ngay dưới — app gửi thư đặt lại vào email.','type',{loi:loi});
   var ch=[];
-  ktPush(ch,ktCh('🔑 Tôi ĐÃ CÓ tài khoản — đăng nhập',ktv('#auth-screen .btn-primary'),'Bấm nút xanh <b>Đăng nhập</b>.'));
-  ktPush(ch,ktCh('🆕 Tôi dùng LẦN ĐẦU — đăng ký mới (dùng thử miễn phí)',ktv('#auth-screen [onclick="doRegister()"]'),'Bấm nút trắng <b>Đăng ký tài khoản mới</b>. Mật khẩu cần ít nhất 6 ký tự.'));
+  ktPush(ch,ktCh('🔑 Tôi ĐÃ CÓ tài khoản — đăng nhập',ktv('#dn-vao'),'Bấm nút <b>Đăng nhập</b>.'));
+  ktPush(ch,ktCh('🆕 Tôi dùng LẦN ĐẦU — đăng ký mới (dùng thử miễn phí)',ktv('#auth-screen [onclick="doRegister()"]'),'Bấm nút <b>Đăng ký tài khoản mới</b>. Mật khẩu cần ít nhất 6 ký tự.'));
   ktPush(ch,ktCh('❓ Quên mật khẩu',ktv('#auth-screen [onclick="doForgot()"]'),'Bấm chữ <b>Quên mật khẩu?</b> — app gửi thư đặt lại mật khẩu vào email đang gõ.'));
   var t=/Sai email hoặc mật khẩu/.test(er)?'Sai email hoặc mật khẩu — xem lại từng chữ (chữ hoa/thường, dấu chấm), rồi chọn:':(/đã có tài khoản/.test(er)?'Email này ĐÃ có tài khoản — bấm Đăng nhập:':'Đã gõ đủ email + mật khẩu. Giờ chọn:');
   return KS(null,t,bao?bao:'','pick',{ch:ch,loi:loi});
@@ -25594,7 +25611,7 @@ KTG['pos:sell']={n:'🛒 Bán hàng — tab Bán',rest:true,kb:'Bán hàng cơ b
   if(on) return KS(cb,'Giỏ đang có '+ktB(kttx(ktq('#sk-cartbar-count'))+' món')+' — tổng '+ktB(kttx(ktq('#sk-cartbar-total')))+'. Bấm thanh xanh '+ktB('Xem giỏ')+' để thu tiền.','Khách trả tiền mặt thì bấm luôn nút vàng <b>Tiền mặt</b> bên cạnh. Khách mua thêm thì chạm tiếp vào món trước.','click');
   var s=ktq('#sk-search'),t0=ktv('#sk-grid .sk-tile'),tiles=t0?[t0]:[];
   if(!tiles.length&&ktVal(s)) return ktKhongThay(s,'món');
-  if(!tiles.length) return KS(ktv('#pos-screen .sk-tab[data-v="kho"]'),'Chưa có sản phẩm nào để bán.','Bấm <b>Kho</b> → <b>➕ Thêm hàng</b> để thêm hàng trước.','click');
+  if(!tiles.length) return KS(ktv('#sk-grid [data-act="prod-new"]')||ktv('#pos-screen .sk-tab[data-v="kho"]'),'Chưa có sản phẩm nào để bán.','Bấm <b>➕ Thêm món đầu tiên</b> (hay vào <b>Kho</b> → <b>➕ Thêm hàng</b>) để thêm hàng trước.','click');
   var ch=ktPush([],ktCh('🛒 Bán ngay — chạm vào món khách mua',ktv('#sk-grid .sk-tile:not([disabled])'),'Chạm vào <b>món khách mua</b> — khoanh vàng là món đầu, chạm món khác cũng được. <b>Chạm 2 lần = 2 cái.</b> Không thấy món thì gõ tên vào ô 🔍 tìm ở trên.','#sk-grid .sk-tile'));
   ch=ch.concat(ktTours(['ban-hang','giu-don','tra-hang','quy-ca']));
   ktPush(ch,ktCh('📷 Quét mã vạch để bán',ktv('#sk-v-sell [data-act="scan-sell"]'),'Bấm <b>📷 Quét</b> rồi đưa mã vạch vào khung. Lần đầu máy hỏi quyền camera thì bấm <b>Cho phép</b>.'));
@@ -25888,7 +25905,7 @@ KTG['scan']={n:'Màn quét mã vạch',kb:'Quét mã vạch để bán',st:funct
 }};
 KTG['nga']={n:'Bảng chọn ngành nghề',kb:'Bảng chọn ngành khi vào Bán hàng — đọc các nhãn trên từng ngành',done:'Đã vào màn Bán hàng. Chạm vào món khách mua để bắt đầu bán.',st:function(L){
   var on=ktv('#nga-sheet .nga-i.on'),base=ktv('#nga-sheet .nga-i[data-k=""]');
-  return KS(on||base,'Chạm chọn '+ktB('ngành nghề')+' của cửa hàng. Không chắc thì chọn '+ktB(on?'ô ĐANG DÙNG':'Bán hàng đa năng')+'.','Mỗi ngành là một gói riêng. Bán tạp hoá, vật tư… cứ chọn <b>Bán hàng đa năng</b>.','click',{any:'#nga-sheet .nga-i'});
+  return KS(on||base,'Chạm chọn '+ktB('ngành nghề')+' của cửa hàng. Không chắc thì chọn '+ktB(on&&/ĐANG DÙNG/.test(on.textContent)?'ô ĐANG DÙNG':'Bán hàng đa năng')+'.','Mỗi ngành là một gói riêng. Bán tạp hoá, vật tư… cứ chọn <b>Bán hàng đa năng</b>.','click',{any:'#nga-sheet .nga-i'});
 }};
 KTG['tnk']={n:'Hộp 💬 Tin nhắn khách',kb:'Trả lời tin nhắn của khách (gõ chữ hoặc bấm câu mẫu)',st:function(L){
   var ta=ktv('#tnk-k .tnk-cuoc.on .tnk-ta'),row=ktv('#tnk-k .tnk-row');
@@ -27942,7 +27959,7 @@ try{
     +'<li>Có thể <b>không quét được mã vạch</b> (camera bị chặn); máy Android còn không chọn được danh bạ, không bấm Chia sẻ được.</li>'
     +'<li>Không cài được app vào màn hình chính.</li></ul>'
     +'<b>🪜 Cách xử lý — làm ngay từng bước:</b><ol>'
-    +'<li>Tìm <b>khung nhắc màu vàng</b>: ở màn Đăng nhập nằm ngay trên ô Email; đang trong app thì ở đầu màn Sổ Nợ. Bấm nút <b>📋 Sao chép link</b> → app báo <b>✅ Đã sao chép link</b>.</li>'
+    +'<li>Tìm <b>khung nhắc màu vàng</b>: ở màn Đăng nhập nằm bên dưới nút Đăng ký; đang trong app thì ở đầu màn Sổ Nợ. Có nút <b>Mở bằng Chrome</b> thì bấm nút đó là xong. Không có thì bấm nút <b>📋 Sao chép link</b> → app báo <b>✅ Đã sao chép link</b>.</li>'
     +'<li>Thoát Zalo/Facebook ra.</li>'
     +'<li>Mở trình duyệt <b>thật</b> của máy: <b>Chrome</b> nếu là Android · <b>Safari</b> nếu là iPhone.</li>'
     +'<li>Bấm vào <b>ô địa chỉ</b> ở trên cùng → <b>bấm giữ</b> khoảng 1 giây → bấm <b>Dán</b> → bấm <b>Đi</b> (hoặc Enter) trên bàn phím.</li>'
@@ -30755,6 +30772,26 @@ try{
     if((x=ktv('[data-h2="xem"]',e))) return KS(x,'Bấm '+ktB('Coi kết quả')+'.','SePay trả lời xong là đơn chuyển qua đã xuất.','click');
     return g(L); }; })();
 }catch(e){ try{ console.warn('[TN1] trợ lý',e); }catch(x){} }
+/* ═════════════ 6a25) [KM2] CẬP NHẬT TRỢ LÝ — KHÁCH MỚI: 3 việc đầu tiên · đăng ký · thêm món gọn (SN155) ═════════════ */
+try{
+  (function(){
+    function them(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); }
+    function sua(t,f){ var x=byTitle(t); if(!x){ try{ console.warn('[KM2] không thấy bài',t); }catch(z){} return; } var a=f(x.a); if(a&&a!==x.a){ x.a=a; x._a=nrm(strip(a)); } }
+    them({c:'bd',t:'Mới dùng app, bắt đầu từ đâu? (3 việc đầu tiên)',
+      k:'moi dung app bat dau tu dau lam gi truoc 3 viec dau tien ba viec dau tien nguoi moi khach moi moi dang ky xong lam gi tap dung lam quen',
+      a:'<b class="snai-h">👋 Mới dùng thì làm 3 việc này trước</b>Đăng ký xong, Trang chủ có sẵn phần <b>3 việc đầu tiên</b>. Bấm <b>Làm</b> ở từng việc:<ol>'
+       +'<li><b>Ghi món nợ đầu tiên:</b> gõ tên khách, bấm Lưu, app mở luôn ô ghi số tiền.</li>'
+       +'<li><b>Bán đơn đầu tiên:</b> chưa chắc bán ngành gì thì chọn <b>Bán hàng đa năng</b>, bấm <b>➕ Thêm món đầu tiên</b>, ghi tên món với giá bán, rồi chạm vào món đó để bán.</li>'
+       +'<li><b>Ghi số tài khoản ngân hàng:</b> khách quét mã là ra đúng số tiền, khỏi gõ.</li></ol>'
+       +'<div class="snai-ok">✅ Làm xong việc nào app đánh dấu việc đó. Xong cả 3 thì phần này tự mất.</div>'
+       +'<div class="snai-tip">Không muốn thấy nữa thì bấm <b>Thôi, không cần nhắc nữa</b>. Có sẵn khách, có sẵn hàng trong tệp Excel hay KiotViet thì lấy qua một lượt, khỏi gõ lại.</div>'});
+    sua('Đăng ký tài khoản mới — dùng thử miễn phí',function(a){ return a+'<div class="snai-tip">📧 <b>Không nhớ email của mình?</b> Máy Android: mở <b>CH Play</b>, chạm hình tròn ở góc trên bên phải là thấy. iPhone: mở <b>Cài đặt</b> của máy, chạm vào tên mình ở trên cùng. Ô đó cần email, không ghi số điện thoại.</div><div class="snai-tip">App báo email đã có tài khoản: bạn từng đăng ký rồi. Gõ đúng mật khẩu cũ rồi bấm <b>Đăng nhập</b>, quên thì bấm <b>Quên mật khẩu?</b>.</div>'; });
+    sua('Ghi khách mua hàng (ghi nợ)',function(a){ return a+'<div class="snai-tip">⚡ <b>Khách chưa có tên trong sổ:</b> ở Trang chủ bấm <b>Ghi nợ</b> → <b>+ Thêm</b>, gõ tên rồi bấm Lưu, app mở luôn ô ghi số tiền của khách đó.</div>'; });
+    sua('Thêm sản phẩm mới vào kho',function(a){ return a+'<div class="snai-tip">Tài khoản mới chỉ thấy mấy ô cần nhất. Muốn ghi ảnh, nhóm hàng, hạn dùng, thùng, lốc thì bấm <b>➕ Ghi thêm</b> ở cuối bảng.</div>'; });
+    sua('Bật nhắc nợ tự động',function(a){ return a+'<div class="snai-tip">Tài khoản mới đăng ký thì app <b>bật sẵn</b>, 15 ngày nhắc một lần. Khách vừa thêm vào sổ thì đủ số ngày đó app mới nhắc. App chỉ nhắc bạn, không tự nhắn cho khách.</div>'; });
+    sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Ghi nợ cho khách chưa có tên:</b> thêm tên xong là app mở luôn ô ghi số tiền.</div>'; });
+  })();
+}catch(e){ try{ console.warn('[KM2] trợ lý',e); }catch(x){} }
 /* ═════════════ 6a7) [TL1] TRỢ LÝ HIỂU CÂU HỎI THƯỜNG NGÀY ═════════════
    Cách tìm cũ cộng điểm theo từng chữ nên bài nào dài, nhiều từ khoá là hay thắng oan ("khách trả bớt nợ" ra bài Giao ca).
    Lớp này so câu hỏi với các CÁCH HỎI quen của từng bài, chữ hiếm nặng ký hơn chữ thường gặp; chỉ khi chắc hơn mới đổi bài đứng đầu. */
@@ -30776,6 +30813,8 @@ try{
   }
   /* cách hỏi quen của từng bài (khoá = đầu tên bài) */
   var H={
+  'Mới dùng app, bắt đầu từ đâu':'đăng ký xong rồi làm gì|mới đăng ký giờ làm gì|làm gì trước tiên|người mới bắt đầu từ đâu|3 việc đầu tiên là gì|tắt 3 việc đầu tiên|tập dùng app',
+  'Đăng ký tài khoản mới':'không nhớ email của mình|quên email thì đăng ký sao|chưa có email thì đăng ký sao|đăng ký báo email đã có tài khoản|đăng ký bằng số điện thoại được không|đăng ký không được',
   'Khuyến mãi: mua mấy tặng mấy':'mua 5 tặng 1 cài sao|đặt khuyến mãi|tạo khuyến mãi|giảm giá giờ vắng khách|giảm giá theo giờ|giảm giá cuối tuần|muốn giảm giá cả nhóm bia|mua 2 tặng 1|đơn lớn bớt tiền|tắt khuyến mãi|xả hàng giảm giá|giảm giá buổi chiều|giảm giá cà phê buổi chiều|giảm giá món buổi tối',
   'Phía khách: đặt hàng qua link':'khách đặt hàng qua link thế nào|khách bấm vào link rồi làm gì',
   'Khuyến mãi trên link bán online':'khách đặt online có được khuyến mãi không|đưa khuyến mãi lên link|link bán online có khuyến mãi không|đơn online có được giảm giá không|khách đặt ở nhà có được bớt không|khuyến mãi cho khách mua online|khách mua qua link có được giảm giá không|khách ở nhà đặt có được tặng không|khách ở nhà đặt có được mua 5 tặng 1 không|khách chuyển khoản trước có được khuyến mãi không|lúc đặt khách thấy là sao',
@@ -32716,7 +32755,7 @@ window.AIB={ sapHet:function(){ freshen(); return forecast().low; },   /* [DH1] 
   function openSheet(){ build(); preload(); loadAll(); msg=''; draw(); mask.classList.add('on'); }
   function close(){ if(mask) mask.classList.remove('on'); msg=''; }
   function tagOf(k,isCur){
-    if(k===''){ return isCur?'<span class="nga-tag ok">✓ ĐANG DÙNG</span>':''; }
+    if(k===''){ var _c=''; try{ _c=localStorage.getItem(brKey(uid()))||''; }catch(e){ _c='?'; } return isCur?'<span class="nga-tag ok">'+(_c?'✓ ĐANG DÙNG':'👉 CHẠM VÀO ĐÂY ĐỂ BÁN')+'</span>':''; }   /* [KM2] chưa chọn lần nào thì đừng ghi "đang dùng" */
     var i=licOf(k), gia=priceOf(k);
     if(i.admin) return '<span class="nga-tag ok">👑 ADMIN — mở sẵn</span>';
     if(i.ok&&i.forever) return '<span class="nga-tag '+(isCur?'ok':'paid')+'">'+(isCur?'✓ ĐANG DÙNG · ':'✅ ĐÃ MUA · ')+'không thời hạn</span>';
@@ -32740,7 +32779,7 @@ window.AIB={ sapHet:function(){ freshen(); return forecast().low; },   /* [DH1] 
     var c=cur(), i;
     var h='<div class="nga-grip"></div>'
         + '<div class="nga-hd"><b>🛒 Vào Bán hàng — chọn ngành nghề</b><button type="button" class="nga-x" data-nga="x">✕</button></div>'
-        + '<div class="nga-note">Mỗi gói ngành là <b>một gói thuê riêng, tính phí riêng theo tháng</b> (cộng thêm gói Bán hàng nền). Không chắc thì cứ chọn <b>Bán hàng đa năng</b> — đổi lại lúc nào cũng được.</div>';
+        + '<div class="nga-note">Chưa chắc thì chọn <b>Bán hàng đa năng</b>, đổi lại lúc nào cũng được. 4 ngành bên dưới có thêm phần riêng cho ngành đó: dùng thử trước, dùng tiếp thì <b>trả thêm tiền riêng mỗi tháng</b>.</div>';
     h+=card(BASE,c==='',false);
     for(i=0;i<MODS.length;i++){ var m=MODS[i]; h+=card(m,c===m.k&&licOf(m.k).ok,!licOf(m.k).ok); }
     h+='<div class="nga-foot">📒 <b>Sổ nợ dùng chung</b> cho mọi ngành — chọn ngành nào cũng không tách sổ.<br>🏪 Mỗi ngành được <b>1 cửa hàng chính miễn phí</b>; mở thêm cửa hàng cùng ngành thì vào Bán hàng bấm nút 🏪 góc trên bên phải.</div>';
@@ -51694,7 +51733,8 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
 .sn-zl-gon .sn-zl-t{font-size:14px;margin:0;padding-right:32px;color:var(--text,#1a1a2e)}
 .sn-zl-r{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:6px}
 .sn-zl-cp{display:inline-block;width:auto;border:0;border-radius:10px;padding:9px 14px;margin:8px 0 4px;background:var(--primary,#1a6b3c);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
-.sn-zl-r .sn-zl-cp{margin:0;padding:7px 12px;font-size:14px}
+.sn-zl-r .sn-zl-cp{margin:0;padding:7px 12px;font-size:14px;min-height:40px;box-sizing:border-box}
+.sn-zl-mo{text-decoration:none;display:inline-flex;align-items:center}
 .sn-zl-x{position:absolute;top:1px;right:1px;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--muted,#6b7280);font:inherit;font-size:17px;line-height:1;cursor:pointer}
 .sn-zl-ln{font:600 13px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:#fff;color:var(--text,#1a1a2e);border:1px dashed #d9a520;border-radius:8px;padding:6px 8px;margin:6px 0 2px;-webkit-user-select:all;user-select:all;cursor:text}
 .sn-zl ol{margin:6px 0 4px;padding-left:20px}
@@ -51743,6 +51783,8 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
   var B3='Chạm vào ô địa chỉ trên cùng → <b>Dán</b> → bấm <b>Đi</b>.';
   var IOS_NOTE='📱 iPhone muốn nhận thông báo đơn khi tắt app: trong Safari bấm nút <b>Chia sẻ</b> ⬆️ → <b>“Thêm vào MH chính”</b>, rồi mở Sổ Nợ từ biểu tượng đó (iOS 16.4 trở lên).';
   var CUOI='Mở bằng <b>'+esc(BR)+'</b> rồi đăng nhập lại bằng đúng email, mật khẩu — dữ liệu nằm trên máy chủ nên vẫn còn nguyên.';
+  /* [KM2] Facebook, Instagram trên Android mở thẳng được Chrome; không có Chrome thì về lại đúng link này */
+  var NUT_MO=AND&&/^(Facebook|Instagram)$/.test(ten)&&/^https:\/\//.test(link)?'<a class="sn-zl-cp sn-zl-mo" href="intent://'+esc(link.replace(/^https:\/\//,''))+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(link)+';end">Mở bằng Chrome</a>':'';
   var XONG='✅ Đã sao chép link. Giờ mở <b>'+esc(BR)+'</b> → chạm vào ô địa chỉ trên cùng → <b>Dán</b> → bấm <b>Đi</b>.';
   var SAU_APP=' Rồi đăng nhập lại bằng đúng email, mật khẩu — dữ liệu vẫn còn nguyên.';
   var KAN='sn_zl_an';   /* bấm ✕ ⇒ ẩn thanh nhắc trong app tới lần mở sau (sessionStorage) */
@@ -51750,13 +51792,10 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
 
   function hopCong(){
     var d=document.createElement('div');d.className='sn-zl';d.id='sn-zl-g';d.setAttribute('role','note');
-    d.innerHTML='<div class="sn-zl-t">⚠️ Bạn đang mở app '+esc(noi)+'</div>'+
-      '<div>Ở đây app '+esc(THIEU)+'. '+KHUYEN+'</div>'+
-      '<button type="button" class="sn-zl-cp">📋 Sao chép link</button>'+
-      '<div class="sn-zl-ln">'+esc(link)+'</div>'+
-      '<ol><li>Bấm nút <b>Sao chép link</b>.</li><li>'+B2+'</li><li>'+B3+'</li></ol>'+
-      (IOS&&IOS_NOTE?'<div class="sn-zl-ip">'+IOS_NOTE+'</div>':'')+
-      '<div>'+CUOI+'</div>'+
+    d.innerHTML='<div class="sn-zl-t">Bạn đang mở app '+esc(noi)+'</div>'+
+      '<div>Đăng ký, dùng thử luôn ở đây cũng được. Muốn mai mở lại cho dễ, in và nói được thì mở bằng <b>'+esc(BR)+'</b>.</div>'+
+      '<div class="sn-zl-r">'+NUT_MO+'<button type="button" class="sn-zl-cp">📋 Sao chép link</button></div>'+
+      '<div class="sn-zl-ln" hidden>'+esc(link)+'</div>'+
       '<div class="sn-zl-st" role="status" aria-live="polite"></div>';
     return d;
   }
@@ -51764,7 +51803,7 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
     var w=document.createElement('div');w.id=id;w.className='sn-zl-w';
     w.innerHTML='<div class="sn-zl sn-zl-gon" role="note"><button type="button" class="sn-zl-x" aria-label="Ẩn nhắc nhở" title="Ẩn">✕</button>'+
       '<div class="sn-zl-t">⚠️ Đang mở app '+esc(noi)+': '+esc(THIEU_GON)+'.</div>'+
-      '<div class="sn-zl-r"><button type="button" class="sn-zl-cp">📋 Sao chép link</button><span>rồi mở bằng <b>'+esc(BR)+'</b></span></div>'+
+      '<div class="sn-zl-r">'+NUT_MO+'<button type="button" class="sn-zl-cp">📋 Sao chép link</button>'+(NUT_MO?'':'<span>rồi mở bằng <b>'+esc(BR)+'</b></span>')+'</div>'+
       '<div class="sn-zl-ln" hidden>'+esc(link)+'</div>'+
       '<div class="sn-zl-st" role="status" aria-live="polite"></div></div>';
     return w;
@@ -51828,7 +51867,7 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
   try{ document.documentElement.classList.add('sn-zl-on'); }catch(e){}   /* 2 thanh cam cũ (#iab-bar "Mở bằng Chrome/Safari để cài App" + #inapp-banner danh bạ, chia sẻ) nhường chỗ cho khung mới */
   try{
     var ab=document.querySelector('#auth-screen .auth-box'),em=document.getElementById('email-input');
-    if(ab&&em&&em.parentNode===ab&&!document.getElementById('sn-zl-g')){var g=hopCong();ab.insertBefore(g,em);gan(g)}
+    if(ab&&em&&em.parentNode===ab&&!document.getElementById('sn-zl-g')){var g=hopCong(),hh=document.getElementById('auth-hint');ab.insertBefore(g,hh&&hh.parentNode===ab?hh.nextSibling:em);gan(g)}
   }catch(e){}
   try{
     if(!an()){
@@ -54412,7 +54451,8 @@ body.km.km-x-no #km-nhac.on{display:flex;align-items:center;gap:10px;background:
 #km-hero .cot div{flex:1;text-align:center;font-size:14px;color:#cfe6dc;line-height:1.3}
 #km-hero .cot i{display:block;background:#3d8a73;border-radius:5px 5px 0 0;margin-bottom:4px;min-height:3px}
 #km-hero .cot .nay{color:#fff;font-weight:800}#km-hero .cot .nay i{background:#ffc02e}
-#km-hero button{border:none;background:none;color:#ffc02e;font:800 16px system-ui;padding:8px 0 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.km-moi{margin:0;padding:0 16px 10px;color:#50625a;font-size:16px;line-height:1.4}.km-h.km-xong{opacity:.6}.km-thoi{display:block;width:100%;min-height:48px;border:none;background:#fff;color:#50625a;font:600 15.5px system-ui;text-decoration:underline;cursor:pointer}
+#km-hero button{max-width:calc(100% - 66px);text-align:left;line-height:1.35;border:none;background:none;color:#ffc02e;font:800 16px system-ui;padding:8px 0 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .km-chinh{display:grid;grid-template-columns:1fr 1fr;gap:11px;padding:2px 14px 0}
 .km-chinh button{border-radius:17px;padding:15px;min-height:98px;font:800 20px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;background:#fff;border:2px solid #dbe5df;color:#0b5a45;text-align:left;cursor:pointer;touch-action:manipulation}
 .km-chinh .vang{background:#ffc02e;border-color:#ffc02e;color:#12241d}
@@ -54745,6 +54785,24 @@ function hang(km,icon,ten,sub,phai,cls){
   return '<button type="button" class="km-h'+(cls?' '+cls:'')+'" data-km="'+km+'"><span class="ic">'+icon+'</span><span class="g"><b>'+ten+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>'+(phai||'')+'</button>';
 }
 function nutP(t){ return '<span class="nut">'+t+'</span>'; }
+/* [KM2] tiệm mới mở sổ: 3 việc đầu tiên, làm xong việc nào đánh dấu việc đó, xong hết thì tự mất */
+function buocDau(la,tai,K){
+  try{
+    var u=uid(), k='km_moi_'+u, f=lsG(k); if(la||tai||!K||f==='0') return '';
+    var tl=window.snTaoLuc?window.snTaoLuc():0; if(!tl||Date.now()-tl>30*864e5) return '';
+    if(K.tong===0) lsS(k,f=f||'1'); if(!f) return '';
+    var ds=[]; try{ ds=dungCuaHang()?(C().orders()||[]):[]; }catch(e){}
+    if(ds.length) lsS(k+'_b','1');
+    var a=K.tong>0, b=lsG(k+'_b')==='1', c=!!(window.snCoTK&&window.snCoTK()); if(a&&b&&c){ lsS(k,'0'); return ''; }
+    var han=''; try{ var x=window._accInfo; if(x&&x.until&&x.until-Date.now()<20*864e5) han='Dùng thử đủ hết mọi phần tới ngày '+x.until.getDate()+'/'+(x.until.getMonth()+1)+'. '; }catch(e){}
+    function d(xong,km,icon,ten,sub){ return hang(xong?'':km,'<span>'+(xong?'✅':icon)+'</span>',ten,xong?'Xong rồi':sub,xong?'':nutP('Làm'),xong?'km-xong':''); }
+    return '<h2 class="km-h2">3 việc đầu tiên</h2>'+'<p class="km-moi">'+han+'Làm thử theo thứ tự cho quen.</p><div class="km-ds">'
+      +d(a,'ghino',ic('no'),'Ghi món nợ đầu tiên','Tên khách, số tiền, vậy là xong')
+      +d(b,'ban',ic('ban'),'Bán đơn đầu tiên','Thêm một món rồi bán thử')
+      +d(c,'sotk','🏦','Ghi số tài khoản ngân hàng','Khách quét mã là đúng số tiền')
+      +'<button type="button" class="km-thoi" data-km="moithoi">Thôi, không cần nhắc nữa</button></div>';
+  }catch(e){ return ''; }
+}
 function veHome(ep){
   if(XEM!=='home'||!vaoRoi()) return;
   if(!ep&&(posMo()||document.hidden)) return;
@@ -54783,6 +54841,7 @@ function veHome(ep){
   try{ dg=(C().held()||[]).length; }catch(e){}
   if(dg) v+=hang('p:giu',ic('giu'),dg+' đơn đang giữ','Khách chưa tính tiền',nutP('Xem'));
   if(!la){ try{ cm=window.caCaDangMo&&window.caCaDangMo(); }catch(e){} if(cm&&cm.open){ var tn=(cm.list||[]).map(function(s){ return esc(s.staffName||'nhân viên'); }).join(', '); v+=hang('p:ca',ic('ca'),'Ca đang mở: '+tn,'Chưa chốt ca',nutP('Xem')); } }
+  b+=buocDau(la,tai,K);
   b+='<h2 class="km-h2">Việc cần làm hôm nay</h2><div class="km-ds">'+(v||'<div class="km-yen">Chưa có việc gì gấp.</div>')+'</div>';
   ghi($('km-hero'),h); ghi($('km-home'),b);
 }
@@ -54836,6 +54895,29 @@ function yDinh(k){
   try{ window.setTab(k==='tra'?'debt':'all'); }catch(e){}
   YDINH={k:k,t:Date.now()};
   var n=$('km-nhac'); if(n){ n.innerHTML='<span>'+(k==='tra'?'Khách nào trả tiền?':'Ghi nợ cho ai?')+' Chạm vào tên khách'+(k==='tra'?'.':', chưa có thì bấm + Thêm.')+'</span><button type="button" data-km="thoiy">Thôi</button>'; n.classList.add('on'); }
+  try{ var K=khachNo(); if(K&&K.tong===0&&!dangTaiKhach()&&!nv()){   /* [KM2] sổ còn trống: khỏi tìm trong danh sách, mở luôn ô ghi tên */
+    if(k==='tra'){ if(n) n.firstChild.textContent='Sổ chưa có khách nào. Bấm + Thêm để ghi tên khách và số tiền đang nợ.'; }
+    else if(window.openAddCustomer) window.openAddCustomer(); } }catch(e){}
+}
+/* [KM2] đang Ghi nợ mà thêm khách mới ⇒ lưu tên xong là mở luôn ô ghi số tiền của khách đó */
+function bocThemKhach(){
+  var f=window.saveNewCustomer; if(typeof f!=='function'||f.__km) return;
+  var g=function(){
+    var cu={}, ten='', dang=YDINH&&YDINH.k!=='tra'&&XEM==='no'&&!posMo()&&!nv()&&Date.now()-YDINH.t<180000;
+    if(dang) try{ ten=String($('new-name').value||'').trim(); (C().khach()||[]).forEach(function(x){ cu[x.id]=1; }); }catch(e){ dang=false; }
+    var r=f.apply(this,arguments);
+    if(dang&&ten){ var lan=0, t=setInterval(function(){
+      try{
+        if(++lan>20||!YDINH){ clearInterval(t); return; }
+        if(q1('#modal-add-cust.active')) return;                       /* đang hỏi lại vì trùng tên, hay còn thiếu tên */
+        var m=(C().khach()||[]).filter(function(x){ return !cu[x.id]&&String(x.name||'').trim()===ten; })[0]; if(!m) return;
+        clearInterval(t); if(!q1('.modal-overlay.active')) window.openDetail(m.id);
+      }catch(e){ clearInterval(t); }
+    },150); }
+    return r;
+  };
+  g.__km=1; for(var x in f){ try{ if(!(x in g)) g[x]=f[x]; }catch(e){} }
+  window.saveNewCustomer=g;
 }
 function bocMoKhach(){
   var f=window.openDetail; if(typeof f!=='function'||f.__km) return;
@@ -54870,6 +54952,8 @@ function bamKM(a){
   if(a==='noi'){ boY(); try{ if(window.ALG&&window.ALG.noi){ window.ALG.noi(); return; } }catch(e){} try{ if(window.ALG_MO){ window.ALG_MO(); return; } }catch(e){} noi('Đang tải phần nghe nói, bấm lại sau vài giây.'); return; }
   if(a==='ghino'){ yDinh('mua'); return; }
   if(a==='ghitra'){ yDinh('tra'); return; }
+  if(a==='sotk'){ try{ window.openSettings(); }catch(e){} return; }
+  if(a==='moithoi'){ lsS('km_moi_'+uid(),'0'); veHome(true); return; }   /* [KM2] */
   if(a==='thoiy'){ boY(); return; }
   if(a==='xemno'){ di('no'); try{ window.setTab('debt'); }catch(e){} return; }
   if(a==='nhacno'){ di('no'); try{ $('rem-panel').scrollIntoView({block:'start'}); window.scrollBy(0,-90); }catch(e){} return; }
@@ -54949,7 +55033,7 @@ function moc(){
 function nhip(){
   try{
     if(!dungKhung()) return;
-    moc(); theoDoi(); bocMoKhach();
+    moc(); theoDoi(); bocMoKhach(); bocThemKhach();
     if(!document.body.classList.contains('km')){ document.body.classList.add('km'); lop(); henTab(); }
     var u=vaoRoi()?uid():'';
     if(u!==U){ U=u; BOOT=0; CONG_LUC=false; CHO=null; boY(); XEM='home'; lop(); if(u) hoiNhanVien(u); }
@@ -60438,5 +60522,77 @@ D.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.targe
 })();
 </script>
 <!-- ═══════════════ HẾT [HT2] ═══════════════ -->
+<!-- ═══════════════ BẮT ĐẦU [KM2] KHÁCH MỚI (SN155) — màn đăng ký lần đầu · bảng thêm hàng gọn cho tiệm mới.
+     Chỉ chạy với máy chưa từng đăng nhập / tài khoản mới tạo; tiệm đang dùng không thấy gì khác. ═══════════════ -->
+<style id="moi-css">
+.auth-box.moi{display:flex;flex-direction:column}
+.auth-box.moi #dn-moi{order:1;background:var(--primary)!important;color:#fff!important;margin-top:4px!important;font-size:1.08em!important;line-height:1.3}
+.auth-box.moi #auth-error{order:2}
+.auth-box.moi #dn-vao{order:3;background:#fff;color:var(--primary);border:1.5px solid var(--primary);margin-top:10px}
+.auth-box.moi #auth-hint{order:4}
+.auth-box.moi #sn-zl-g{order:5}
+.auth-box.moi>div:not([id]){order:6}
+#dn-moi small{display:none;font-size:.82em;font-weight:600;margin-top:2px}
+.auth-box.moi #dn-moi small{display:block}
+#dn-moi[disabled],#dn-vao[disabled]{opacity:.65}
+#sk-prod.pf-gon .pf-an{display:none!important}
+#pf-them{display:none;width:100%;min-height:48px;margin:4px 0 12px;border:1.5px dashed #0d7a5f;border-radius:12px;background:#f2f8f5;color:#0b5a45;font:700 15.5px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:9px 12px;cursor:pointer}
+#sk-prod.pf-gon #pf-them{display:block}
+#pos-screen .sk-empty .moi-n{display:block;width:100%;max-width:320px;margin:12px auto 0;min-height:52px;border-radius:14px;border:2px solid #0d7a5f;background:#fff;color:#0b5a45;font:800 17px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+#pos-screen .sk-empty .moi-n.chinh{background:#0d7a5f;color:#fff}
+#pos-screen .sk-grid>.sk-empty{grid-column:1/-1}
+#pos-screen .sk-grid:has(>.moi-t){display:block}
+#pos-screen .sk-empty.moi-t{font-size:16.5px;color:#12241d}
+</style>
+<script>(function(){
+'use strict';
+var D=document; function $(i){ return D.getElementById(i); }
+function q(s,r){ return (r||D).querySelector(s); }
+/* ── màn đăng nhập: máy này chưa ai đăng nhập lần nào ⇒ nút Đăng ký đứng trước ── */
+function daDung(){ try{ var L=localStorage; if(L.getItem('sn_da_vao')||L.getItem('sn_gac_v1')) return true; for(var i=0;i<L.length;i++) if(/^(sk_br_|km_pin_)/.test(L.key(i)||'')) return true; }catch(e){ return true; } return false; }
+try{
+  var ab=q('#auth-screen .auth-box');
+  if(ab&&!daDung()&&!/[?&]view=/.test(location.search)){
+    ab.classList.add('moi');
+    var e=$('email-input'), p=$('pass-input'), h=$('auth-hint');
+    if(e) e.placeholder='Email của bạn'; if(p) p.placeholder='Mật khẩu, bạn tự đặt từ 6 chữ trở lên';
+    if(h) h.innerHTML='Gõ email, đặt mật khẩu rồi bấm <b>Đăng ký tài khoản mới</b> là vào dùng liền. Đã có tài khoản thì bấm <b>Đăng nhập</b>.';
+  }
+}catch(e){}
+/* vào được app rồi thì nhớ, lần sau đăng xuất ra là màn đăng nhập như thường */
+var ap=$('app');
+function nho(){ try{ if(ap&&ap.style.display!=='none'&&window._accInfo&&window._accInfo.ok) localStorage.setItem('sn_da_vao','1'); }catch(e){} }
+try{ if(ap&&window.MutationObserver) new MutationObserver(function(){ setTimeout(nho,400); }).observe(ap,{attributes:true,attributeFilter:['style']}); }catch(e){}
+/* ── Thêm sản phẩm ở tài khoản mới: chỉ hỏi mấy ô cần, còn lại bấm mới ra ── */
+var MOC=Date.UTC(2026,11,26,17), T=0;
+function tkMoi(){ try{ return !D.body.classList.contains('la-nv')&&window.snTaoLuc&&window.snTaoLuc()>MOC; }catch(e){ return false; } }
+function dau(){
+  var f=$('sk-prod'); if(!f) return [];
+  function g(x){ if(x&&f.contains(x)) x.classList.add('pf-an'); }
+  function lb(id){ var x=$(id); return x&&x.closest?x.closest('label'):null; }
+  function hang(id){ var x=$(id); return x&&x.closest?x.closest('.sk-fld-row'):null; }
+  g($('asp-box')); g(hang('sk-pf-sku')); g(lb('sk-pf-sup')); g(lb('sk-pf-min')); g(hang('sk-pf-hsd')); g($('bh-pf'));
+  var u=$('sk-pf-units'); g(u&&u.closest('.sk-fld'));
+  return f.querySelectorAll('.pf-an');
+}
+function coSo(ds){ for(var i=0;i<ds.length;i++){ var o=ds[i].querySelectorAll('input,select'); for(var j=0;j<o.length;j++){ var x=o[j]; if(x.type==='file') continue; if(x.type==='checkbox'?x.checked:String(x.value||'').trim()!=='') return true; } } return !!q('#sk-prod .sk-urow'); }
+function chiTay(){ var a=['snai-tr-bub','snai-kt-bub']; for(var i=0;i<a.length;i++){ var x=$(a[i]); if(x&&x.classList.contains('on')) return a[i]; } return ''; }
+function moHet(){ var f=$('sk-prod'); if(f) f.classList.remove('pf-gon'); if(T){ clearInterval(T); T=0; } }
+function gon(c){
+  var f=$('sk-prod'); if(!f) return; moHet();
+  if((c&&c.id)||!tkMoi()) return;
+  var ds=dau(), n=$('pf-them'), a=q('.sk-card-acts',f); if(!ds.length||!a) return;
+  if(!n){ n=D.createElement('button'); n.type='button'; n.id='pf-them'; n.textContent='➕ Ghi thêm: ảnh, nhóm hàng, hạn dùng, thùng, lốc'; n.addEventListener('click',moHet); }
+  if(n.nextSibling!==a) a.parentNode.insertBefore(n,a);
+  if(coSo(ds)) return;
+  f.classList.add('pf-gon');
+  T=setInterval(function(){
+    if(!f.classList.contains('on')){ clearInterval(T); T=0; return; }
+    if(coSo(dau())||chiTay()==='snai-tr-bub') moHet();      /* nơi khác điền sẵn vào ô đang ẩn, hay trợ lý đang chỉ từng bước ⇒ mở hết */
+  },300);
+}
+var t=setInterval(function(){ var M=window.SKMOD; if(!M||!M.on) return; clearInterval(t); M.on('prod:form',function(c){ setTimeout(function(){ gon(c); },0); }); },300);
+})();</script>
+<!-- ═══════════════ HẾT [KM2] ═══════════════ -->
 </body>
 </html>
