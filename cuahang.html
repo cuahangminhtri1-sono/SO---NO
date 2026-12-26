@@ -797,7 +797,7 @@ function ckHtml(info){
   return '<div class="ck"><b>Chuyển khoản ' + vnd(info.tong) + '</b>'
     + '<img src="' + esc(url) + '" alt="Mã chuyển khoản" onerror="this.remove()">'
     + '<div>Nội dung chuyển khoản: <b>' + esc(nd) + '</b></div>'
-    + '<div>' + esc(b.bankName || '') + ' · ' + esc(acc) + (b.accName ? ' · ' + esc(b.accName) : '') + '</div>'
+    + '<div>' + esc(b.bankName || '') + ' · ' + esc(acc) + (b.accName ? ' · ' + esc(b.accName) : '') + '</div>' + (window.snQrNut ? window.snQrNut(b.bankName, acc) : '')
     + '<div class="nho">Số tiền tạm tính theo giá trên link — nếu cửa hàng báo số khác, chuyển theo số cửa hàng báo.</div></div>';
 }
 function veTT(){
@@ -3390,5 +3390,116 @@ window.addEventListener('unhandledrejection', function(e){
 })();
 </script>
 <!-- ═══════════════ HẾT [TK1] ═══════════════ -->
+<!-- ═════════ [TT2] TRẢ TIỀN BẰNG MÃ QR TRÊN CHÍNH ĐIỆN THOẠI ĐANG CẦM (SN156): lưu ảnh mã, chép số tài khoản, trang vẽ mã hỏng hay mất mạng thì app tự vẽ mã ═════════ -->
+<style>
+.qr-luu-o{margin:10px auto 0;max-width:340px;text-align:left}
+.qr-luu,.qr-chep{display:block;width:100%;min-height:46px;border-radius:12px;font:700 15px/1.3 inherit;font-family:inherit;cursor:pointer;padding:10px 12px;margin:0 0 8px}
+.qr-luu{background:#0b5a45;color:#fff;border:none}
+.qr-chep{background:#fff;color:#0b5a45;border:1.5px solid #0b5a45}
+.qr-luu-n{font-size:13px;line-height:1.5;color:#46554f}
+.qr-luu-n.xong{background:#eafaf3;border:1px solid #b7e4d2;border-radius:10px;padding:9px 11px;color:#0a4a39}
+@media print{.qr-luu-o{display:none !important}}
+</style>
+<script>
+(function(){
+'use strict';
+if(window.snVQ) return;
+var D=document;
+/* ── nội dung mã chuyển khoản (chuẩn VietQR) ── */
+function o2(id,v){ v=String(v); return id+(v.length<10?'0':'')+v.length+v; }
+function crc(s){ var c=0xFFFF; for(var i=0;i<s.length;i++){ c^=s.charCodeAt(i)<<8; for(var j=0;j<8;j++) c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF; } return ('0000'+c.toString(16).toUpperCase()).slice(-4); }
+function bo(s){ s=String(s==null?'':s); try{ s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,''); }catch(e){} return s.replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\x20-\x7e]/g,'').replace(/\s+/g,' ').trim(); }
+function ma(bin,acc,tien,noi){
+  bin=String(bin||'').replace(/\D/g,''); acc=String(acc||'').replace(/[^0-9A-Za-z]/g,''); tien=Math.round(Number(tien)||0); noi=bo(noi).slice(0,90);
+  if(bin.length!==6||!acc||acc.length>19) return '';
+  var s=o2('00','01')+o2('01',tien>0?'12':'11')+o2('38',o2('00','A000000727')+o2('01',o2('00',bin)+o2('01',acc))+o2('02','QRIBFTTA'))+o2('53','704')+(tien>0?o2('54',tien):'')+o2('58','VN')+(noi?o2('62',o2('08',noi)):'')+'6304';
+  return s+crc(s);
+}
+/* ── vẽ mã QR (kiểu chữ thường, mức sửa lỗi M, cỡ 1 tới 12) ── */
+var EC=[0,10,16,26,18,24,16,18,22,22,26,30,22], KH=[0,1,1,1,2,2,4,4,4,5,5,5,8];
+function soO(v){ var r=(16*v+128)*v+64; if(v>1){ var n=Math.floor(v/7)+2; r-=(25*n-10)*n-55; if(v>6) r-=36; } return r; }
+function nhan(x,y){ var z=0; for(var i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=((y>>>i)&1)*x; } return z; }
+function chia(n){ var r=[],i,j,g=1; for(i=0;i<n-1;i++) r.push(0); r.push(1); for(i=0;i<n;i++){ for(j=0;j<n;j++){ r[j]=nhan(r[j],g); if(j+1<n) r[j]^=r[j+1]; } g=nhan(g,2); } return r; }
+function du(d,h){ var r=h.map(function(){return 0;}); d.forEach(function(b){ var f=b^r.shift(); r.push(0); h.forEach(function(c,i){ r[i]^=nhan(c,f); }); }); return r; }
+function bang(s){
+  var b=[],i,v,dl=0; for(i=0;i<s.length;i++) b.push(s.charCodeAt(i)&255);
+  for(v=1;v<=12;v++){ dl=(soO(v)>>3)-EC[v]*KH[v]; if(4+(v<10?8:16)+b.length*8<=dl*8) break; } if(v>12) return null;
+  var bit=[]; function them(x,n){ for(var k=n-1;k>=0;k--) bit.push((x>>>k)&1); }
+  them(4,4); them(b.length,v<10?8:16); b.forEach(function(x){ them(x,8); }); them(0,Math.min(4,dl*8-bit.length)); while(bit.length%8) bit.push(0);
+  var da=[]; for(i=0;i<bit.length;i+=8){ var z=0; for(var k=0;k<8;k++) z=(z<<1)|bit[i+k]; da.push(z); } for(var p=0xEC;da.length<dl;p^=0xEC^0x11) da.push(p);
+  var tong=soO(v)>>3,nk=KH[v],ec=EC[v],ngan=nk-tong%nk,dai=Math.floor(tong/nk),kh=[],h=chia(ec),q=0,ra=[],j;
+  for(i=0;i<nk;i++){ var dd=da.slice(q,q+dai-ec+(i<ngan?0:1)); q+=dd.length; var e=du(dd,h); if(i<ngan) dd.push(-1); kh.push(dd.concat(e)); }
+  for(i=0;i<kh[0].length;i++) for(j=0;j<nk;j++) if(kh[j][i]>=0) ra.push(kh[j][i]);
+  var N=v*4+17,M=[],F=[],x,y; for(y=0;y<N;y++){ M.push([]); F.push([]); for(x=0;x<N;x++){ M[y].push(0); F[y].push(0); } }
+  function dat(x,y,d){ M[y][x]=d?1:0; F[y][x]=1; }
+  for(i=0;i<N;i++){ dat(6,i,i%2===0); dat(i,6,i%2===0); }
+  [[3,3],[N-4,3],[3,N-4]].forEach(function(c){ for(var a=-4;a<=4;a++) for(var t=-4;t<=4;t++){ var X=c[0]+t,Y=c[1]+a,m=Math.max(Math.abs(a),Math.abs(t)); if(X>=0&&X<N&&Y>=0&&Y<N) dat(X,Y,m!==2&&m!==4); } });
+  var vt=[]; if(v>1){ var na=Math.floor(v/7)+2,st=Math.ceil((N-13)/(na*2-2))*2; vt=[6]; for(i=N-7;vt.length<na;i-=st) vt.splice(1,0,i); }
+  vt.forEach(function(X,i1){ vt.forEach(function(Y,i2){ var c=vt.length-1; if((i1===0&&i2===0)||(i1===0&&i2===c)||(i1===c&&i2===0)) return; for(var a=-2;a<=2;a++) for(var t=-2;t<=2;t++) dat(X+t,Y+a,Math.max(Math.abs(a),Math.abs(t))!==1); }); });
+  function dang(mk){ var d=mk,r=d,i; for(i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); var w=((d<<10)|r)^0x5412; function g(i){ return (w>>>i)&1; }
+    for(i=0;i<=5;i++) dat(8,i,g(i)); dat(8,7,g(6)); dat(8,8,g(7)); dat(7,8,g(8)); for(i=9;i<15;i++) dat(14-i,8,g(i));
+    for(i=0;i<8;i++) dat(N-1-i,8,g(i)); for(i=8;i<15;i++) dat(8,N-15+i,g(i)); dat(8,N-8,1); }
+  dang(0);
+  if(v>=7){ var r=v; for(i=0;i<12;i++) r=(r<<1)^((r>>>11)*0x1F25); var w=(v<<12)|r; for(i=0;i<18;i++){ var a=N-11+i%3,c=Math.floor(i/3); dat(a,c,(w>>>i)&1); dat(c,a,(w>>>i)&1); } }
+  var n=0; for(var R=N-1;R>=1;R-=2){ if(R===6) R=5; for(var V=0;V<N;V++) for(j=0;j<2;j++){ x=R-j; y=((R+1)&2)===0?N-1-V:V; if(!F[y][x]&&n<ra.length*8){ M[y][x]=(ra[n>>>3]>>>(7-(n&7)))&1; n++; } } }
+  function lat(mk){ for(var y=0;y<N;y++) for(var x=0;x<N;x++){ if(F[y][x]) continue; var t=[(x+y)%2,y%2,x%3,(x+y)%3,(Math.floor(x/3)+Math.floor(y/2))%2,x*y%2+x*y%3,(x*y%2+x*y%3)%2,((x+y)%2+x*y%3)%2][mk]; if(t===0) M[y][x]^=1; } }
+  function diem(){ var s=0,y,x,k,den=0; for(var H=0;H<2;H++) for(y=0;y<N;y++){ var run=0,mau=-1,ch=''; for(x=0;x<N;x++){ var c=H?M[x][y]:M[y][x]; ch+=c; if(c===mau){ run++; if(run===5) s+=3; else if(run>5) s++; } else { mau=c; run=1; } } for(k=0;k+11<=N;k++){ var u=ch.substr(k,11); if(u==='10111010000'||u==='00001011101') s+=40; } }
+    for(y=0;y<N;y++) for(x=0;x<N;x++){ den+=M[y][x]; if(y<N-1&&x<N-1&&M[y][x]===M[y][x+1]&&M[y][x]===M[y+1][x]&&M[y][x]===M[y+1][x+1]) s+=3; }
+    return s+Math.floor(Math.abs(den*20-N*N*10)/(N*N))*10; }
+  var tot=0,min=1e9; for(i=0;i<8;i++){ dang(i); lat(i); var sc=diem(); if(sc<min){ min=sc; tot=i; } lat(i); } dang(tot); lat(tot);
+  return M;
+}
+/* ── đọc lại địa chỉ ảnh img.vietqr.io ⇒ ngân hàng, số tài khoản, tiền, nội dung ── */
+function doc(u){
+  var m=/img\.vietqr\.io\/image\/([^?#]+?)-([0-9A-Za-z]+)-[A-Za-z0-9_]+\.(?:png|jpg)(?:\?([^#]*))?/.exec(String(u||'')); if(!m) return null;
+  var o={bin:m[1],acc:m[2],tien:0,noi:'',ten:''};
+  (m[3]||'').split('&').forEach(function(p){ var i=p.indexOf('='),k=p.slice(0,i),v=p.slice(i+1); try{ v=decodeURIComponent(v.replace(/\+/g,' ')); }catch(e){} if(k==='amount') o.tien=Math.round(Number(v)||0); else if(k==='addInfo') o.noi=v; else if(k==='accountName') o.ten=v; });
+  o.ma=ma(o.bin,o.acc,o.tien,o.noi); return o.ma?o:null;
+}
+function veMa(g,M,x,y,w){ var n=M.length+8,c=Math.floor(w/n),d=Math.floor((w-c*n)/2)+4*c; g.fillStyle='#fff'; g.fillRect(x,y,w,w); g.fillStyle='#000'; for(var i=0;i<M.length;i++) for(var j=0;j<M.length;j++) if(M[i][j]) g.fillRect(x+d+j*c,y+d+i*c,c,c); }
+function anhVuong(o){ var M=bang(o.ma),cv=D.createElement('canvas'); if(!M) return ''; cv.width=cv.height=600; var g=cv.getContext('2d'); if(!g) return ''; veMa(g,M,0,0,600); return cv.toDataURL('image/png'); }
+function tienChu(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+'đ'; }
+function anhDu(o,nh){
+  var M=bang(o.ma),cv=D.createElement('canvas'); if(!M) return ''; cv.width=720; var d=[];
+  if(o.tien>0) d.push(['Số tiền',tienChu(o.tien)]); d.push([nh||'Số tài khoản',o.acc]); if(o.ten) d.push(['Chủ tài khoản',o.ten]); if(o.noi) d.push(['Nội dung',bo(o.noi)]);
+  cv.height=700+d.length*74+20; var g=cv.getContext('2d'); if(!g) return ''; g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); veMa(g,M,40,30,640);
+  g.textBaseline='middle'; d.forEach(function(r,i){ var y=725+i*74; g.fillStyle='#5a6b64'; g.textAlign='center'; g.font='400 22px sans-serif'; g.fillText(r[0],360,y-16); g.fillStyle='#10201a'; var c=30; do{ g.font='700 '+c+'px sans-serif'; c--; }while(c>14&&g.measureText(r[1]).width>660); g.fillText(r[1],360,y+16); });
+  return cv.toDataURL('image/png');
+}
+/* ── ảnh mã không tải được (mất mạng, trang vẽ mã hỏng) ⇒ app tự vẽ, khỏi mất đơn ── */
+window.addEventListener('error',function(e){
+  try{ var i=e.target; if(!i||i.tagName!=='IMG') return; var o=doc(i.getAttribute('src')); if(!o) return; var s=anhVuong(o); if(!s) return;
+    e.stopImmediatePropagation(); i.setAttribute('data-vq',i.getAttribute('src')); i.style.objectFit='contain'; i.style.background='#fff'; i.src=s; }catch(x){}
+},true);
+function trongApp(){ return /FBAN|FBAV|FB_IAB|Instagram|Zalo|TikTok|musical_ly|Messenger|Line\/|; wv\)/i.test(navigator.userAgent||''); }
+function laIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
+function anhGan(b){ var n=b; while((n=n.parentNode)&&n.querySelector){ var i=n.querySelector('img[src*="img.vietqr.io/image/"],img[data-vq]'); if(i) return i; } return null; }
+function nguon(i){ var s=i.getAttribute('src')||''; return doc(s)||doc(i.getAttribute('data-vq')); }
+function tep(u){ var bin=atob(u.split(',')[1]),a=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return new File([a],'ma-chuyen-khoan.png',{type:'image/png'}); }
+var SAU='Giờ mở app ngân hàng, bấm <b>quét mã QR</b>, chọn lấy ảnh có sẵn trong máy rồi chọn ảnh này.';
+window.snQrLuu=function(b){
+  var o=b.parentNode,n=o.querySelector('.qr-luu-n'),i=anhGan(b),t=i&&nguon(i); function noi(h){ n.innerHTML=h; n.classList.add('xong'); }
+  if(!t){ noi('Chưa lấy được mã. Bạn chép số tài khoản rồi chuyển khoản giúp nhé.'); return; }
+  if(trongApp()){ noi('<b>Nhấn giữ vào hình mã QR ở trên</b> chừng 1 giây rồi chọn lưu hình. '+SAU+' Không lưu được thì chụp màn hình cũng xong.'); return; }
+  var u=''; try{ u=anhDu(t,b.getAttribute('data-nh')||''); }catch(e){}
+  if(!u){ noi('Máy này chưa lưu ảnh được. Bạn chụp màn hình có mã QR. '+SAU); return; }
+  if(laIOS()){
+    try{ var f=tep(u); if(navigator.canShare&&navigator.canShare({files:[f]})){ navigator.share({files:[f]}).then(function(){ noi('Chọn <b>Lưu hình ảnh</b> là ảnh nằm trong máy. '+SAU); }).catch(function(e){ if(!(e&&e.name==='AbortError')) noi('Nhấn giữ vào hình mã QR ở trên rồi chọn lưu hình. '+SAU); }); return; } }catch(e){}
+    noi('Nhấn giữ vào hình mã QR ở trên rồi chọn lưu hình. '+SAU); return;
+  }
+  try{ var a=D.createElement('a'); a.href=u; a.download='ma-chuyen-khoan-'+(t.tien>0?t.tien:'qr')+'.png'; D.body.appendChild(a); a.click(); a.remove(); }catch(e){ noi('Bạn chụp màn hình có mã QR. '+SAU); return; }
+  noi('✅ <b>Đã lưu ảnh mã vào máy.</b> '+SAU+' Không thấy ảnh thì tìm trong mục Tải xuống.');
+};
+window.snQrChep=function(b,v){ v=String(v); var n=b.parentNode.querySelector('.qr-luu-n'); function xong(){ n.innerHTML='✅ Đã chép số tài khoản <b>'+v+'</b>. Mở app ngân hàng, nhấn giữ vào ô số tài khoản rồi chọn Dán.'; n.classList.add('xong'); }
+  function cu(){ var t=D.createElement('textarea'),k=false; t.value=v; t.setAttribute('readonly',''); t.style.cssText='position:fixed;left:0;top:0;opacity:0'; D.body.appendChild(t); t.select(); try{ t.setSelectionRange(0,99); k=D.execCommand('copy'); }catch(e){} t.remove(); if(k) xong(); else { n.innerHTML='Số tài khoản: <b style="user-select:all;-webkit-user-select:all">'+v+'</b>. Nhấn giữ vào số này để chép.'; n.classList.add('xong'); } }
+  try{ navigator.clipboard.writeText(v).then(xong,cu); }catch(e){ cu(); } };
+/* nh: tên ngân hàng · acc: có thì thêm nút chép số tài khoản */
+window.snQrNut=function(nh,acc){ var may=false; try{ may=window.matchMedia('(pointer:fine)').matches&&!(navigator.maxTouchPoints>0); }catch(e){}   /* máy tính: lấy điện thoại quét thẳng màn hình */
+  var h=String(nh||'').replace(/[&<>"']/g,''); acc=String(acc||'').replace(/[^0-9A-Za-z]/g,'');
+  if(may&&!acc) return '';
+  return '<div class="qr-luu-o">'+(may?'':'<button type="button" class="qr-luu" data-nh="'+h+'" onclick="snQrLuu(this)">📥 Lưu ảnh mã QR</button>')+(acc?'<button type="button" class="qr-chep" onclick="snQrChep(this,\''+acc+'\')">📋 Chép số tài khoản</button>':'')+'<div class="qr-luu-n">'+(may?'':'Trả bằng chính điện thoại này: lưu ảnh mã, mở app ngân hàng, bấm quét mã QR rồi chọn ảnh vừa lưu.')+'</div></div>'; };
+window.snVQ={ma:ma,bang:bang,doc:doc,anhDu:anhDu};
+})();
+</script>
 </body>
 </html>

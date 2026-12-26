@@ -251,6 +251,7 @@
   /* tabs Sổ Nợ / POS trong modal gia hạn */
   .rn-tabs{display:flex;gap:8px;margin-bottom:12px;}
   .rn-tab{flex:1;padding:10px 6px;border:1.5px solid var(--border);background:#fff;border-radius:9px;font-size:.9em;font-weight:700;color:var(--muted);cursor:pointer;}
+  .rn-tab small{display:block;font-size:.86em;font-weight:600;margin-top:2px;opacity:.9;}
   #rn-tab-sono.on{background:#7c3aed;color:#fff;border-color:#7c3aed;}
   #rn-tab-pos.on{background:#0d7a5f;color:#fff;border-color:#0d7a5f;}
   /* ── Màn khoá: nút ── */
@@ -526,8 +527,8 @@
   <div class="modal">
     <h2>💳 Gia hạn tài khoản</h2>
     <div class="rn-tabs">
-      <button class="rn-tab on" id="rn-tab-sono" onclick="setRenewKind('sono')">📒 Sổ Nợ</button>
-      <button class="rn-tab" id="rn-tab-pos" onclick="setRenewKind('pos')">🛒 Bán hàng (POS)</button>
+      <button class="rn-tab on" id="rn-tab-sono" onclick="setRenewKind('sono')">📒 Sổ Nợ<small id="rn-g-sono"></small></button>
+      <button class="rn-tab" id="rn-tab-pos" onclick="setRenewKind('pos')">🛒 Bán hàng (POS)<small id="rn-g-pos"></small></button>
     </div>
     <div class="settings-note" id="rn-topnote">Chọn số tháng rồi quét QR để chuyển khoản. <b>Nội dung chuyển khoản chính là SEVQR + email của bạn</b> nên chủ phần mềm sẽ biết và kích hoạt đúng tài khoản.</div>
     <div id="rn-exp" class="rn-exp-box"></div>
@@ -767,7 +768,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-27-SN155"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-27-SN156"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -1337,7 +1338,7 @@ if(viewToken){
             <div class="qr-label">💰 Số tiền: <b style="color:#c0392b" id="pub-qrso">${fmt(soQr)}</b></div>
             <div class="qr-label">🏦 ${escHtml(s.bankName||'')} – ${escHtml(s.account)}</div>
             <div class="qr-label">👤 ${escHtml(s.accName)}</div>
-          </div>
+          </div>${window.snQrNut?window.snQrNut(s.bankName,s.account):''}
         </div>`;
       }
       const txHtml=(d.transactions||[]).length?(d.transactions||[]).map(t=>`
@@ -1375,7 +1376,7 @@ function pubGop(d){
       +R.map((x,i)=>{const xong=so(x[3])>=so(x[2]),t2=!xong&&dau(so(x[1]))<nay;return '<div style="display:'+(i<8?'flex':'none')+';justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #eee;color:'+(xong?'#8a948f':t2?'#c0392b':'inherit')+'"><span>'+(xong?'✅ ':'')+(so(x[0])?'Kỳ '+so(x[0]):'Lãi trễ hẹn')+', '+ng(x[1])+'</span><b style="white-space:nowrap">'+fmt(so(x[2]))+(!xong&&so(x[3])>0?'<br><small style="font-weight:400">đã đưa '+fmt(so(x[3]))+'</small>':'')+'</b></div>';}).join('')+(R.length>8?'<button type="button" class="pub-gopnut" style="width:100%;margin-top:8px" onclick="Array.from(this.parentNode.children).forEach(function(e){e.style.display=e===this?\'none\':e.style.display===\'none\'?\'flex\':e.style.display},this)">Xem đủ các kỳ</button>':'')+'</div>';}).join('');
   return the?{html:the,thu:toi||thuGan}:null;
 }
-window.pubQr=function(b,n){ const o=b.closest('.pub-card'), i=o&&o.querySelector('.qr-box img'), t=document.getElementById('pub-qrso'); if(i)i.src=i.src.replace(/([?&]amount=)\d+/,function(z,k){return k+n;}); if(t)t.textContent=fmt(n); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); };
+window.pubQr=function(b,n){ const o=b.closest('.pub-card'), i=o&&o.querySelector('.qr-box img'), t=document.getElementById('pub-qrso'); if(i){ i.src=(i.getAttribute('data-vq')||i.src).replace(/([?&]amount=)\d+/,function(z,k){return k+n;}); } if(t)t.textContent=fmt(n); b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); };
 // ═══════════════ KÝ XÁC NHẬN NỢ (trang khách) ═══════════════
 // Chữ ký lưu ở subcollection shares/{token}/chuky — TÁCH KHỎI doc nợ chính,
 // nên khi chủ shop cập nhật nợ (syncShare dùng setDoc ghi đè) chữ ký KHÔNG bị mất.
@@ -1565,7 +1566,7 @@ function hdInvoiceHtml(d){
         +'<div class="qr-label">💰 Số tiền: <b style="color:#a15c00">'+fmt(dueAmt)+'</b></div>'
         +'<div class="qr-label">🏦 '+escHtml(s.bankName||'')+' – '+escHtml(s.account||'')+'</div>'
         +'<div class="qr-label">👤 '+escHtml(s.accName||'')+'</div>'
-      +'</div></div>';
+      +'</div>'+(window.snQrNut?window.snQrNut(s.bankName,s.account):'')+'</div>';
   }
   const payBadge=isDebt
     ? '<span class="hd-pay-badge hd-pay-due">💳 Số tiền cần thanh toán: '+fmt((Number(d.total)||0)-_hdTra)+'</span>'
@@ -2398,7 +2399,7 @@ function renderLocked(acc,user){
   if(acc.reason==='expired'){
     ic=acc.trial?'🎁':'⌛';
     tt=acc.trial?'Đã hết thời gian dùng thử':'Tài khoản đã hết hạn';
-    mg=(acc.trial?'Cảm ơn bạn đã dùng thử Sổ Nợ! ':'')+'Tài khoản'+(acc.until?(' hết hạn ngày '+fmtDateRaw(acc.until)):'')+'. Hãy gia hạn để tiếp tục — chỉ '+fmt(renewPrice())+'/tháng.';
+    mg=(acc.trial?'Cảm ơn bạn đã dùng thử. ':(acc.until?('Hết hạn ngày '+fmtDateRaw(acc.until)+'. '):''))+'Khách, số nợ, đơn hàng của bạn vẫn còn nguyên, trả tiền xong là mở lại đủ như cũ.'+(BILLING?(' Sổ Nợ '+fmt(renewPrice())+' một tháng.'):'');   /* [TT2] */
   }else if(acc.reason==='error'){
     ic='⚠️';tt='Không kiểm tra được tài khoản';mg='Mạng có thể bị gián đoạn. Vui lòng tải lại trang.';
   }else if(acc.reason==='nohan'){
@@ -2424,7 +2425,7 @@ function renderLocked(acc,user){
     else if(acc.reason==='expired'||acc.reason==='nohan')btns+='<button class="lk-pay" onclick="openRenew()">💳 Gia hạn ngay</button>';
     else if(acc.reason==='error')btns+='<button class="lk-pay" onclick="location.reload()">🔄 Tải lại trang</button>';
     else if(acc.reason==='canmang')btns+='<button class="lk-pay" onclick="location.reload()">🔄 Thử lại</button>';   /* [SN6] */
-    btns+='<a href="tel:'+snHotline()+'" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#16a34a;color:#fff;border-radius:10px;padding:13px;font-weight:800;text-decoration:none;font-size:15px;margin-top:8px">📞 Gọi hotline hỗ trợ: '+snHotTxt()+'</a>';
+    btns+='<a href="tel:'+snHotline()+'" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#16a34a;color:#fff;border-radius:10px;padding:13px;font-weight:800;text-decoration:none;font-size:15px;margin-top:8px">📞 Cần giúp, gọi <span style="white-space:nowrap">'+snHotTxt()+'</span></a>';
     btns+='<button class="lk-btn" onclick="doLogout()">Đăng xuất</button>';
     actions.innerHTML=btns;
   }
@@ -2470,7 +2471,7 @@ function showRenewNudge(acc,days){
   const b=document.getElementById('rnudge-body');
   const trial=!!acc.trial;
   if(t)t.textContent = days<=0 ? (trial?'Dùng thử hết hạn hôm nay':'Tài khoản hết hạn hôm nay') : (trial?('Dùng thử còn '+days+' ngày'):('Tài khoản còn '+days+' ngày'));
-  if(b)b.innerHTML=(trial?'Cảm ơn bạn đã dùng thử Sổ Nợ! ':'')+'Hạn dùng tới <b>'+fmtDateRaw(acc.until)+'</b>. Gia hạn để tiếp tục — chỉ <b>'+fmt(renewPrice())+'/tháng</b>.';
+  if(b)b.innerHTML=(trial?'Cảm ơn bạn đã dùng thử Sổ Nợ! ':'')+'Hạn dùng tới <b>'+fmtDateRaw(acc.until)+'</b>. '+(BILLING?('Trả tiếp chỉ <b>'+fmt(renewPrice())+' một tháng</b>. '):'')+'Trả sớm không mất ngày nào, hạn mới cộng thêm vào hạn cũ.';   /* [TT2] */
   m.classList.add('active');
 }
 window.renewNudgeRenew=function(){closeModal('modal-renew-nudge');openRenew();};
@@ -2550,12 +2551,17 @@ function buildRenew(){
    if(_rb)_rb.textContent = thangTang(12)>0 ? ('🎁 TẶNG '+thangTang(12)+' THÁNG') : '📅 GÓI NĂM';}
   const note=document.getElementById('rn-topnote');
   if(note)note.innerHTML=isPos
-    ?'Gia hạn <b>gói Bán hàng (POS)</b>: chọn số tháng rồi quét QR. <b>Nội dung CK đã điền sẵn SEVQR + email của bạn kèm chữ POS</b> để chủ phần mềm mở đúng gói.'
-    :'Gia hạn <b>Sổ Nợ</b>: chọn số tháng rồi quét QR. <b>Nội dung chuyển khoản chính là SEVQR + email của bạn</b> nên chủ phần mềm sẽ biết và kích hoạt đúng tài khoản.';
+    ?'Phần <b>Bán hàng</b> (bán, kho, báo cáo) trả tiền riêng với Sổ Nợ. Trả phần nào chuyển khoản phần đó, đừng gộp chung một lần.'
+    :'Sổ Nợ và Bán hàng là <b>2 phần trả tiền riêng</b>. Chỉ ghi nợ thì trả phần Sổ Nợ là đủ.';
+  {const _gs=document.getElementById('rn-g-sono'),_gp=document.getElementById('rn-g-pos'),_go=v=>(BILLING&&v>0)?(' '+fmt(v)+'/tháng'):''; if(_gs)_gs.textContent=_go(renewPrice()); if(_gp)_gp.textContent=_go(posRenewPrice());}   /* [TT2] */
   if(LA_NV){
     /* [VÁ QT4] Trước đây máy nhân viên mở màn này là ghi đơn dưới UID NHÂN VIÊN và mã QR mang email nhân viên:
        khách chuyển tiền xong, chủ phần mềm duyệt nhầm vào tài khoản nhân viên, cửa hàng vẫn bị khoá. */
     box.innerHTML='<div style="background:#eef6ff;border:1px solid #bcd7f5;border-radius:10px;padding:14px;color:#1d4e89;font-size:.9em;line-height:1.6">📱 Đây là <b>máy nhân viên</b>.<br>Gia hạn phải làm trên máy của <b>chủ shop</b> (đăng nhập bằng email chủ shop) để tiền và hạn ghi đúng cửa hàng. Chuyển khoản từ máy này sẽ mang email nhân viên nên chủ phần mềm không biết là tiền của shop nào.<br><br>Cần hỗ trợ gọi <b>'+snHotTxt()+'</b>.</div>';
+    return;
+  }
+  if(!BILLING&&!RENEW_BANK.account){   /* [TT2] chưa lấy được giá: đừng hiện giá sai, đừng gửi đơn */
+    box.innerHTML='<div style="background:#fff3cd;border:1px solid #ffe08a;border-radius:10px;padding:14px;color:#8a6d00;font-size:.95em;line-height:1.5">Chưa lấy được giá, chắc mạng đang yếu.<button type="button" onclick="snTaiGia(this)" style="display:block;width:100%;margin-top:10px;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:15px;background:#0b5a45;color:#fff;cursor:pointer;font-family:inherit">🔄 Thử lại</button></div>';
     return;
   }
   if(isPos&&unit<=0){
@@ -2575,6 +2581,7 @@ function buildRenew(){
     +'</div>'
     +'<div class="rn-qrbox"><img src="'+qrUrl+'" alt="QR gia hạn" onerror="this.style.display=\'none\'">'
     +'<div class="rn-qrlab">Quét bằng app ngân hàng — số tiền &amp; nội dung điền sẵn</div></div>'
+    +(window.snQrNut?window.snQrNut(bank.bankName):'')   /* [TT2] */
     +'<div class="rn-info">'
       +'<div class="rn-line"><span>🏦 Ngân hàng</span><b>'+escHtml(bank.bankName||'')+'</b></div>'
       +'<div class="rn-line"><span>🔢 Số TK</span><b>'+escHtml(bank.account)+' <button class="rn-cp" onclick="copyText(\''+jsStr(bank.account)+'\')">Copy</button></b></div>'
@@ -2582,10 +2589,19 @@ function buildRenew(){
       +'<div class="rn-line"><span>💰 Số tiền</span><b>'+fmt(total)+' <button class="rn-cp" onclick="copyText(\''+total+'\')">Copy</button></b></div>'
       +'<div class="rn-line"><span>📝 Nội dung</span><b style="word-break:break-all">'+escHtml(info)+' <button class="rn-cp" onclick="copyText(\''+jsStr(info)+'\')">Copy</button></b></div>'
     +'</div>'
-    +'<div class="rn-note">⚠️ Giữ <b>nguyên nội dung</b> khi chuyển khoản để chủ phần mềm mở đúng '+(isPos?'gói Bán hàng':'tài khoản')+'. Sau khi chuyển, '+(isPos?'gói Bán hàng':'tài khoản')+' sẽ được kích hoạt trong thời gian sớm nhất.</div>'
+    +'<div class="rn-note">⚠️ Giữ <b>nguyên nội dung</b> khi chuyển khoản để chủ phần mềm mở đúng '+(isPos?'gói Bán hàng':'tài khoản')+'. Chuyển xong nhớ bấm nút xanh ở dưới.</div>'
     +'<button type="button" onclick="snDaCK(\''+(isPos?'pos':'sono')+'\')" style="display:block;width:100%;margin-top:10px;border:none;border-radius:12px;padding:13px;font-weight:800;font-size:15px;background:#16a34a;color:#fff;cursor:pointer">✅ Tôi đã chuyển khoản</button>'
     +'<div style="font-size:.78em;color:#6b7872;text-align:center;margin-top:6px;line-height:1.45">Bấm SAU KHI chuyển xong — chủ phần mềm thấy ngay và mở hạn nhanh hơn.</div>';
   if(isPos)logPosRequest(renewMonths,total); else logRenewRequest(renewMonths,total);
+}
+window.snTaiGia=async b=>{ if(b){b.disabled=true;b.textContent='Đang lấy giá…';} try{await Promise.race([loadBilling(),new Promise(r=>setTimeout(r,8000))]);}catch(e){} buildRenew(); };   /* [TT2] */
+/* [TT2] báo đã chuyển xong: nói rõ chờ gì, còn phần nào sắp hết thì chỉ luôn chỗ trả tiếp */
+function snCkXong(isPos,total){
+  const box=document.getElementById('rn-body'),nut=box&&box.querySelector('[onclick^="snDaCK"]'); if(!nut)return;
+  let e=document.getElementById('rn-xong'); if(!e){e=document.createElement('div');e.id='rn-xong';e.style.cssText='margin-top:10px;background:#eafaf3;border:1px solid #b7e4d2;border-radius:12px;padding:12px 13px;color:#0a4a39;font-size:.95em;line-height:1.55';nut.parentNode.insertBefore(e,nut.nextSibling);}
+  const re=window._renewExp||{},k=isPos?re.sono:re.pos,gia=isPos?renewPrice():posRenewPrice(),con=k&&k.until&&!k.admin?Math.ceil((k.until.getTime()-Date.now())/86400000):null,ten=isPos?'Sổ Nợ':'Bán hàng';
+  e.innerHTML='✅ <b>Đã báo bạn chuyển '+fmt(total)+'.</b><br>Tiền tới nơi là app được mở, bạn khỏi làm gì thêm. Đừng chuyển lại lần nữa. Quá 15 phút chưa mở thì gọi <b style="white-space:nowrap">'+snHotTxt()+'</b>.'
+    +(con!==null&&con<=RENEW_NUDGE_DAYS&&gia>0?'<div style="border-top:1px solid #cdebdd;margin-top:9px;padding-top:9px">Phần <b>'+ten+'</b> '+(con<0?'cũng đã hết hạn':(con<1?'cũng hết hạn hôm nay':'cũng còn '+con+' ngày'))+'. Có dùng thì trả tiếp phần này.<button type="button" onclick="setRenewKind(\''+(isPos?'sono':'pos')+'\');document.querySelector(\'#modal-renew .rn-tabs\').scrollIntoView({block:\'center\'})" style="display:block;width:100%;margin-top:8px;border:1.5px solid #0b5a45;border-radius:10px;padding:11px;font-weight:800;font-size:15px;background:#fff;color:#0b5a45;cursor:pointer;font-family:inherit">Trả phần '+ten+', '+fmt(gia)+' một tháng</button></div>':'');
 }
 async function logRenewRequest(months,amount){
   try{
@@ -2610,6 +2626,7 @@ window.snDaCK=async function(kind){
     await setDoc(doc(db,'renewalRequests',isPos?(u.uid+'__'+MA_POS):u.uid),
       {uid:u.uid,app:isPos?MA_POS:'sono',email:u.email||'',months:renewMonths,amount:total,noiDung:noi,
        requestedAt:serverTimestamp(),status:'pending',ck:{luc:serverTimestamp(),thang:renewMonths,tien:total}},{merge:true});
+    try{snCkXong(isPos,total);}catch(_){}
     toast('✅ Đã báo chủ phần mềm: bạn đã chuyển '+fmt(total)+'. Gói sẽ được mở sớm nhất.');
   }catch(e){ console.warn('snDaCK',e&&e.code); toast('❌ Chưa gửi được — kiểm tra mạng rồi bấm lại'); }
 };
@@ -2657,7 +2674,7 @@ window.snMuaGoi=function(o){
       body='<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">'+mB+'</div>'+(window.MG?window.MG.hop('sono',ve):'')   /* [MG1] */
         +'<div style="font-size:15px;font-weight:800;margin:4px 0 6px">Tổng: <b style="color:#c0392b;font-size:19px">'+fmt(total)+'</b> <span style="font-size:12px;font-weight:600;color:#5a6b64">('+fmt(unit)+'/tháng)</span></div>'
         +(thangTang(thang)>0?'<div style="background:#fff8e1;border:1px solid #ffe08a;border-radius:8px;padding:7px 10px;color:#8a5a00;font-size:.82em;font-weight:700;line-height:1.45;margin-bottom:8px">🎁 Gói năm: tặng '+thangTang(thang)+' tháng — chỉ trả tiền '+thangTinhTien(thang)+' tháng · Tiết kiệm '+fmt(unit*thang-total)+'</div>':'')
-        +'<div style="text-align:center;margin:8px 0"><img src="'+qr+'" alt="QR mua gói" style="width:190px;height:190px;object-fit:contain;border:1px solid #e3ece9;border-radius:12px;background:#fff" onerror="this.style.display=\'none\'"><div style="font-size:.8em;color:#5a6b64;margin-top:4px">Quét bằng app ngân hàng — số tiền &amp; nội dung điền sẵn</div></div>'
+        +'<div style="text-align:center;margin:8px 0"><img src="'+qr+'" alt="QR mua gói" style="width:190px;height:190px;object-fit:contain;border:1px solid #e3ece9;border-radius:12px;background:#fff" onerror="this.style.display=\'none\'"><div style="font-size:.8em;color:#5a6b64;margin-top:4px">Quét bằng app ngân hàng — số tiền &amp; nội dung điền sẵn</div>'+(window.snQrNut?window.snQrNut(bank.bankName):'')+'</div>'
         +'<div style="border:1px solid #e3ece9;border-radius:12px;overflow:hidden;margin-bottom:8px">'
         +dongTT('🏦 Ngân hàng',escHtml(bank.bankName||''),'').replace('border-top:1px solid #eef3f1;','')
         +dongTT('🔢 Số TK',escHtml(bank.account),String(bank.account))+dongTT('👤 Chủ TK',escHtml(bank.accName||''),'')
@@ -8994,7 +9011,7 @@ function skCnRenderUpsell(fromSwitch){
     if(bank){
       var info='SEVQR '+email+' '+(CN_NOIDUNG[skCnMa]||'CN')+_cnWantQty;
       var qrUrl='https://img.vietqr.io/image/'+bank.bin+'-'+bank.account+'-compact2.png?amount='+total+'&addInfo='+encodeURIComponent(info)+'&accountName='+encodeURIComponent(bank.accName||'');
-      qrBlock='<div class="cn-qrbox"><img class="cn-qr-img" src="'+qrUrl+'" alt="QR mua chi nhánh"><div class="cn-qrlab">Quét bằng app ngân hàng — số tiền &amp; nội dung điền sẵn</div></div>'
+      qrBlock='<div class="cn-qrbox"><img class="cn-qr-img" src="'+qrUrl+'" alt="QR mua chi nhánh"><div class="cn-qrlab">Quét bằng app ngân hàng — số tiền &amp; nội dung điền sẵn</div>'+(window.snQrNut?window.snQrNut(bank.bankName):'')+'</div>'
         +'<div class="cn-info">'
         +'<div class="cn-line"><span>🏦 Ngân hàng</span><b>'+escHtml(bank.bankName||'')+'</b></div>'
         +'<div class="cn-line"><span>🔢 Số TK</span><b>'+escHtml(bank.account)+' <button type="button" class="cn-cp" data-cp="'+escHtml(bank.account)+'">Copy</button></b></div>'
@@ -9703,16 +9720,13 @@ async function skDiag(){
     var pm=(typeof priceFor==='function')?priceFor(MA_POS):((P&&P.posPricePerMonth>0)?P.posPricePerMonth:0);
     var priceHtml=pm?('<div style="background:#eafaf3;border:1px solid #b7e4d2;border-radius:10px;padding:10px 13px;font-size:13.5px;line-height:1.8;margin:10px 0"><div style="font-weight:700;color:#0a5f4a;margin-bottom:2px">💰 Giá gói Bán hàng: '+fmt(pm)+'/tháng</div>3 tháng: <b>'+fmt(giaGiaHan(pm,3))+'</b> · 6 tháng: <b>'+fmt(giaGiaHan(pm,6))+'</b> · 12 tháng: <b>'+fmt(giaGiaHan(pm,12))+'</b> 🎁</div>'):'';
     var expired=(info&&info.expired&&info.until)?('<div style="background:#fff3cd;border:1px solid #ffe08a;border-radius:10px;padding:9px 12px;font-size:13px;color:#8a6d00;margin-bottom:10px">'+(info.trial?'Bản dùng thử Bán hàng đã kết thúc ngày ':'Gói Bán hàng đã hết hạn ngày ')+fmtDateRaw(info.until)+'. Nâng cấp để dùng tiếp.</div>'):'';
-    var bankHtml=bank?('<div style="background:#f0f7f4;border:1px solid #d6e9e1;border-radius:10px;padding:11px 13px;font-size:13.5px;line-height:1.7;margin:10px 0">'
-        +'<div style="font-weight:700;color:#0a5f4a;margin-bottom:4px">Chuyển khoản nâng cấp</div>'
-        +'Ngân hàng: <b>'+escHtml(bank.bankName||'')+'</b><br>Số TK: <b>'+escHtml(bank.account)+'</b><br>Chủ TK: <b>'+escHtml(bank.accName||'')+'</b><br>'
-        +'<span style="color:#6b7872">Ghi <b>SEVQR + email của bạn + chữ POS</b> trong nội dung CK để chủ phần mềm duyệt đúng gói (hoặc bấm nút quét QR bên dưới để điền sẵn).</span></div>')
+    var bankHtml=bank?''
       :'<div style="font-size:13px;color:#6b7872;margin:8px 0">Vui lòng liên hệ chủ phần mềm để nâng cấp gói Bán hàng.</div>';
     el.style.cssText='position:fixed;inset:0;z-index:4000;background:rgba(8,18,15,.55);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
     el.innerHTML='<div style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:22px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)">'
       +'<div style="font-size:34px;text-align:center">🛒</div>'
-      +'<div style="font-weight:800;font-size:18px;text-align:center;margin:6px 0 4px;color:#15211d">Bán hàng là gói nâng cấp</div>'
-      +'<div style="text-align:center;color:#6b7872;font-size:14px;margin-bottom:12px">Phần POS + Kho (bán hàng, in bill, tồn kho, nhiều chi nhánh, nhân viên…) cần nâng cấp riêng. Sổ Nợ của bạn vẫn dùng bình thường.</div>'
+      +'<div style="font-weight:800;font-size:18px;text-align:center;margin:6px 0 4px;color:#15211d">'+(expired?(info.trial?'Hết ngày dùng thử Bán hàng':'Phần Bán hàng đã hết hạn'):'Phần Bán hàng trả tiền riêng')+'</div>'
+      +'<div style="text-align:center;color:#6b7872;font-size:14px;margin-bottom:12px;line-height:1.5">'+(expired?'Hàng hóa, đơn cũ vẫn còn nguyên, trả tiền xong là mở lại đủ. ':'Gồm bán hàng, in hóa đơn, kho, nhân viên, báo cáo. ')+'Sổ Nợ của bạn vẫn dùng bình thường.</div>'
       +expired+priceHtml+bankHtml
       +'<button onclick="skClosePosUpsell();openRenew(\'pos\')" style="width:100%;background:#0d7a5f;color:#fff;border:none;border-radius:12px;padding:14px;font-weight:800;font-size:15px;cursor:pointer">💳 Nâng cấp / Gia hạn ngay (quét QR)</button>'
       +'<button onclick="skRequestPos()" style="width:100%;background:#eef7f2;color:#0a5f4a;border:none;border-radius:12px;padding:11px;font-weight:700;font-size:13.5px;margin-top:8px;cursor:pointer">📩 Chỉ gửi yêu cầu (chuyển khoản sau)</button>'
@@ -17827,6 +17841,11 @@ import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePasswor
           if (isNaN(until)) continue;
           const conLai = Math.ceil((until.getTime() - Date.now()) / 86400000);
           if (conLai < 1 || conLai > NGAY_NHAC) continue;
+          if (it.ma === 'sono') continue;   /* [TT2] */
+          const _nay = new Date().toDateString(); let _cu = ''; try { _cu = localStorage.getItem('sn_nhac_pos') || ''; } catch (e) {}
+          if (_cu === _nay) continue;
+          for (let k = 0; k < 600 && document.querySelector('.modal-overlay.active,#modal-renew-nudge.active'); k++) await sleep(500);
+          if (!auth.currentUser || auth.currentUser.uid !== u.uid) continue;
           hienBang(it, conLai, until);
         } catch (e) {}
       }
@@ -17861,7 +17880,7 @@ import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePasswor
         '</div>';
       boc().appendChild(card);
       const donDep = () => { card.remove(); const c = document.getElementById('nhac-wrap'); if (c && !c.children.length) c.remove(); };
-      card.querySelector('.nhac-x').onclick = donDep;
+      card.querySelector('.nhac-x').onclick = () => { try { localStorage.setItem('sn_nhac_pos', new Date().toDateString()); } catch (e) {} donDep(); };   /* [TT2] để sau: mai mới nhắc lại */
       card.querySelector('.nhac-go').onclick = () => { donDep(); if (typeof window.openRenew === 'function') window.openRenew(it.kind); };
     }
   } catch (e) {}
@@ -18846,7 +18865,7 @@ Cần dùng cả hai thì mua cả hai gói.</li>
 <li>Màn hình hiện ra một <b>mã QR vuông</b>. Bây giờ:
 <ul>
 <li>Nếu chuyển bằng <b>máy khác</b>: mở app ngân hàng trên máy đó → chọn Quét mã QR → hướng vào màn hình này.</li>
-<li>Nếu chuyển bằng <b>chính máy này</b>: chụp màn hình lại, rồi mở app ngân hàng chọn "quét mã từ thư viện ảnh".</li>
+<li>Nếu chuyển bằng <b>chính máy này</b>: bấm <b>📥 Lưu ảnh mã QR</b> ngay dưới mã, rồi mở app ngân hàng, bấm quét mã QR, chọn lấy ảnh có sẵn trong máy.</li>
 </ul></li>
 <li>Kiểm tra lại số tiền hiện trên app ngân hàng → bấm chuyển.</li>
 <li>Chuyển xong, quay lại app, <b>kéo xuống ngay dưới mã QR</b> và bấm nút xanh <b>✅ Tôi đã chuyển khoản</b>. App báo ngay cho chủ phần mềm biết để mở hạn nhanh hơn. Sau đó chờ được kích hoạt.</li>
@@ -18863,7 +18882,7 @@ a:`<b class="snai-h">🔒 Tài khoản chưa kích hoạt / hết hạn</b>
 <ol>
 <li>Ngay trên màn hình đỏ đó có nút <b>Gia hạn</b> → bấm vào.</li>
 <li><b>Chọn số tháng</b> bạn muốn mua.</li>
-<li>Màn hình hiện <b>mã QR</b> → dùng app ngân hàng quét và chuyển khoản.</li>
+<li>Màn hình hiện <b>mã QR</b> → dùng app ngân hàng quét và chuyển khoản. Trả bằng chính máy này thì bấm <b>📥 Lưu ảnh mã QR</b> trước.</li>
 <li>Chuyển xong, bấm nút xanh <b>✅ Tôi đã chuyển khoản</b> ngay dưới mã QR để báo cho chủ phần mềm. Nhớ <b>chụp lại màn hình biên lai</b> giữ làm bằng chứng.</li>
 <li>Chờ được kích hoạt (thường rất nhanh), rồi <b>đóng hẳn app và mở lại</b>.</li>
 </ol>
@@ -21953,7 +21972,7 @@ a:`<b class="snai-h">⏳ Đã chuyển tiền nhưng vẫn báo hết hạn</b>
 </ol>
 <div class="snai-ok">✅ <b>Trong lúc chờ, dữ liệu vẫn nguyên vẹn.</b> Hết hạn chỉ là <b>tạm khóa cửa</b>, không xóa gì cả. Mở hạn xong vào lại là thấy đủ.</div>
 <div class="snai-warn">⚠️ <b>Tuyệt đối đừng đăng ký một email mới</b> vì tưởng mất tài khoản. Email mới là cái tủ trống, toàn bộ dữ liệu của bạn vẫn nằm ở email cũ.</div>
-<div class="snai-tip">💡 Lần sau nên gia hạn <b>trước khi hết hạn 2–3 ngày</b>. App có băng nhắc ở đầu màn hình khi còn ≤3 ngày — thấy băng đó là lo liền, đừng để đứt giữa buổi bán.</div>`},
+<div class="snai-tip">💡 Lần sau nên gia hạn <b>trước khi hết hạn 2–3 ngày</b>. App có dải nhắc màu vàng khi còn 7 ngày trở xuống — thấy dải đó là lo liền, đừng để đứt giữa buổi bán.</div>`},
 
 
 /* ═════════ BỔ SUNG v3 — 🌐 BÁN ONLINE · ĐẶT PHÒNG · CHUÔNG · CHỈ TẬN TAY ═════════ */
@@ -24495,8 +24514,8 @@ var TOURS={
    {s:'#modal-tools .btn-renew',t:'Bấm <b>💳 Gia hạn tài khoản</b>.'},
    {s:'#modal-renew .rn-tabs',w:'see',t:'Chọn gói cần gia hạn: <b>📒 Sổ Nợ</b> hoặc <b>🛒 Bán hàng (POS)</b>.'},
    {s:'#modal-renew .rn-months',w:'see',t:'Chọn <b>số tháng</b>. Ngay dưới có <b>Gói năm</b> được tặng thêm tháng — lợi nhất.'},
-   {s:'#rn-body',w:'see',opt:1,t:'Mở app ngân hàng, <b>quét mã QR</b> ở đây rồi chuyển khoản. Nội dung chuyển khoản đã có sẵn email của bạn.'}],
-   done:'Chuyển xong thì chờ chủ phần mềm kích hoạt. Cần nhanh thì gọi 0977 823 979.'},
+   {s:'#rn-body',w:'see',opt:1,t:'Mở app ngân hàng, <b>quét mã QR</b> ở đây rồi chuyển khoản. Trả bằng chính máy này thì bấm <b>📥 Lưu ảnh mã QR</b> trước. Nội dung chuyển khoản đã có sẵn email của bạn.'}],
+   done:'Chuyển xong thì bấm nút xanh Tôi đã chuyển khoản rồi chờ app mở. Cần nhanh thì gọi 0977 823 979.'},
  'so-tk':{n:'Cài số tài khoản ngân hàng',e:'Cài số tài khoản ngân hàng để tạo QR',g:'set',st:[S_SONO,S_SET,
    {s:'#snbh-topbar [data-snbh="account"]',t:'Bấm <b>🏦 Số tài khoản</b>.'},
    {s:'#set-bank',w:'see',t:'Chọn <b>ngân hàng</b> của bạn trong danh sách.'},
@@ -25537,7 +25556,7 @@ KTG['sn:modal-renew']={n:'Bảng 💳 Gia hạn tài khoản',kb:'Gia hạn tài
   if(!ktAck(L,'thang')) return KS(ktv('.rn-months',r)||ktv('#rn-year-btn',r),'Chọn '+ktB('số tháng')+': 1 · 3 · 6 tháng, hoặc nút '+ktB('Gói năm')+' ngay dưới (được tặng thêm tháng — lợi nhất).','Đang chọn: <b>'+esc(kttx(m)||'—')+'</b>. Chọn xong bấm <b>Xong, tiếp ▶</b>.','see',{ack:'thang'});
   var qr=ktv('#rn-body .rn-qrbox img',r),ck=ktv('#rn-body [onclick^="snDaCK"]',r);
   if(!qr&&!ck) return KS(ktv('#rn-body',r)||null,'Chưa hiện mã QR chuyển khoản.','Đọc dòng chữ trong khung (máy nhân viên phải gia hạn trên máy chủ shop · chưa có giá gói…). Cần gấp thì gọi hotline ở cuối bảng.','info');
-  if(!ktAck(L,'qr')) return KS(qr||ktv('#rn-body',r),'Mở '+ktB('app ngân hàng')+' → chọn quét mã QR → quét mã này → chuyển khoản.','Số tiền và nội dung chuyển khoản đã điền sẵn — <b>giữ nguyên nội dung</b> để chủ phần mềm mở đúng tài khoản. Chuyển xong bấm <b>Xong, tiếp ▶</b>.','see',{ack:'qr'});
+  if(!ktAck(L,'qr')) return KS(qr||ktv('#rn-body',r),'Mở '+ktB('app ngân hàng')+' → chọn quét mã QR → quét mã này → chuyển khoản.','Trả bằng chính máy này thì bấm <b>📥 Lưu ảnh mã QR</b> rồi vào app ngân hàng chọn ảnh đó. Số tiền và nội dung đã điền sẵn — <b>giữ nguyên nội dung</b> để chủ phần mềm mở đúng tài khoản. Chuyển xong bấm <b>Xong, tiếp ▶</b>.','see',{ack:'qr'});
   return KS(ck,'Chuyển xong thì bấm '+ktB('✅ Tôi đã chuyển khoản')+'.','Chủ phần mềm nhận báo ngay và mở hạn. Cần gấp thì gọi số hotline ở cuối bảng.','click');
 }};
 KTG['sn:modal-rem']={n:'Bảng 🔔 Nhắc nợ tự động',kb:'Bật nhắc nợ tự động',done:'Từ giờ mỗi lần mở app, danh sách khách cần nhắc hiện ở đầu màn Sổ Nợ.',st:function(L){
@@ -26400,7 +26419,8 @@ function ktSosPlace(L){
   try{ var hb=0; ['#snbh-topbar','#snbh-posnav','#pos-screen .sk-top'].forEach(function(s){ var e=document.querySelector(s); if(e){ var r=e.getBoundingClientRect(); if(r.height>0&&r.top<80&&r.bottom>hb) hb=r.bottom; } }); if(hb>0&&hb<H*0.3) y0=Math.max(y0,Math.round(Y+hb+8)); }catch(e){}   /* [GD56] */
   var C=[[Math.round(X+(W-w)/2),y0],[Math.round(X+8),y0],[Math.round(X+W-w-8),y0],[Math.round(X),Math.round(Y+H*0.42)],[Math.round(X+8),Math.round(Y+H-h-sf.b-12)],[Math.round(X+W-w-8),Math.round(Y+H-h-sf.b-12)]];
   var pk=null,i,mb=ktMepBang(L);
-  if(mb&&mb-h-6>=Y+sf.t+4) pk=[Math.round(X+(W-w)/2),Math.round(mb-h-6)];
+  if(L.k==='auth') try{ var _t=document.querySelector('#auth-screen .auth-box h1'),_g=document.createRange(),_r; _g.selectNodeContents(_t); _r=_g.getBoundingClientRect(); var _b=_t.getBoundingClientRect(),_x=Math.round(Math.min(_b.right,X+W-8)-w); if(_r.height>0&&_r.right+6<=_x&&_r.top>=Y&&_r.bottom<Y+H) pk=[_x,Math.max(Math.round(Y+sf.t+4),Math.round(_r.top+_r.height/2-h/2-4))]; }catch(e){}   /* [TT2] */
+  if(!pk&&mb&&mb-h-6>=Y+sf.t+4) pk=[Math.round(X+(W-w)/2),Math.round(mb-h-6)];
   for(i=0;i<C.length&&!pk;i++){ if(ktFree(C[i][0],C[i][1],w,h)&&!ktCoChu(C[i][0],C[i][1],w,h)) pk=C[i]; }
   for(i=0;i<C.length&&!pk;i++){ if(ktFree(C[i][0],C[i][1],w,h)) pk=C[i]; }
   if(!pk) pk=C[0];
@@ -27959,7 +27979,7 @@ try{
     +'<li>Có thể <b>không quét được mã vạch</b> (camera bị chặn); máy Android còn không chọn được danh bạ, không bấm Chia sẻ được.</li>'
     +'<li>Không cài được app vào màn hình chính.</li></ul>'
     +'<b>🪜 Cách xử lý — làm ngay từng bước:</b><ol>'
-    +'<li>Tìm <b>khung nhắc màu vàng</b>: ở màn Đăng nhập nằm bên dưới nút Đăng ký; đang trong app thì ở đầu màn Sổ Nợ. Có nút <b>Mở bằng Chrome</b> thì bấm nút đó là xong. Không có thì bấm nút <b>📋 Sao chép link</b> → app báo <b>✅ Đã sao chép link</b>.</li>'
+    +'<li>Tìm <b>khung nhắc màu vàng</b>: ở màn Đăng nhập nằm bên dưới nút Đăng ký; đang trong app thì ở đầu màn Sổ Nợ. Có nút <b>Mở bằng Chrome</b> thì bấm nút đó; Facebook hỏi <b>Bạn đang rời khỏi ứng dụng</b> thì bấm <b>TIẾP TỤC</b> là xong, không phải lỗi. Không có thì bấm nút <b>📋 Sao chép link</b> → app báo <b>✅ Đã sao chép link</b>.</li>'
     +'<li>Thoát Zalo/Facebook ra.</li>'
     +'<li>Mở trình duyệt <b>thật</b> của máy: <b>Chrome</b> nếu là Android · <b>Safari</b> nếu là iPhone.</li>'
     +'<li>Bấm vào <b>ô địa chỉ</b> ở trên cùng → <b>bấm giữ</b> khoảng 1 giây → bấm <b>Dán</b> → bấm <b>Đi</b> (hoặc Enter) trên bàn phím.</li>'
@@ -30792,6 +30812,23 @@ try{
     sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Ghi nợ cho khách chưa có tên:</b> thêm tên xong là app mở luôn ô ghi số tiền.</div>'; });
   })();
 }catch(e){ try{ console.warn('[KM2] trợ lý',e); }catch(x){} }
+/* ═════════════ 6a26) [TT2] CẬP NHẬT TRỢ LÝ — TRẢ TIỀN BẰNG MÃ QR TRÊN CHÍNH ĐIỆN THOẠI ĐANG CẦM (SN156) ═════════════ */
+try{
+  (function(){
+    function them(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); }
+    function sua(t,f){ var x=byTitle(t); if(!x){ try{ console.warn('[TT2] không thấy bài',t); }catch(z){} return; } var a=f(x.a); if(a&&a!==x.a){ x.a=a; x._a=nrm(strip(a)); } }
+    them({c:'bd',t:'Lưu ảnh mã QR để trả tiền bằng chính điện thoại này',
+      k:'luu anh ma qr tra tien bang chinh dien thoai nay cung mot may khong quet duoc ma tren may minh khach khong quet duoc ma vi chi co mot dien thoai chep so tai khoan ma qr khong hien mat mang',
+      a:'<b class="snai-h">📥 Chỉ có một điện thoại, sao quét mã?</b>Dưới mã QR có nút <b>📥 Lưu ảnh mã QR</b>. Nút này có ở màn <b>Gia hạn</b> của bạn, ở <b>link nợ</b>, <b>link hóa đơn</b> và <b>link bán online</b> gửi khách.<ol>'
+       +'<li>Bấm <b>📥 Lưu ảnh mã QR</b>. iPhone thì chọn <b>Lưu hình ảnh</b>.</li>'
+       +'<li>Mở app ngân hàng, bấm <b>quét mã QR</b>.</li>'
+       +'<li>Chọn lấy ảnh có sẵn trong máy, chọn ảnh vừa lưu. Số tiền, nội dung điền sẵn.</li></ol>'
+       +'<div class="snai-tip">Link mở trong Zalo hay Facebook thì nút sẽ chỉ khách <b>nhấn giữ vào hình mã</b> để lưu, hoặc chụp màn hình. Khách không muốn lưu ảnh thì bấm <b>📋 Chép số tài khoản</b> rồi dán vào app ngân hàng.</div>'
+       +'<div class="snai-ok">✅ Mạng yếu làm hình mã không tải được thì app tự vẽ mã, khách vẫn quét như thường.</div>'});
+    sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Khách trả tiền bằng chính điện thoại đang mở link:</b> dưới mã QR có nút Lưu ảnh mã QR và Chép số tài khoản.</div>'; });
+    sua('Gia hạn tài khoản — giá bao nhiêu?',function(a){ return a+'<div class="snai-tip">Giá từng phần ghi ngay trên 2 nút <b>📒 Sổ Nợ</b> và <b>🛒 Bán hàng</b> ở đầu màn Gia hạn. Hết hạn thì khách, số nợ, hàng hóa vẫn còn nguyên, trả tiền xong là mở lại đủ.</div>'; });
+  })();
+}catch(e){ try{ console.warn('[TT2] trợ lý',e); }catch(x){} }
 /* ═════════════ 6a7) [TL1] TRỢ LÝ HIỂU CÂU HỎI THƯỜNG NGÀY ═════════════
    Cách tìm cũ cộng điểm theo từng chữ nên bài nào dài, nhiều từ khoá là hay thắng oan ("khách trả bớt nợ" ra bài Giao ca).
    Lớp này so câu hỏi với các CÁCH HỎI quen của từng bài, chữ hiếm nặng ký hơn chữ thường gặp; chỉ khi chắc hơn mới đổi bài đứng đầu. */
@@ -30813,6 +30850,7 @@ try{
   }
   /* cách hỏi quen của từng bài (khoá = đầu tên bài) */
   var H={
+  'Lưu ảnh mã QR để trả tiền bằng chính điện thoại này':'chỉ có một điện thoại sao quét mã qr|khách mở link nợ không quét được mã|làm sao lưu mã qr|trả tiền bằng chính điện thoại này|mã qr không hiện lúc mất mạng|khách muốn chép số tài khoản|quét mã trên cùng một máy|tải mã qr về máy|lưu hình mã qr',
   'Mới dùng app, bắt đầu từ đâu':'đăng ký xong rồi làm gì|mới đăng ký giờ làm gì|làm gì trước tiên|người mới bắt đầu từ đâu|3 việc đầu tiên là gì|tắt 3 việc đầu tiên|tập dùng app',
   'Đăng ký tài khoản mới':'không nhớ email của mình|quên email thì đăng ký sao|chưa có email thì đăng ký sao|đăng ký báo email đã có tài khoản|đăng ký bằng số điện thoại được không|đăng ký không được',
   'Khuyến mãi: mua mấy tặng mấy':'mua 5 tặng 1 cài sao|đặt khuyến mãi|tạo khuyến mãi|giảm giá giờ vắng khách|giảm giá theo giờ|giảm giá cuối tuần|muốn giảm giá cả nhóm bia|mua 2 tặng 1|đơn lớn bớt tiền|tắt khuyến mãi|xả hàng giảm giá|giảm giá buổi chiều|giảm giá cà phê buổi chiều|giảm giá món buổi tối',
@@ -32926,7 +32964,7 @@ window.AIB={ sapHet:function(){ freshen(); return forecast().low; },   /* [DH1] 
       if(BANK){
         var noi='SEVQR '+(email?email+' ':'')+m.lic;
         var url='https://img.vietqr.io/image/'+BANK.bin+'-'+BANK.account+'-compact2.png?amount='+total+'&addInfo='+encodeURIComponent(noi)+'&accountName='+encodeURIComponent(BANK.accName||'');
-        qr='<div class="m-qr"><img src="'+url+'" alt="QR mua gói ngành"><div class="m-qrlab">Quét bằng app ngân hàng — số tiền &amp; nội dung điền sẵn</div></div>'
+        qr='<div class="m-qr"><img src="'+url+'" alt="QR mua gói ngành"><div class="m-qrlab">Quét bằng app ngân hàng — số tiền &amp; nội dung điền sẵn</div>'+(window.snQrNut?window.snQrNut(BANK.bankName):'')+'</div>'
           +'<div class="m-info">'
           +'<div class="m-line"><span>🏦 Ngân hàng</span><b>'+esc(BANK.bankName)+'</b></div>'
           +'<div class="m-line"><span>🔢 Số TK</span><b>'+esc(BANK.account)+' <button type="button" class="m-cp" data-ngm="cp" data-v="'+esc(BANK.account)+'">Copy</button></b></div>'
@@ -51793,7 +51831,7 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
   function hopCong(){
     var d=document.createElement('div');d.className='sn-zl';d.id='sn-zl-g';d.setAttribute('role','note');
     d.innerHTML='<div class="sn-zl-t">Bạn đang mở app '+esc(noi)+'</div>'+
-      '<div>Đăng ký, dùng thử luôn ở đây cũng được. Muốn mai mở lại cho dễ, in và nói được thì mở bằng <b>'+esc(BR)+'</b>.</div>'+
+      '<div>Đăng ký, dùng thử luôn ở đây cũng được. Muốn mai mở lại cho dễ, in và nói được thì mở bằng <b>'+esc(BR)+'</b>.'+(NUT_MO?' '+esc(ten)+' hỏi có rời đi không thì bấm <b>Tiếp tục</b>.':'')+'</div>'+
       '<div class="sn-zl-r">'+NUT_MO+'<button type="button" class="sn-zl-cp">📋 Sao chép link</button></div>'+
       '<div class="sn-zl-ln" hidden>'+esc(link)+'</div>'+
       '<div class="sn-zl-st" role="status" aria-live="polite"></div>';
@@ -51802,7 +51840,7 @@ html.sn-zl-on #inapp-banner,html.sn-zl-on #iab-bar{display:none!important}
   function hopApp(id){
     var w=document.createElement('div');w.id=id;w.className='sn-zl-w';
     w.innerHTML='<div class="sn-zl sn-zl-gon" role="note"><button type="button" class="sn-zl-x" aria-label="Ẩn nhắc nhở" title="Ẩn">✕</button>'+
-      '<div class="sn-zl-t">⚠️ Đang mở app '+esc(noi)+': '+esc(THIEU_GON)+'.</div>'+
+      '<div class="sn-zl-t">⚠️ Đang mở app '+esc(noi)+': '+esc(THIEU_GON)+'.'+(NUT_MO?' Bấm nút dưới, '+esc(ten)+' hỏi thì bấm Tiếp tục.':'')+'</div>'+
       '<div class="sn-zl-r">'+NUT_MO+'<button type="button" class="sn-zl-cp">📋 Sao chép link</button>'+(NUT_MO?'':'<span>rồi mở bằng <b>'+esc(BR)+'</b></span>')+'</div>'+
       '<div class="sn-zl-ln" hidden>'+esc(link)+'</div>'+
       '<div class="sn-zl-st" role="status" aria-live="polite"></div></div>';
@@ -60594,5 +60632,116 @@ function gon(c){
 var t=setInterval(function(){ var M=window.SKMOD; if(!M||!M.on) return; clearInterval(t); M.on('prod:form',function(c){ setTimeout(function(){ gon(c); },0); }); },300);
 })();</script>
 <!-- ═══════════════ HẾT [KM2] ═══════════════ -->
+<!-- ═════════ [TT2] TRẢ TIỀN BẰNG MÃ QR TRÊN CHÍNH ĐIỆN THOẠI ĐANG CẦM (SN156): lưu ảnh mã, chép số tài khoản, trang vẽ mã hỏng hay mất mạng thì app tự vẽ mã ═════════ -->
+<style>
+.qr-luu-o{margin:10px auto 0;max-width:340px;text-align:left}
+.qr-luu,.qr-chep{display:block;width:100%;min-height:46px;border-radius:12px;font:700 15px/1.3 inherit;font-family:inherit;cursor:pointer;padding:10px 12px;margin:0 0 8px}
+.qr-luu{background:#0b5a45;color:#fff;border:none}
+.qr-chep{background:#fff;color:#0b5a45;border:1.5px solid #0b5a45}
+.qr-luu-n{font-size:13px;line-height:1.5;color:#46554f}
+.qr-luu-n.xong{background:#eafaf3;border:1px solid #b7e4d2;border-radius:10px;padding:9px 11px;color:#0a4a39}
+@media print{.qr-luu-o{display:none !important}}
+</style>
+<script>
+(function(){
+'use strict';
+if(window.snVQ) return;
+var D=document;
+/* ── nội dung mã chuyển khoản (chuẩn VietQR) ── */
+function o2(id,v){ v=String(v); return id+(v.length<10?'0':'')+v.length+v; }
+function crc(s){ var c=0xFFFF; for(var i=0;i<s.length;i++){ c^=s.charCodeAt(i)<<8; for(var j=0;j<8;j++) c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF; } return ('0000'+c.toString(16).toUpperCase()).slice(-4); }
+function bo(s){ s=String(s==null?'':s); try{ s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,''); }catch(e){} return s.replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\x20-\x7e]/g,'').replace(/\s+/g,' ').trim(); }
+function ma(bin,acc,tien,noi){
+  bin=String(bin||'').replace(/\D/g,''); acc=String(acc||'').replace(/[^0-9A-Za-z]/g,''); tien=Math.round(Number(tien)||0); noi=bo(noi).slice(0,90);
+  if(bin.length!==6||!acc||acc.length>19) return '';
+  var s=o2('00','01')+o2('01',tien>0?'12':'11')+o2('38',o2('00','A000000727')+o2('01',o2('00',bin)+o2('01',acc))+o2('02','QRIBFTTA'))+o2('53','704')+(tien>0?o2('54',tien):'')+o2('58','VN')+(noi?o2('62',o2('08',noi)):'')+'6304';
+  return s+crc(s);
+}
+/* ── vẽ mã QR (kiểu chữ thường, mức sửa lỗi M, cỡ 1 tới 12) ── */
+var EC=[0,10,16,26,18,24,16,18,22,22,26,30,22], KH=[0,1,1,1,2,2,4,4,4,5,5,5,8];
+function soO(v){ var r=(16*v+128)*v+64; if(v>1){ var n=Math.floor(v/7)+2; r-=(25*n-10)*n-55; if(v>6) r-=36; } return r; }
+function nhan(x,y){ var z=0; for(var i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=((y>>>i)&1)*x; } return z; }
+function chia(n){ var r=[],i,j,g=1; for(i=0;i<n-1;i++) r.push(0); r.push(1); for(i=0;i<n;i++){ for(j=0;j<n;j++){ r[j]=nhan(r[j],g); if(j+1<n) r[j]^=r[j+1]; } g=nhan(g,2); } return r; }
+function du(d,h){ var r=h.map(function(){return 0;}); d.forEach(function(b){ var f=b^r.shift(); r.push(0); h.forEach(function(c,i){ r[i]^=nhan(c,f); }); }); return r; }
+function bang(s){
+  var b=[],i,v,dl=0; for(i=0;i<s.length;i++) b.push(s.charCodeAt(i)&255);
+  for(v=1;v<=12;v++){ dl=(soO(v)>>3)-EC[v]*KH[v]; if(4+(v<10?8:16)+b.length*8<=dl*8) break; } if(v>12) return null;
+  var bit=[]; function them(x,n){ for(var k=n-1;k>=0;k--) bit.push((x>>>k)&1); }
+  them(4,4); them(b.length,v<10?8:16); b.forEach(function(x){ them(x,8); }); them(0,Math.min(4,dl*8-bit.length)); while(bit.length%8) bit.push(0);
+  var da=[]; for(i=0;i<bit.length;i+=8){ var z=0; for(var k=0;k<8;k++) z=(z<<1)|bit[i+k]; da.push(z); } for(var p=0xEC;da.length<dl;p^=0xEC^0x11) da.push(p);
+  var tong=soO(v)>>3,nk=KH[v],ec=EC[v],ngan=nk-tong%nk,dai=Math.floor(tong/nk),kh=[],h=chia(ec),q=0,ra=[],j;
+  for(i=0;i<nk;i++){ var dd=da.slice(q,q+dai-ec+(i<ngan?0:1)); q+=dd.length; var e=du(dd,h); if(i<ngan) dd.push(-1); kh.push(dd.concat(e)); }
+  for(i=0;i<kh[0].length;i++) for(j=0;j<nk;j++) if(kh[j][i]>=0) ra.push(kh[j][i]);
+  var N=v*4+17,M=[],F=[],x,y; for(y=0;y<N;y++){ M.push([]); F.push([]); for(x=0;x<N;x++){ M[y].push(0); F[y].push(0); } }
+  function dat(x,y,d){ M[y][x]=d?1:0; F[y][x]=1; }
+  for(i=0;i<N;i++){ dat(6,i,i%2===0); dat(i,6,i%2===0); }
+  [[3,3],[N-4,3],[3,N-4]].forEach(function(c){ for(var a=-4;a<=4;a++) for(var t=-4;t<=4;t++){ var X=c[0]+t,Y=c[1]+a,m=Math.max(Math.abs(a),Math.abs(t)); if(X>=0&&X<N&&Y>=0&&Y<N) dat(X,Y,m!==2&&m!==4); } });
+  var vt=[]; if(v>1){ var na=Math.floor(v/7)+2,st=Math.ceil((N-13)/(na*2-2))*2; vt=[6]; for(i=N-7;vt.length<na;i-=st) vt.splice(1,0,i); }
+  vt.forEach(function(X,i1){ vt.forEach(function(Y,i2){ var c=vt.length-1; if((i1===0&&i2===0)||(i1===0&&i2===c)||(i1===c&&i2===0)) return; for(var a=-2;a<=2;a++) for(var t=-2;t<=2;t++) dat(X+t,Y+a,Math.max(Math.abs(a),Math.abs(t))!==1); }); });
+  function dang(mk){ var d=mk,r=d,i; for(i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); var w=((d<<10)|r)^0x5412; function g(i){ return (w>>>i)&1; }
+    for(i=0;i<=5;i++) dat(8,i,g(i)); dat(8,7,g(6)); dat(8,8,g(7)); dat(7,8,g(8)); for(i=9;i<15;i++) dat(14-i,8,g(i));
+    for(i=0;i<8;i++) dat(N-1-i,8,g(i)); for(i=8;i<15;i++) dat(8,N-15+i,g(i)); dat(8,N-8,1); }
+  dang(0);
+  if(v>=7){ var r=v; for(i=0;i<12;i++) r=(r<<1)^((r>>>11)*0x1F25); var w=(v<<12)|r; for(i=0;i<18;i++){ var a=N-11+i%3,c=Math.floor(i/3); dat(a,c,(w>>>i)&1); dat(c,a,(w>>>i)&1); } }
+  var n=0; for(var R=N-1;R>=1;R-=2){ if(R===6) R=5; for(var V=0;V<N;V++) for(j=0;j<2;j++){ x=R-j; y=((R+1)&2)===0?N-1-V:V; if(!F[y][x]&&n<ra.length*8){ M[y][x]=(ra[n>>>3]>>>(7-(n&7)))&1; n++; } } }
+  function lat(mk){ for(var y=0;y<N;y++) for(var x=0;x<N;x++){ if(F[y][x]) continue; var t=[(x+y)%2,y%2,x%3,(x+y)%3,(Math.floor(x/3)+Math.floor(y/2))%2,x*y%2+x*y%3,(x*y%2+x*y%3)%2,((x+y)%2+x*y%3)%2][mk]; if(t===0) M[y][x]^=1; } }
+  function diem(){ var s=0,y,x,k,den=0; for(var H=0;H<2;H++) for(y=0;y<N;y++){ var run=0,mau=-1,ch=''; for(x=0;x<N;x++){ var c=H?M[x][y]:M[y][x]; ch+=c; if(c===mau){ run++; if(run===5) s+=3; else if(run>5) s++; } else { mau=c; run=1; } } for(k=0;k+11<=N;k++){ var u=ch.substr(k,11); if(u==='10111010000'||u==='00001011101') s+=40; } }
+    for(y=0;y<N;y++) for(x=0;x<N;x++){ den+=M[y][x]; if(y<N-1&&x<N-1&&M[y][x]===M[y][x+1]&&M[y][x]===M[y+1][x]&&M[y][x]===M[y+1][x+1]) s+=3; }
+    return s+Math.floor(Math.abs(den*20-N*N*10)/(N*N))*10; }
+  var tot=0,min=1e9; for(i=0;i<8;i++){ dang(i); lat(i); var sc=diem(); if(sc<min){ min=sc; tot=i; } lat(i); } dang(tot); lat(tot);
+  return M;
+}
+/* ── đọc lại địa chỉ ảnh img.vietqr.io ⇒ ngân hàng, số tài khoản, tiền, nội dung ── */
+function doc(u){
+  var m=/img\.vietqr\.io\/image\/([^?#]+?)-([0-9A-Za-z]+)-[A-Za-z0-9_]+\.(?:png|jpg)(?:\?([^#]*))?/.exec(String(u||'')); if(!m) return null;
+  var o={bin:m[1],acc:m[2],tien:0,noi:'',ten:''};
+  (m[3]||'').split('&').forEach(function(p){ var i=p.indexOf('='),k=p.slice(0,i),v=p.slice(i+1); try{ v=decodeURIComponent(v.replace(/\+/g,' ')); }catch(e){} if(k==='amount') o.tien=Math.round(Number(v)||0); else if(k==='addInfo') o.noi=v; else if(k==='accountName') o.ten=v; });
+  o.ma=ma(o.bin,o.acc,o.tien,o.noi); return o.ma?o:null;
+}
+function veMa(g,M,x,y,w){ var n=M.length+8,c=Math.floor(w/n),d=Math.floor((w-c*n)/2)+4*c; g.fillStyle='#fff'; g.fillRect(x,y,w,w); g.fillStyle='#000'; for(var i=0;i<M.length;i++) for(var j=0;j<M.length;j++) if(M[i][j]) g.fillRect(x+d+j*c,y+d+i*c,c,c); }
+function anhVuong(o){ var M=bang(o.ma),cv=D.createElement('canvas'); if(!M) return ''; cv.width=cv.height=600; var g=cv.getContext('2d'); if(!g) return ''; veMa(g,M,0,0,600); return cv.toDataURL('image/png'); }
+function tienChu(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+'đ'; }
+function anhDu(o,nh){
+  var M=bang(o.ma),cv=D.createElement('canvas'); if(!M) return ''; cv.width=720; var d=[];
+  if(o.tien>0) d.push(['Số tiền',tienChu(o.tien)]); d.push([nh||'Số tài khoản',o.acc]); if(o.ten) d.push(['Chủ tài khoản',o.ten]); if(o.noi) d.push(['Nội dung',bo(o.noi)]);
+  cv.height=700+d.length*74+20; var g=cv.getContext('2d'); if(!g) return ''; g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); veMa(g,M,40,30,640);
+  g.textBaseline='middle'; d.forEach(function(r,i){ var y=725+i*74; g.fillStyle='#5a6b64'; g.textAlign='center'; g.font='400 22px sans-serif'; g.fillText(r[0],360,y-16); g.fillStyle='#10201a'; var c=30; do{ g.font='700 '+c+'px sans-serif'; c--; }while(c>14&&g.measureText(r[1]).width>660); g.fillText(r[1],360,y+16); });
+  return cv.toDataURL('image/png');
+}
+/* ── ảnh mã không tải được (mất mạng, trang vẽ mã hỏng) ⇒ app tự vẽ, khỏi mất đơn ── */
+window.addEventListener('error',function(e){
+  try{ var i=e.target; if(!i||i.tagName!=='IMG') return; var o=doc(i.getAttribute('src')); if(!o) return; var s=anhVuong(o); if(!s) return;
+    e.stopImmediatePropagation(); i.setAttribute('data-vq',i.getAttribute('src')); i.style.objectFit='contain'; i.style.background='#fff'; i.src=s; }catch(x){}
+},true);
+function trongApp(){ return /FBAN|FBAV|FB_IAB|Instagram|Zalo|TikTok|musical_ly|Messenger|Line\/|; wv\)/i.test(navigator.userAgent||''); }
+function laIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
+function anhGan(b){ var n=b; while((n=n.parentNode)&&n.querySelector){ var i=n.querySelector('img[src*="img.vietqr.io/image/"],img[data-vq]'); if(i) return i; } return null; }
+function nguon(i){ var s=i.getAttribute('src')||''; return doc(s)||doc(i.getAttribute('data-vq')); }
+function tep(u){ var bin=atob(u.split(',')[1]),a=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return new File([a],'ma-chuyen-khoan.png',{type:'image/png'}); }
+var SAU='Giờ mở app ngân hàng, bấm <b>quét mã QR</b>, chọn lấy ảnh có sẵn trong máy rồi chọn ảnh này.';
+window.snQrLuu=function(b){
+  var o=b.parentNode,n=o.querySelector('.qr-luu-n'),i=anhGan(b),t=i&&nguon(i); function noi(h){ n.innerHTML=h; n.classList.add('xong'); }
+  if(!t){ noi('Chưa lấy được mã. Bạn chép số tài khoản rồi chuyển khoản giúp nhé.'); return; }
+  if(trongApp()){ noi('<b>Nhấn giữ vào hình mã QR ở trên</b> chừng 1 giây rồi chọn lưu hình. '+SAU+' Không lưu được thì chụp màn hình cũng xong.'); return; }
+  var u=''; try{ u=anhDu(t,b.getAttribute('data-nh')||''); }catch(e){}
+  if(!u){ noi('Máy này chưa lưu ảnh được. Bạn chụp màn hình có mã QR. '+SAU); return; }
+  if(laIOS()){
+    try{ var f=tep(u); if(navigator.canShare&&navigator.canShare({files:[f]})){ navigator.share({files:[f]}).then(function(){ noi('Chọn <b>Lưu hình ảnh</b> là ảnh nằm trong máy. '+SAU); }).catch(function(e){ if(!(e&&e.name==='AbortError')) noi('Nhấn giữ vào hình mã QR ở trên rồi chọn lưu hình. '+SAU); }); return; } }catch(e){}
+    noi('Nhấn giữ vào hình mã QR ở trên rồi chọn lưu hình. '+SAU); return;
+  }
+  try{ var a=D.createElement('a'); a.href=u; a.download='ma-chuyen-khoan-'+(t.tien>0?t.tien:'qr')+'.png'; D.body.appendChild(a); a.click(); a.remove(); }catch(e){ noi('Bạn chụp màn hình có mã QR. '+SAU); return; }
+  noi('✅ <b>Đã lưu ảnh mã vào máy.</b> '+SAU+' Không thấy ảnh thì tìm trong mục Tải xuống.');
+};
+window.snQrChep=function(b,v){ v=String(v); var n=b.parentNode.querySelector('.qr-luu-n'); function xong(){ n.innerHTML='✅ Đã chép số tài khoản <b>'+v+'</b>. Mở app ngân hàng, nhấn giữ vào ô số tài khoản rồi chọn Dán.'; n.classList.add('xong'); }
+  function cu(){ var t=D.createElement('textarea'),k=false; t.value=v; t.setAttribute('readonly',''); t.style.cssText='position:fixed;left:0;top:0;opacity:0'; D.body.appendChild(t); t.select(); try{ t.setSelectionRange(0,99); k=D.execCommand('copy'); }catch(e){} t.remove(); if(k) xong(); else { n.innerHTML='Số tài khoản: <b style="user-select:all;-webkit-user-select:all">'+v+'</b>. Nhấn giữ vào số này để chép.'; n.classList.add('xong'); } }
+  try{ navigator.clipboard.writeText(v).then(xong,cu); }catch(e){ cu(); } };
+/* nh: tên ngân hàng · acc: có thì thêm nút chép số tài khoản */
+window.snQrNut=function(nh,acc){ var may=false; try{ may=window.matchMedia('(pointer:fine)').matches&&!(navigator.maxTouchPoints>0); }catch(e){}   /* máy tính: lấy điện thoại quét thẳng màn hình */
+  var h=String(nh||'').replace(/[&<>"']/g,''); acc=String(acc||'').replace(/[^0-9A-Za-z]/g,'');
+  if(may&&!acc) return '';
+  return '<div class="qr-luu-o">'+(may?'':'<button type="button" class="qr-luu" data-nh="'+h+'" onclick="snQrLuu(this)">📥 Lưu ảnh mã QR</button>')+(acc?'<button type="button" class="qr-chep" onclick="snQrChep(this,\''+acc+'\')">📋 Chép số tài khoản</button>':'')+'<div class="qr-luu-n">'+(may?'':'Trả bằng chính điện thoại này: lưu ảnh mã, mở app ngân hàng, bấm quét mã QR rồi chọn ảnh vừa lưu.')+'</div></div>'; };
+window.snVQ={ma:ma,bang:bang,doc:doc,anhDu:anhDu};
+})();
+</script>
 </body>
 </html>
