@@ -772,7 +772,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-27-SN161"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-27-SN162"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -60942,14 +60942,14 @@ async function noiVao(id,s){ var c={id:id,s:s,thu:0}, r=await goi(c,'taikhoan'),
 
 /* ───────── ĐƠN CỦA APP → HÓA ĐƠN ───────── */
 function gon(s,n){ return String(s||'').replace(/\s+/g,' ').trim().slice(0,n); }
-/* SePay bắt dòng nào cũng có mã hàng: lấy mã tiệm đặt, không có thì mã vạch, không có nữa thì mã trong app */
+/* SePay bắt dòng nào cũng có đơn vị và mã hàng: lấy mã tiệm đặt, không có thì mã vạch, không có nữa thì mã trong app */
 function maHang(id){ var p=id&&(C.products()||[]).filter(function(x){ return x.id===id; })[0]||{}, m=[p.sku,p.barcode,id], i, s; for(i=0;i<3;i++){ s=String(m[i]||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\w.-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40); if(s) return s; } return 'KHAC'; }
 /* cộng từng dòng luôn ra đúng số tiền khách trả: số lượng lẻ quá 2 số hay ra lẻ xu thì gói thành 1 dòng; giảm giá chia vào từng món */
 function dongHd(o){ var d=H.dongDon(o,H.phieu()), a=[], giam=0, tong=0, i, x;
-  d.a.forEach(function(z){ if(z.tien<0){ giam+=-z.tien; return; } var chan=Math.abs(Math.round(z.q*100)/100-z.q)<1e-9&&Math.abs(z.q*z.gia-z.tien)<1e-6&&z.gia===Math.round(z.gia); a.push(chan||!z.q?{id:z.id,ten:gon(z.ten,250)||'Hàng hóa',dv:gon(z.dv,30),q:z.q||1,gia:z.gia,tien:z.tien}:{id:z.id,ten:gon(z.ten+' ('+C.n(z.q)+' '+z.dv+')',250),dv:'',q:1,gia:z.tien,tien:z.tien}); tong+=z.tien; });
+  d.a.forEach(function(z){ if(z.tien<0){ giam+=-z.tien; return; } var chan=Math.abs(Math.round(z.q*100)/100-z.q)<1e-9&&Math.abs(z.q*z.gia-z.tien)<1e-6&&z.gia===Math.round(z.gia); a.push(chan||!z.q?{id:z.id,ten:gon(z.ten,250)||'Hàng hóa',dv:gon(z.dv,30)||(z.id===undefined?'lần':'cái'),q:z.q||1,gia:z.gia,tien:z.tien}:{id:z.id,ten:gon(z.ten+' ('+C.n(z.q)+' '+z.dv+')',250),dv:'phần',q:1,gia:z.tien,tien:z.tien}); tong+=z.tien; });
   if(giam>tong) giam=tong;
   var con=giam; a.forEach(function(z){ z.giam=tong?Math.min(z.tien,Math.floor(giam*z.tien/tong)):0; con-=z.giam; }); for(i=0;i<a.length&&con>0;i++){ x=Math.min(con,a[i].tien-a[i].giam); a[i].giam+=x; con-=x; }
-  return {con:d.con,a:a.map(function(z,k){ var r={line_number:k+1,line_type:z.tien>0?1:2,item_code:maHang(z.id),item_name:z.ten,quantity:z.q,unit_price:z.gia}; if(z.dv) r.unit=z.dv; if(z.giam) r.discount_amount=z.giam; return r; })}; }
+  return {con:d.con,a:a.map(function(z,k){ var r={line_number:k+1,line_type:z.tien>0?1:2,item_code:maHang(z.id),item_name:z.ten,unit:z.dv,quantity:z.q,unit_price:z.gia}; if(z.giam) r.discount_amount=z.giam; return r; })}; }
 function nguoiMua(h){ var b={type:h.ms?'company':'personal',name:gon(h.ten,200)||(h.ms?'':'Khách lẻ')}, lh=gon(h.lh,100), dt; if(h.ms){ b.tax_code=String(h.ms); if(h.ten) b.legal_name=b.name; else b.name='Người mua'; } if(h.dc) b.address=gon(h.dc,250); if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lh)) b.email=lh; else{ dt=lh.replace(/[^\d]/g,''); if(dt.length>=9&&dt.length<=12) b.phone=dt; } return b; }
 function taoHd(c,o,rf){ var d=dongHd(o); return {template_code:c.mau,invoice_series:c.ky,provider_account_id:c.tk,reference_code:rf,payment_method:o.method==='cash'?'TM':o.method==='qr'&&!(so(o.tm)>0)?'CK':'TM/CK',buyer:nguoiMua(o.hdt||{}),items:d.a,total_amount:d.con,notes:'Đơn '+H.ma(o)}; }
 function maGui(o){ var l=so((o.hdt||{}).l); return String(o.id).replace(/[^\w-]/g,'-').slice(0,60)+(l?'-L'+(l+1):''); }
