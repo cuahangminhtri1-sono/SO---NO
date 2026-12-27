@@ -251,6 +251,8 @@
   /* tabs Sổ Nợ / POS trong modal gia hạn */
   .rn-tabs{display:flex;gap:8px;margin-bottom:12px;}
   .rn-tab{flex:1;padding:10px 6px;border:1.5px solid var(--border);background:#fff;border-radius:9px;font-size:.9em;font-weight:700;color:var(--muted);cursor:pointer;}
+  .rn-hai{display:block;width:100%;margin:-4px 0 12px;color:#0b5a45;border-color:#0b5a45;border-style:dashed;}
+  .rn-hai.on{background:#0b5a45;color:#fff;border-style:solid;}
   .rn-tab small{display:block;font-size:.86em;font-weight:600;margin-top:2px;opacity:.9;}
   #rn-tab-sono.on{background:#7c3aed;color:#fff;border-color:#7c3aed;}
   #rn-tab-pos.on{background:#0d7a5f;color:#fff;border-color:#0d7a5f;}
@@ -530,6 +532,7 @@
       <button class="rn-tab on" id="rn-tab-sono" onclick="setRenewKind('sono')">📒 Sổ Nợ<small id="rn-g-sono"></small></button>
       <button class="rn-tab" id="rn-tab-pos" onclick="setRenewKind('pos')">🛒 Bán hàng (POS)<small id="rn-g-pos"></small></button>
     </div>
+    <button class="rn-tab rn-hai" id="rn-tab-hai" style="display:none" onclick="setRenewKind('hai')">🤝 Dùng cả hai? Trả chung một lần<small id="rn-g-hai"></small></button>
     <div class="settings-note" id="rn-topnote">Chọn số tháng rồi quét QR để chuyển khoản. <b>Nội dung chuyển khoản chính là SEVQR + email của bạn</b> nên chủ phần mềm sẽ biết và kích hoạt đúng tài khoản.</div>
     <div id="rn-exp" class="rn-exp-box"></div>
     <div class="rn-months">
@@ -768,7 +771,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-27-SN156"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-27-SN157"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -1049,6 +1052,7 @@ function _ec(e){return String((e&&(e.code||e.message))||'lỗi không rõ');}
 function _permHint(e){return (e&&e.code==='permission-denied')?' — Firestore Rules CHƯA cập nhật, hãy dán firestore.rules mới (xem Báo cáo).':'';}
 function priceFor(app){var B=BILLING||{};
   {var _g=_GR?Number(_GR[app]):0; if(_g>0)return Math.round(_g);}   /* giá riêng do app Quản trị đặt cho đúng khách này */
+  if(app==='sono_2p'){var _s=priceFor('sono'),_p=priceFor('sono_pos');return _s>0&&_p>0?_s+_p:0;}   /* [HP] trả chung = giá 2 phần cộng lại */
   if(app==='sono')return (B.priceSono>0?B.priceSono:(B.pricePerMonth>0?B.pricePerMonth:10000));
   if(app==='sono_pos')return (B.pricePos>0?B.pricePos:(B.posPricePerMonth>0?B.posPricePerMonth:0));
   if(app==='sono_cn')return (B.priceCn>0?B.priceCn:(B.priceCnPerMonth>0?B.priceCnPerMonth:10000));
@@ -1089,7 +1093,7 @@ function _admStat(L,a){
 }
 function normReq(id,x){x=x||{};var uid=x.uid,app=x.app||'';
   if(id.indexOf('__')>-1){var p=id.split('__');uid=uid||p[0];app=app||p[1]||'';}else{uid=uid||id;}
-  if(APP_IDS.indexOf(app)===-1)app='';
+  if(APP_IDS.indexOf(app)===-1&&app!=='sono_2p')app='';   /* [HP] */
   return {reqId:id,uid:uid,app:app,months:Number(x.months)||1,amount:Number(x.amount)||0,email:x.email||'',qty:Number(x.qty)||0};}
 function _pendingFor(uid,app){for(var i=0;i<_REQS.length;i++){var q=_REQS[i];
   if(q.uid===uid&&(q.app===app||(q.app===''&&app===MA_APP)))return q.reqId;}return '';}
@@ -1163,7 +1167,7 @@ window.loadAdminList=async function(){
         +'<div style="font-weight:700;color:#a05a00;margin-bottom:8px">📥 Yêu cầu gia hạn đang chờ ('+_REQS.length+')</div>'
         +_REQS.map(q=>{
           const em=q.email||_EMAILS[q.uid]||q.uid;
-          const tenApp=q.app?(APP_TEN[q.app]||q.app):('❓ gói cũ → sẽ duyệt vào '+APP_TEN[MA_APP]);
+          const tenApp=q.app==='sono_2p'?'Sổ Nợ + Bán hàng (trả chung)':q.app?(APP_TEN[q.app]||q.app):('❓ gói cũ → sẽ duyệt vào '+APP_TEN[MA_APP]);
           const target=q.app||MA_APP;
           const exp=giaGiaHan(priceFor(target),q.months);   // gói năm: giá đúng đã trừ tháng tặng
           let money='khách ghi <b>'+_vnd(q.amount)+'</b>';
@@ -2487,8 +2491,14 @@ window.openRenew=(kind)=>{
   loadRenewExp();
   document.getElementById('modal-renew').classList.add('active');
 };
+/* [HP] TRẢ CHUNG Sổ Nợ + Bán hàng: chỉ khi chủ phần mềm đã bật, cả hai phần có giá, không phần nào trọn đời hay đang khoá */
+function rnCoHai(){
+  if(!BILLING||BILLING.traChung!==true||LA_NV||isAdmin()||!(priceFor('sono_2p')>0))return false;
+  const re=window._renewExp; if(!re||re.sono===undefined||re.pos===undefined)return false;
+  return [re.sono,re.pos].every(x=>!x||(!x.admin&&x.reason!=='locked'&&(x.until||x.reason==='nohan')));
+}
 window.setRenewKind=(kind)=>{
-  renewKind=(kind==='pos')?'pos':'sono';
+  renewKind=(kind==='hai'&&rnCoHai())?'hai':(kind==='pos')?'pos':'sono';
   setRenewKindUI();
   buildRenew();
 };
@@ -2496,6 +2506,7 @@ function setRenewKindUI(){
   const ts=document.getElementById('rn-tab-sono'), tp=document.getElementById('rn-tab-pos');
   if(ts)ts.classList.toggle('on',renewKind==='sono');
   if(tp)tp.classList.toggle('on',renewKind==='pos');
+  {const th=document.getElementById('rn-tab-hai'); if(th)th.classList.toggle('on',renewKind==='hai');}   /* [HP] */
 }
 window.setRenewMonths=(m)=>{renewMonths=m;document.querySelectorAll('.rn-m').forEach(b=>b.classList.toggle('on',parseInt(b.dataset.m,10)===m));var _yb=document.getElementById('rn-year-btn');if(_yb)_yb.classList.toggle('on',m===12);buildRenew();};
 // Dòng "hạn hiện tại" hiển thị trong màn Gia hạn (theo tab đang chọn: Sổ Nợ / POS)
@@ -2539,19 +2550,24 @@ async function loadRenewExp(){
 }
 function buildRenew(){
   const box=document.getElementById('rn-body'); if(!box)return;
-  {const _re=document.getElementById('rn-exp'); if(_re)_re.innerHTML=renewExpiryHtml(renewKind);}
+  {const _re=document.getElementById('rn-exp'); if(_re)_re.innerHTML=renewKind==='hai'?(renewExpiryHtml('sono')+renewExpiryHtml('pos')):renewExpiryHtml(renewKind);}
   const email=(auth.currentUser&&auth.currentUser.email)||'';
   const bank=renewBank();
-  const isPos=(renewKind==='pos');
-  const unit=isPos?posRenewPrice():renewPrice();
+  const coHai=rnCoHai(); if(renewKind==='hai'&&!coHai){renewKind='sono';setRenewKindUI();}   /* [HP] */
+  {const _th=document.getElementById('rn-tab-hai'),_gh=document.getElementById('rn-g-hai'); if(_th)_th.style.display=coHai?'':'none'; if(_gh)_gh.textContent=coHai?(' Sổ Nợ + Bán hàng: '+fmt(priceFor('sono_2p'))+'/tháng'):'';}
+  const isPos=(renewKind==='pos'),isHai=(renewKind==='hai');
+  const unit=isHai?priceFor('sono_2p'):isPos?posRenewPrice():renewPrice();
   const total=giaGiaHan(unit,renewMonths);   // gói năm: tự trừ tháng tặng
   {var _ys=document.getElementById('rn-year-sub');
    if(_ys)_ys.textContent = unit>0 ? ('chỉ '+fmt(giaGiaHan(unit,12))+(thangTang(12)>0?(' · tiết kiệm '+fmt(unit*thangTang(12))):'')) : '';
    var _rb=document.querySelector('#rn-year-btn .rn-year-rib');
    if(_rb)_rb.textContent = thangTang(12)>0 ? ('🎁 TẶNG '+thangTang(12)+' THÁNG') : '📅 GÓI NĂM';}
   const note=document.getElementById('rn-topnote');
-  if(note)note.innerHTML=isPos
-    ?'Phần <b>Bán hàng</b> (bán, kho, báo cáo) trả tiền riêng với Sổ Nợ. Trả phần nào chuyển khoản phần đó, đừng gộp chung một lần.'
+  if(note)note.innerHTML=isHai
+    ?'Chuyển khoản <b>một lần</b> là đủ tiền Sổ Nợ và Bán hàng. Hai phần cùng được thêm số tháng bạn chọn.'
+    :isPos
+    ?(coHai?'Phần <b>Bán hàng</b> (bán, kho, báo cáo) trả tiền riêng với Sổ Nợ. Dùng cả hai thì bấm <b>Trả chung một lần</b> ở trên.'
+    :'Phần <b>Bán hàng</b> (bán, kho, báo cáo) trả tiền riêng với Sổ Nợ. Trả phần nào chuyển khoản phần đó, đừng gộp chung một lần.')
     :'Sổ Nợ và Bán hàng là <b>2 phần trả tiền riêng</b>. Chỉ ghi nợ thì trả phần Sổ Nợ là đủ.';
   {const _gs=document.getElementById('rn-g-sono'),_gp=document.getElementById('rn-g-pos'),_go=v=>(BILLING&&v>0)?(' '+fmt(v)+'/tháng'):''; if(_gs)_gs.textContent=_go(renewPrice()); if(_gp)_gp.textContent=_go(posRenewPrice());}   /* [TT2] */
   if(LA_NV){
@@ -2570,13 +2586,13 @@ function buildRenew(){
   }
   if(!bank){
     box.innerHTML='<div style="background:#fff3cd;border:1px solid #ffe08a;border-radius:10px;padding:14px;color:#8a6d00;font-size:.9em;line-height:1.5">Chủ phần mềm chưa cấu hình tài khoản nhận tiền gia hạn.<br>Vui lòng liên hệ trực tiếp để gia hạn. (Nếu bạn là chủ phần mềm: cấu hình trong app Quản trị.)</div>';
-    if(isPos)logPosRequest(renewMonths,total); else logRenewRequest(renewMonths,total); return;
+    if(isHai)logHaiRequest(renewMonths,total); else if(isPos)logPosRequest(renewMonths,total); else logRenewRequest(renewMonths,total); return;
   }
-  const info='SEVQR '+(isPos?(email+' POS'):email);   /* [SN34] VietinBank chỉ báo cho SePay khi nội dung CK bắt đầu bằng SEVQR (đơn vẫn lưu noiDung cũ) */
-  const accent=isPos?'#0a5f4a':'#c0392b';
+  const info='SEVQR '+(isHai?(email+' 2PHAN'):isPos?(email+' POS'):email);   /* [SN34] VietinBank chỉ báo cho SePay khi nội dung CK bắt đầu bằng SEVQR (đơn vẫn lưu noiDung cũ) */
+  const accent=isPos||isHai?'#0a5f4a':'#c0392b';
   const qrUrl='https://img.vietqr.io/image/'+bank.bin+'-'+bank.account+'-compact2.png?amount='+total+'&addInfo='+encodeURIComponent(info)+'&accountName='+encodeURIComponent(bank.accName||'');
   box.innerHTML=(window.MG?window.MG.hop('sono',buildRenew):'')+   /* [MG1] hộp nhập mã giảm giá */
-    '<div class="rn-sum">Gia hạn '+(isPos?'<b>Bán hàng (POS)</b> · ':'')+'<b>'+renewMonths+' tháng</b> · Tổng: <b style="color:'+accent+'">'+fmt(total)+'</b>'
+    '<div class="rn-sum">Gia hạn '+(isHai?'<b>Sổ Nợ và Bán hàng</b> · ':isPos?'<b>Bán hàng (POS)</b> · ':'')+'<b>'+renewMonths+' tháng</b> · Tổng: <b style="color:'+accent+'">'+fmt(total)+'</b>'
     +(thangTang(renewMonths)>0?('<div class="rn-save">🎁 Tặng '+thangTang(renewMonths)+' tháng — chỉ trả tiền '+thangTinhTien(renewMonths)+' tháng · Tiết kiệm '+fmt(unit*renewMonths-total)+' <s>'+fmt(unit*renewMonths)+'</s></div>'):'')
     +'</div>'
     +'<div class="rn-qrbox"><img src="'+qrUrl+'" alt="QR gia hạn" onerror="this.style.display=\'none\'">'
@@ -2589,19 +2605,27 @@ function buildRenew(){
       +'<div class="rn-line"><span>💰 Số tiền</span><b>'+fmt(total)+' <button class="rn-cp" onclick="copyText(\''+total+'\')">Copy</button></b></div>'
       +'<div class="rn-line"><span>📝 Nội dung</span><b style="word-break:break-all">'+escHtml(info)+' <button class="rn-cp" onclick="copyText(\''+jsStr(info)+'\')">Copy</button></b></div>'
     +'</div>'
-    +'<div class="rn-note">⚠️ Giữ <b>nguyên nội dung</b> khi chuyển khoản để chủ phần mềm mở đúng '+(isPos?'gói Bán hàng':'tài khoản')+'. Chuyển xong nhớ bấm nút xanh ở dưới.</div>'
-    +'<button type="button" onclick="snDaCK(\''+(isPos?'pos':'sono')+'\')" style="display:block;width:100%;margin-top:10px;border:none;border-radius:12px;padding:13px;font-weight:800;font-size:15px;background:#16a34a;color:#fff;cursor:pointer">✅ Tôi đã chuyển khoản</button>'
+    +'<div class="rn-note">⚠️ Giữ <b>nguyên nội dung</b> khi chuyển khoản để chủ phần mềm mở đúng '+(isHai?'cả hai phần':isPos?'gói Bán hàng':'tài khoản')+'. Chuyển xong nhớ bấm nút xanh ở dưới.</div>'
+    +'<button type="button" onclick="snDaCK(\''+(isHai?'hai':isPos?'pos':'sono')+'\')" style="display:block;width:100%;margin-top:10px;border:none;border-radius:12px;padding:13px;font-weight:800;font-size:15px;background:#16a34a;color:#fff;cursor:pointer">✅ Tôi đã chuyển khoản</button>'
     +'<div style="font-size:.78em;color:#6b7872;text-align:center;margin-top:6px;line-height:1.45">Bấm SAU KHI chuyển xong — chủ phần mềm thấy ngay và mở hạn nhanh hơn.</div>';
-  if(isPos)logPosRequest(renewMonths,total); else logRenewRequest(renewMonths,total);
+  if(isHai)logHaiRequest(renewMonths,total); else if(isPos)logPosRequest(renewMonths,total); else logRenewRequest(renewMonths,total);
 }
 window.snTaiGia=async b=>{ if(b){b.disabled=true;b.textContent='Đang lấy giá…';} try{await Promise.race([loadBilling(),new Promise(r=>setTimeout(r,8000))]);}catch(e){} buildRenew(); };   /* [TT2] */
 /* [TT2] báo đã chuyển xong: nói rõ chờ gì, còn phần nào sắp hết thì chỉ luôn chỗ trả tiếp */
-function snCkXong(isPos,total){
+function snCkXong(isPos,total,isHai){
   const box=document.getElementById('rn-body'),nut=box&&box.querySelector('[onclick^="snDaCK"]'); if(!nut)return;
   let e=document.getElementById('rn-xong'); if(!e){e=document.createElement('div');e.id='rn-xong';e.style.cssText='margin-top:10px;background:#eafaf3;border:1px solid #b7e4d2;border-radius:12px;padding:12px 13px;color:#0a4a39;font-size:.95em;line-height:1.55';nut.parentNode.insertBefore(e,nut.nextSibling);}
   const re=window._renewExp||{},k=isPos?re.sono:re.pos,gia=isPos?renewPrice():posRenewPrice(),con=k&&k.until&&!k.admin?Math.ceil((k.until.getTime()-Date.now())/86400000):null,ten=isPos?'Sổ Nợ':'Bán hàng';
-  e.innerHTML='✅ <b>Đã báo bạn chuyển '+fmt(total)+'.</b><br>Tiền tới nơi là app được mở, bạn khỏi làm gì thêm. Đừng chuyển lại lần nữa. Quá 15 phút chưa mở thì gọi <b style="white-space:nowrap">'+snHotTxt()+'</b>.'
-    +(con!==null&&con<=RENEW_NUDGE_DAYS&&gia>0?'<div style="border-top:1px solid #cdebdd;margin-top:9px;padding-top:9px">Phần <b>'+ten+'</b> '+(con<0?'cũng đã hết hạn':(con<1?'cũng hết hạn hôm nay':'cũng còn '+con+' ngày'))+'. Có dùng thì trả tiếp phần này.<button type="button" onclick="setRenewKind(\''+(isPos?'sono':'pos')+'\');document.querySelector(\'#modal-renew .rn-tabs\').scrollIntoView({block:\'center\'})" style="display:block;width:100%;margin-top:8px;border:1.5px solid #0b5a45;border-radius:10px;padding:11px;font-weight:800;font-size:15px;background:#fff;color:#0b5a45;cursor:pointer;font-family:inherit">Trả phần '+ten+', '+fmt(gia)+' một tháng</button></div>':'');
+  e.innerHTML='✅ <b>Đã báo bạn chuyển '+fmt(total)+'.</b><br>Tiền tới nơi là '+(isHai?'cả hai phần':'app')+' được mở, bạn khỏi làm gì thêm. Đừng chuyển lại lần nữa. Quá 15 phút chưa mở thì gọi <b style="white-space:nowrap">'+snHotTxt()+'</b>.'
+    +(!isHai&&con!==null&&con<=RENEW_NUDGE_DAYS&&gia>0?'<div style="border-top:1px solid #cdebdd;margin-top:9px;padding-top:9px">Phần <b>'+ten+'</b> '+(con<0?'cũng đã hết hạn':(con<1?'cũng hết hạn hôm nay':'cũng còn '+con+' ngày'))+'. Có dùng thì trả tiếp phần này.<button type="button" onclick="setRenewKind(\''+(isPos?'sono':'pos')+'\');document.querySelector(\'#modal-renew .rn-tabs\').scrollIntoView({block:\'center\'})" style="display:block;width:100%;margin-top:8px;border:1.5px solid #0b5a45;border-radius:10px;padding:11px;font-weight:800;font-size:15px;background:#fff;color:#0b5a45;cursor:pointer;font-family:inherit">Trả phần '+ten+', '+fmt(gia)+' một tháng</button></div>':'');
+}
+async function logHaiRequest(months,amount){   /* [HP] đơn trả chung: một đơn riêng, không đụng đơn lẻ */
+  try{
+    if(!auth.currentUser||isAdmin()||LA_NV)return;
+    const u=auth.currentUser;
+    await setDoc(doc(db,'renewalRequests',u.uid+'__sono_2p'),
+      {uid:u.uid,app:'sono_2p',email:u.email||'',months,amount,noiDung:((u.email||'')+' 2PHAN'),requestedAt:serverTimestamp(),status:'pending',handledAt:null},{merge:true});
+  }catch(e){console.warn('logHaiRequest',e&&e.code);}
 }
 async function logRenewRequest(months,amount){
   try{
@@ -2619,14 +2643,14 @@ window.snDaCK=async function(kind){
   try{
     if(!auth.currentUser||isAdmin())return;
     if(LA_NV){ toast('📱 Máy nhân viên không gửi được — nhờ chủ shop gia hạn trên máy chủ shop'); return; }
-    const u=auth.currentUser, isPos=(kind==='pos');
-    const unit=isPos?posRenewPrice():renewPrice(), total=giaGiaHan(unit,renewMonths);
+    const u=auth.currentUser, isPos=(kind==='pos'), isHai=(kind==='hai');   /* [HP] */
+    const unit=isHai?priceFor('sono_2p'):isPos?posRenewPrice():renewPrice(), total=giaGiaHan(unit,renewMonths);
     if(!(total>0)){ toast('Chưa có giá gói — gọi '+snHotTxt()); return; }
-    const noi=isPos?((u.email||'')+' POS'):(u.email||'');
-    await setDoc(doc(db,'renewalRequests',isPos?(u.uid+'__'+MA_POS):u.uid),
-      {uid:u.uid,app:isPos?MA_POS:'sono',email:u.email||'',months:renewMonths,amount:total,noiDung:noi,
+    const noi=isHai?((u.email||'')+' 2PHAN'):isPos?((u.email||'')+' POS'):(u.email||'');
+    await setDoc(doc(db,'renewalRequests',isHai?(u.uid+'__sono_2p'):isPos?(u.uid+'__'+MA_POS):u.uid),
+      {uid:u.uid,app:isHai?'sono_2p':isPos?MA_POS:'sono',email:u.email||'',months:renewMonths,amount:total,noiDung:noi,
        requestedAt:serverTimestamp(),status:'pending',ck:{luc:serverTimestamp(),thang:renewMonths,tien:total}},{merge:true});
-    try{snCkXong(isPos,total);}catch(_){}
+    try{snCkXong(isPos,total,isHai);}catch(_){}
     toast('✅ Đã báo chủ phần mềm: bạn đã chuyển '+fmt(total)+'. Gói sẽ được mở sớm nhất.');
   }catch(e){ console.warn('snDaCK',e&&e.code); toast('❌ Chưa gửi được — kiểm tra mạng rồi bấm lại'); }
 };
@@ -18860,7 +18884,7 @@ a:`<b class="snai-h">💳 Gia hạn tài khoản</b>
 <li><b>📒 Sổ Nợ</b> — nếu bạn chỉ ghi nợ, không bán hàng bằng máy.</li>
 <li><b>🛒 Bán hàng (POS)</b> — nếu bạn cần bán hàng, kho, báo cáo.</li>
 </ul>
-Cần dùng cả hai thì mua cả hai gói.</li>
+Cần dùng cả hai thì mua cả hai gói. Thấy nút <b>🤝 Dùng cả hai? Trả chung một lần</b> thì bấm nút đó, chuyển khoản một lần là đủ.</li>
 <li><b>Chọn số tháng</b> muốn mua (1 tháng, 3 tháng, 6 tháng, 12 tháng...). Bấm vào số tháng là giá tiền tự hiện ra ngay bên dưới.</li>
 <li>Màn hình hiện ra một <b>mã QR vuông</b>. Bây giờ:
 <ul>
@@ -24512,7 +24536,7 @@ var TOURS={
    done:'Từ giờ mỗi lần mở app, danh sách khách cần nhắc sẽ hiện ở đầu màn Sổ Nợ.'},
  'gia-han':{n:'Gia hạn tài khoản',e:'Gia hạn tài khoản — giá bao nhiêu?',g:'set',st:[S_SONO,S_TOOLS,
    {s:'#modal-tools .btn-renew',t:'Bấm <b>💳 Gia hạn tài khoản</b>.'},
-   {s:'#modal-renew .rn-tabs',w:'see',t:'Chọn gói cần gia hạn: <b>📒 Sổ Nợ</b> hoặc <b>🛒 Bán hàng (POS)</b>.'},
+   {s:'#modal-renew .rn-tabs',w:'see',t:'Chọn gói cần gia hạn: <b>📒 Sổ Nợ</b> hoặc <b>🛒 Bán hàng (POS)</b>. Dùng cả hai, thấy nút <b>🤝 Trả chung một lần</b> ngay dưới thì bấm nút đó.'},
    {s:'#modal-renew .rn-months',w:'see',t:'Chọn <b>số tháng</b>. Ngay dưới có <b>Gói năm</b> được tặng thêm tháng — lợi nhất.'},
    {s:'#rn-body',w:'see',opt:1,t:'Mở app ngân hàng, <b>quét mã QR</b> ở đây rồi chuyển khoản. Trả bằng chính máy này thì bấm <b>📥 Lưu ảnh mã QR</b> trước. Nội dung chuyển khoản đã có sẵn email của bạn.'}],
    done:'Chuyển xong thì bấm nút xanh Tôi đã chuyển khoản rồi chờ app mở. Cần nhanh thì gọi 0977 823 979.'},
@@ -25551,7 +25575,7 @@ KTG['sn:modal-renew-nudge']={n:'Nhắc gia hạn',kb:'Gia hạn tài khoản —
 }};
 KTG['sn:modal-renew']={n:'Bảng 💳 Gia hạn tài khoản',kb:'Gia hạn tài khoản — giá bao nhiêu?',st:function(L){
   var r=L.el,tab=ktv('.rn-tab.on',r);
-  if(!ktAck(L,'goi')) return KS(ktv('.rn-tabs',r),'Chọn gói muốn gia hạn: '+ktB('📒 Sổ Nợ')+' hay '+ktB('🛒 Bán hàng (POS)')+'.','Đang chọn: <b>'+esc(kttx(tab)||'—')+'</b>. Đúng rồi thì bấm <b>Xong, tiếp ▶</b>.','see',{ack:'goi'});
+  if(!ktAck(L,'goi')) return KS(ktv('.rn-tabs',r),'Chọn gói muốn gia hạn: '+ktB('📒 Sổ Nợ')+' hay '+ktB('🛒 Bán hàng (POS)')+'.'+(ktv('#rn-tab-hai',r)?' Dùng cả hai thì bấm '+ktB('🤝 Trả chung một lần')+'.':''),'Đang chọn: <b>'+esc(kttx(tab)||'—')+'</b>. Đúng rồi thì bấm <b>Xong, tiếp ▶</b>.','see',{ack:'goi'});
   var m=ktv('.rn-m.on,.rn-year-btn.on',r);
   if(!ktAck(L,'thang')) return KS(ktv('.rn-months',r)||ktv('#rn-year-btn',r),'Chọn '+ktB('số tháng')+': 1 · 3 · 6 tháng, hoặc nút '+ktB('Gói năm')+' ngay dưới (được tặng thêm tháng — lợi nhất).','Đang chọn: <b>'+esc(kttx(m)||'—')+'</b>. Chọn xong bấm <b>Xong, tiếp ▶</b>.','see',{ack:'thang'});
   var qr=ktv('#rn-body .rn-qrbox img',r),ck=ktv('#rn-body [onclick^="snDaCK"]',r);
@@ -27825,7 +27849,7 @@ try{
    +'<li>Gói <b>🛒 Bán hàng (POS)</b> hoặc gói ngành: bấm mở lại màn đó là dùng được.</li></ul>'
    +'<b>⚡ Để được mở nhanh nhất:</b><ol>'
    +'<li>Vào <b>💳 Gia hạn</b> trong app, chọn gói + số tháng rồi <b>quét đúng mã QR trên màn đó</b> — nội dung chuyển khoản là SEVQR + email của bạn, app đã điền sẵn.</li>'
-   +'<li>Chuyển <b>đúng số tiền</b> hiện trên màn. Mỗi gói một lần chuyển — đừng gộp 2 gói chung một lần.</li>'
+   +'<li>Chuyển <b>đúng số tiền</b> hiện trên màn. Trả từng gói thì mỗi gói một lần chuyển, đừng tự gộp. Muốn trả chung Sổ Nợ với Bán hàng thì bấm nút <b>🤝 Trả chung một lần</b> trong màn Gia hạn rồi quét mã ở đó.</li>'
    +'<li>Chuyển xong bấm nút xanh <b>✅ Tôi đã chuyển khoản</b> ngay dưới mã QR.</li></ol>'
    +'<div class="snai-warn">⚠️ Gõ tay số tài khoản mà <b>quên ghi SEVQR + email</b>, sửa nội dung, hoặc chuyển sai số tiền ⇒ máy chủ <b>không tự mở được</b>, chủ phần mềm phải dò tay — lâu hơn.</div>'
    +'<b>⏳ Quá 15 phút vẫn chưa mở:</b><ol>'
@@ -30829,6 +30853,24 @@ try{
     sua('Gia hạn tài khoản — giá bao nhiêu?',function(a){ return a+'<div class="snai-tip">Giá từng phần ghi ngay trên 2 nút <b>📒 Sổ Nợ</b> và <b>🛒 Bán hàng</b> ở đầu màn Gia hạn. Hết hạn thì khách, số nợ, hàng hóa vẫn còn nguyên, trả tiền xong là mở lại đủ.</div>'; });
   })();
 }catch(e){ try{ console.warn('[TT2] trợ lý',e); }catch(x){} }
+/* ═════════════ 6a27) [HP] CẬP NHẬT TRỢ LÝ — TRẢ CHUNG SỔ NỢ VÀ BÁN HÀNG MỘT LẦN (SN157) ═════════════ */
+try{
+  (function(){
+    function them(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); }
+    function sua(t,f){ var x=byTitle(t); if(!x){ try{ console.warn('[HP] không thấy bài',t); }catch(z){} return; } var a=f(x.a); if(a&&a!==x.a){ x.a=a; x._a=nrm(strip(a)); } }
+    them({c:'bd',t:'Trả chung Sổ Nợ và Bán hàng một lần',go:'openRenew',
+      k:'tra chung so no va ban hang mot lan gop hai phan chuyen khoan mot lan ca hai phan 2phan dung ca hai chi dung so no',
+      a:'<b class="snai-h">🤝 Dùng cả hai phần thì chuyển khoản một lần</b><ol>'
+       +'<li>Mở <b>💳 Gia hạn tài khoản</b>.</li>'
+       +'<li>Dưới 2 nút Sổ Nợ và Bán hàng, bấm <b>🤝 Dùng cả hai? Trả chung một lần</b>.</li>'
+       +'<li>Chọn số tháng. App cộng sẵn tiền hai phần.</li>'
+       +'<li>Quét mã, chuyển khoản, rồi bấm <b>✅ Tôi đã chuyển khoản</b>.</li></ol>'
+       +'<div class="snai-ok">✅ Mỗi phần được cộng thêm đúng số tháng bạn chọn, tính nối vào ngày còn lại của phần đó. Phần nào còn hạn không bị mất ngày.</div>'
+       +'<div class="snai-tip"><b>Chỉ dùng Sổ Nợ?</b> Cứ trả một mình Sổ Nợ như trước, không phải mua thêm Bán hàng.</div>'
+       +'<div class="snai-warn">Không thấy nút này thì trả từng phần, mỗi phần chuyển khoản một lần. Đừng tự gộp tiền rồi chuyển bằng mã của một phần, app sẽ không biết mà mở phần kia.</div>'});
+    sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Trả chung Sổ Nợ và Bán hàng:</b> dùng cả hai phần thì màn Gia hạn có nút trả chung, chuyển khoản một lần là đủ.</div>'; });
+  })();
+}catch(e){ try{ console.warn('[HP] trợ lý',e); }catch(x){} }
 /* ═════════════ 6a7) [TL1] TRỢ LÝ HIỂU CÂU HỎI THƯỜNG NGÀY ═════════════
    Cách tìm cũ cộng điểm theo từng chữ nên bài nào dài, nhiều từ khoá là hay thắng oan ("khách trả bớt nợ" ra bài Giao ca).
    Lớp này so câu hỏi với các CÁCH HỎI quen của từng bài, chữ hiếm nặng ký hơn chữ thường gặp; chỉ khi chắc hơn mới đổi bài đứng đầu. */
@@ -30850,6 +30892,7 @@ try{
   }
   /* cách hỏi quen của từng bài (khoá = đầu tên bài) */
   var H={
+  'Trả chung Sổ Nợ và Bán hàng một lần':'trả chung sổ nợ và bán hàng một lần|gia hạn cả hai phần chuyển khoản một lần được không|gộp tiền sổ nợ với bán hàng chuyển một lần|trả tiền hai phần cùng lúc|mua cả sổ nợ lẫn bán hàng chuyển một lần|2phan là gì|chỉ dùng sổ nợ có phải trả tiền bán hàng không|trả chung hai gói',
   'Lưu ảnh mã QR để trả tiền bằng chính điện thoại này':'chỉ có một điện thoại sao quét mã qr|khách mở link nợ không quét được mã|làm sao lưu mã qr|trả tiền bằng chính điện thoại này|mã qr không hiện lúc mất mạng|khách muốn chép số tài khoản|quét mã trên cùng một máy|tải mã qr về máy|lưu hình mã qr',
   'Mới dùng app, bắt đầu từ đâu':'đăng ký xong rồi làm gì|mới đăng ký giờ làm gì|làm gì trước tiên|người mới bắt đầu từ đâu|3 việc đầu tiên là gì|tắt 3 việc đầu tiên|tập dùng app',
   'Đăng ký tài khoản mới':'không nhớ email của mình|quên email thì đăng ký sao|chưa có email thì đăng ký sao|đăng ký báo email đã có tài khoản|đăng ký bằng số điện thoại được không|đăng ký không được',
@@ -30946,7 +30989,7 @@ try{
   'Thêm sản phẩm mới vào kho':'thêm gói mì mới vào bán|có hàng mới muốn bán|thêm hàng mới|thêm món mới|tạo hàng|bỏ hàng vô kho|thêm món vào thực đơn',
   'Thêm nhiều hàng một lượt':'có 200 hàng gõ từng món|nhiều món quá gõ mệt|nhập hàng từ excel|thêm nhiều hàng|có danh sách hàng sẵn|thêm cả trăm món',
   'Sửa hoặc xóa sản phẩm':'bỏ hàng này khỏi kho|xóa hàng khỏi kho|xóa hàng|hàng này xóa|sửa giá hàng ở đâu|sửa giá bán|đổi giá hàng|tăng giá|hàng tăng giá|nước ngọt tăng giá|xóa hàng không bán nữa|sửa tên hàng|sửa món|hàng lên giá|ghi sai giá',
-  'Nhập hàng từ nhà cung cấp':'mới lấy 10 thùng bia về|lấy hàng về ghi sao|nhập hàng về|nhập hàng thiếu tiền nhà cung cấp|đại lý giao hàng mà mình thiếu tiền họ|hàng mới về ghi sao|mua hàng về|lấy hàng về|cộng thêm hàng vô kho',
+  'Nhập hàng từ nhà cung cấp':'mới lấy 10 thùng bia về|lấy hàng về ghi sao|nhập hàng về|nhập hàng thiếu tiền nhà cung cấp|đại lý giao hàng mà mình thiếu tiền họ|hàng mới về ghi sao|mua hàng về|lấy hàng về|cộng thêm hàng vô kho|nhập hàng vào kho',
   'Quản lý nhà cung cấp & trả tiền NCC':'trả tiền nhà cung cấp|trả nợ nhà cung cấp|nợ nhà cung cấp|thêm nhà cung cấp|trả tiền đại lý',
   'Xem lại phiếu nhập cũ':'tháng trước nhập bia giá bao nhiêu|lần trước lấy hàng giá nào|xem lại phiếu nhập|lần trước nhập giá bao nhiêu|đã trả nhà cung cấp bao nhiêu|lịch sử nhập hàng',
   'Cảnh báo sắp hết hàng':'hàng sắp hết|báo hết hàng|hàng gần hết|còn ít hàng thì báo',
