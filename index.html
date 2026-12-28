@@ -824,7 +824,7 @@ getDocs, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, getDoc, run
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
-const APP_BUILD = "2026-12-28-SN169";
+const APP_BUILD = "2026-12-28-SN170";
 const firebaseConfig = {
 apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
 authDomain: "so-no-cc57a.firebaseapp.com",
@@ -6464,7 +6464,7 @@ if(totalRefund>0)sum+='<div class="sk-sum-r" style="color:#c0392b"><span>Đã ho
 let grossCOGS=0;(o.items||[]).forEach(i=>{grossCOGS+=skCogsLine(i);});
 let retCOGS=0;rets.forEach(r=>{(r.items||[]).forEach(li=>{retCOGS+=skReturnLineCost(r,li);});});
 const netRev=Math.max(0,(Number(o.total)||0)-totalRefund);const netCOGS=Math.max(0,grossCOGS-retCOGS);const profit=netRev-netCOGS;const margin=netRev>0?Math.round(profit/netRev*100):0;
-const profHtml='<div class="sk-od-prof"><div class="r"><span>Doanh thu (thực thu)</span><span>'+fmt(netRev)+'</span></div><div class="r"><span>Giá vốn</span><span>'+fmt(netCOGS)+'</span></div><div class="r p"><span>Lãi gộp</span><span>'+fmt(profit)+' · '+margin+'%</span></div></div>';
+const profHtml='<div class="sk-od-prof"><div class="r"><span>Bán được</span><span>'+fmt(netRev)+'</span></div><div class="r"><span>Vốn</span><span>'+fmt(netCOGS)+'</span></div><div class="r p"><span>'+(profit<0?'Lỗ':'Lời')+'</span><span>'+fmt(Math.abs(profit))+(margin>0?' · '+skLoi100(margin):'')+'</span></div></div>';
 let meta='<div>🕒 '+skDT(skOrderDate(o))+'</div>';
 if(o.customerName)meta+='<div>👤 Khách: <b>'+escHtml(o.customerName)+'</b></div>';
 if(o.doi&&o.doi.d)meta+='<div>🔁 Đổi hàng từ đơn #'+escHtml(String(o.doi.d).slice(-6).toUpperCase())+'</div>';
@@ -7367,6 +7367,7 @@ x.mon.forEach(m=>{const s=P[m[0]];if(s)s.qty=Math.max(0,Math.round((s.qty-m[1])*
 z.cost+=oc-Math.min(Math.max(0,x.v),oc);if(o.method==='cash'||o.method==='qr'){const m=Math.min(net,tcConTm(o,g-net));z.cash+=m;z.qr+=net-m;}else if(o.method==='debt')z.debt+=net;if(net>0)z.don++;});
 z.loi=z.rev-z.cost;z.von=Object.keys(chuaVon).length;z.chay=Object.values(P).filter(p=>p.qty>0&&p.rev>0).sort((x,y)=>y.rev-x.rev);return z;
 };
+function skLoi100(m){const v=Math.round((Number(m)||0)*10)/10;return 'bán 100đ '+(v<0?'lỗ ':'lời ')+Math.abs(v).toLocaleString('vi-VN')+'đ';}
 function skDrawReport(box,offline){
 const cb=skPeriod==='custom'?skRpBounds():null;
 const list=skRpOrders.filter(o=>skInPeriod(skOrderDate(o),skPeriod));
@@ -7416,8 +7417,9 @@ else periodDays=(skPeriod==='today'?1:(parseInt(skPeriod,10)||7));
 const pctOf=(a,b)=>b>0?Math.round(a/b*100):0;
 const NB=n=>Number(n||0).toLocaleString('vi-VN');
 const D1=n=>{const v=Number(n)||0;return (Math.round(v*10)/10).toLocaleString('vi-VN');};
-const kk=n=>{const v=Math.round(Number(n)||0);return v>=1000?(Math.round(v/100)/10).toLocaleString('vi-VN')+'k':NB(v);};
-const mBadge=m=>m==='cash'?'<em class="rpx-mb cash">Tiền mặt</em>':(m==='qr'?'<em class="rpx-mb qr">CK</em>':(m==='debt'?'<em class="rpx-mb debt">Nợ</em>':''));
+const kk=n=>{const v=Math.round(Number(n)||0);return v>=1e6?(Math.round(v/1e5)/10).toLocaleString('vi-VN')+'tr':(v>=1000?NB(Math.round(v/1000))+'k':NB(v));};
+const hoa=t=>t.charAt(0).toUpperCase()+t.slice(1),gioK=i=>i+' giờ tới '+((i+1)%24)+' giờ',kyC=cb?'mấy ngày đã chọn':(skPeriod==='today'?'hôm nay':periodDays+' ngày qua');
+const mBadge=m=>m==='cash'?'<em class="rpx-mb cash">Tiền mặt</em>':(m==='qr'?'<em class="rpx-mb qr">Chuyển khoản</em>':(m==='debt'?'<em class="rpx-mb debt">Nợ</em>':''));
 const DOWL=['CN','T2','T3','T4','T5','T6','T7'],DOWF=['Chủ nhật','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
 const prodArr=Object.keys(prodStat).map(k=>Object.assign({name:k},prodStat[k])).filter(p=>p.qty>0&&p.rev>0);
 const prodRevTot=prodArr.reduce((s,p)=>s+p.rev,0);
@@ -7442,72 +7444,72 @@ h+='<div class="rpx-head"><span class="rpx-head-ic">📊</span><div class="rpx-h
 let debtHtml='';
 if((typeof customers!=='undefined'&&Array.isArray(customers)&&customers.length)&&(oweMe>0||iOwe>0)){
 const dMx=Math.max(1,...debtors.slice(0,5).map(c=>Number(c.debt)||0));
-debtHtml+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-red"></i>Công nợ <small class="rpx-ct-sub">hiện tại</small></div>'
+debtHtml+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-red"></i>Tiền nợ <small class="rpx-ct-sub">tính tới bây giờ</small></div>'
 +'<div class="rpx-invstats"><div class="rpx-invstat owe"><span>Khách nợ mình</span><b>'+fmt(oweMe)+'</b></div><div class="rpx-invstat iowe"><span>Mình nợ khách</span><b>'+fmt(iOwe)+'</b></div><div class="rpx-invstat"><span>Khách đang nợ</span><b>'+nDebt+'</b></div></div>';
 if(debtors.length){debtHtml+='<div class="rpx-invhint">Nợ nhiều nhất:</div>';debtors.slice(0,5).forEach(c=>{const dv=Number(c.debt)||0;const sh=Math.round(dv/dMx*100);debtHtml+='<div class="rpx-drow"><div class="rpx-dmain"><div class="rpx-dname">'+escHtml(c.name||'(không tên)')+'</div><div class="rpx-pbar red"><i style="width:'+sh+'%"></i></div></div><b class="rpx-dval">'+fmt(dv)+'</b></div>';});}
 debtHtml+='</div>';
 }
 let invHtml='';
 if(Array.isArray(skProducts)&&skProducts.length){
-invHtml+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Tồn kho <small class="rpx-ct-sub">hiện tại</small></div>'
-+'<div class="rpx-invstats"><div class="rpx-invstat"><span>Giá trị tồn</span><b>'+fmt(stockVal)+'</b></div><div class="rpx-invstat'+(low>0?' warn':'')+'"><span>Sắp hết</span><b>'+low+'</b></div><div class="rpx-invstat'+(out>0?' danger':'')+'"><span>Hết hàng</span><b>'+out+'</b></div></div>';
-if(lowList.length){invHtml+='<div class="rpx-invhint">Cần nhập thêm:</div>';lowList.slice(0,5).forEach(p=>{const st=Number(p.stock)||0;const mn=Number(p.minStock)||0;const dngr=st<=0;invHtml+='<div class="rpx-invrow"><span class="rpx-invname">'+escHtml(p.name)+'</span><span class="rpx-invtag '+(dngr?'danger':'warn')+'">'+(dngr?'Hết hàng':('Còn '+skN(st)+(mn?(' / min '+skN(mn)):'')+' '+escHtml(p.baseUnit||'')))+'</span></div>';});}
+invHtml+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Hàng trong kho <small class="rpx-ct-sub">bây giờ</small></div>'
++'<div class="rpx-invstats"><div class="rpx-invstat"><span>Tiền vốn hàng</span><b>'+fmt(stockVal)+'</b></div><div class="rpx-invstat'+(low>0?' warn':'')+'"><span>Sắp hết</span><b>'+low+'</b></div><div class="rpx-invstat'+(out>0?' danger':'')+'"><span>Hết hàng</span><b>'+out+'</b></div></div>';
+if(lowList.length){invHtml+='<div class="rpx-invhint">Cần nhập thêm:</div>';lowList.slice(0,5).forEach(p=>{const st=Number(p.stock)||0;const mn=Number(p.minStock)||0;const dngr=st<=0;invHtml+='<div class="rpx-invrow"><span class="rpx-invname">'+escHtml(p.name)+'</span><span class="rpx-invtag '+(dngr?'danger':'warn')+'">'+(dngr?'Hết hàng':('Còn '+skN(st)+' '+escHtml(p.baseUnit||'')+(mn?(', nên có '+skN(mn)):'')))+'</span></div>';});}
 invHtml+='</div>';
 }
 if(!list.length){
-h+='<div class="rpx-empty"><div class="rpx-empty-ic">🧾</div><b>Kỳ này chưa có đơn hàng nào</b><span>Bán hàng ở tab “Bán”, hoặc chọn khoảng thời gian khác để xem báo cáo.</span></div>'+debtHtml+invHtml;
+h+='<div class="rpx-empty"><div class="rpx-empty-ic">🧾</div><b>Chưa bán đơn nào '+escHtml(cb?'trong mấy ngày đã chọn':kyC)+'</b><span>Bán hàng ở tab “Bán”, hoặc chọn khoảng thời gian khác để xem báo cáo.</span></div>'+debtHtml+invHtml;
 box.innerHTML=h;return;
 }
 const costPct=rev>0?Math.max(0,Math.min(100,cost/rev*100)):0;const profPct=Math.max(0,100-costPct);
 h+='<div class="rpx-hero">'
-+'<div class="rpx-hero-top"><span class="rpx-hero-label">LÃI GỘP · '+escHtml(cb?'kỳ đã chọn':periodLabel)+'</span>'
-+(margin==null?'':'<span class="rpx-hero-margin'+(profit<0?' loss':'')+'">Biên '+D1(margin)+'%</span>')+'</div>'
++'<div class="rpx-hero-top"><span class="rpx-hero-label">'+(profit<0?'ĐANG LỖ':'TIỀN LỜI')+' · '+escHtml(cb?'mấy ngày đã chọn':periodLabel)+'</span>'
++(margin==null?'':'<span class="rpx-hero-margin'+(profit<0?' loss':'')+'">'+hoa(skLoi100(margin))+'</span>')+'</div>'
 +'<div class="rpx-hero-val'+(profit<0?' loss':'')+'">'+fmt(profit)+'</div>'
 +'<div class="rpx-hero-bar"><i class="c-cost" style="width:'+costPct.toFixed(1)+'%"></i><i class="c-pro" style="width:'+profPct.toFixed(1)+'%"></i></div>'
-+'<div class="rpx-hero-legend"><span><em class="d-rev"></em>Doanh thu <b>'+fmt(rev)+'</b></span><span><em class="d-cost"></em>Vốn <b>'+fmt(cost)+'</b></span></div>'
++'<div class="rpx-hero-legend"><span><em class="d-rev"></em>Bán được <b>'+fmt(rev)+'</b></span><span><em class="d-cost"></em>Vốn <b>'+fmt(cost)+'</b></span></div>'
 +'</div>';
-{const _cv=Object.keys(chuaVon);if(_cv.length)h+='<div class="rpx-mut" style="color:#92400e;background:#fff8e1;border:1px solid #ffe08a;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14.5px;line-height:1.45">⚠️ <b>'+_cv.length+' món chưa ghi giá vốn</b> ('+_cv.slice(0,3).map(escHtml).join(', ')+(_cv.length>3?'…':'')+') nên số lãi có thể cao hơn thật. Vào <b>Kho</b>, chạm món đó, bấm <b>Sửa</b> để ghi giá vốn.</div>';}
+{const _cv=Object.keys(chuaVon);if(_cv.length)h+='<div class="rpx-mut" style="color:#92400e;background:#fff8e1;border:1px solid #ffe08a;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14.5px;line-height:1.45">⚠️ <b>'+_cv.length+' món chưa ghi giá vốn</b> ('+_cv.slice(0,3).map(escHtml).join(', ')+(_cv.length>3?'…':'')+') nên số lời có thể cao hơn thật. Vào <b>Kho</b>, chạm món đó, bấm <b>Sửa</b> để ghi giá vốn.</div>';}
 const ins=[];
-if(margin!=null){if(margin>=40)ins.push(['✅','Biên lợi nhuận tốt: <b>'+D1(margin)+'%</b>']);else if(margin<15)ins.push(['⚠️','Biên lợi nhuận thấp: <b>'+D1(margin)+'%</b> — nên xem lại giá bán hoặc giá nhập']);else ins.push(['📊','Biên lợi nhuận: <b>'+D1(margin)+'%</b>']);}
-if(topRev.length&&prodRevTot>0){const sh=Math.round(topRev[0].rev/prodRevTot*100);if(sh>=30)ins.push(['🎯','<b>'+escHtml(topRev[0].name)+'</b> chiếm '+sh+'% doanh thu — khá phụ thuộc một mặt hàng']);}
-if(deadVal>0)ins.push(['💤','<b>'+deadArr.length+'</b> mặt hàng chưa bán trong kỳ · vốn đọng <b>'+fmt(deadVal)+'</b>']);
-if(oweMe>0)ins.push(['📌','Đang có <b>'+fmt(oweMe)+'</b> phải thu từ '+nDebt+' khách'+(debtors.length?(' (nhiều nhất: '+escHtml(debtors[0].name||'')+')'):'')]);
+if(margin!=null){if(margin>=40)ins.push(['✅','Lời tốt: <b>'+skLoi100(margin)+'</b>']);else if(margin<0)ins.push(['⚠️','Đang lỗ: <b>'+skLoi100(margin)+'</b>. Nên coi lại giá bán và giá nhập']);else if(margin<15)ins.push(['⚠️','Lời hơi ít: <b>'+skLoi100(margin)+'</b>. Nên coi lại giá bán hoặc giá nhập']);}
+if(topRev.length&&prodRevTot>0){const sh=Math.round(topRev[0].rev/prodRevTot*100);if(sh>=30)ins.push(['🎯','<b>'+escHtml(topRev[0].name)+'</b> một mình chiếm '+sh+'% tiền bán. Nhớ đừng để hết hàng']);}
+if(deadVal>0)ins.push(['💤','<b>'+deadArr.length+'</b> món chưa bán được '+kyC+', đang nằm <b>'+fmt(deadVal)+'</b> tiền vốn']);
+if(oweMe>0)ins.push(['📌',nDebt+' khách còn nợ mình <b>'+fmt(oweMe)+'</b>'+(debtors.length?(', nhiều nhất là '+escHtml(debtors[0].name||'')):'')]);
 if(peakDow>=0)ins.push(['📅','Bán tốt nhất vào <b>'+DOWF[peakDow]+'</b>']);
-else if(peakH>=0&&byHour[peakH]>0)ins.push(['🔥','Đông khách nhất lúc <b>'+peakH+':00–'+((peakH+1)%24)+':00</b>']);
-if(payTot>0){const mx=Math.max(cash,qr,debt);const sh=Math.round(mx/payTot*100);if(sh>=70){const nm=mx===cash?'tiền mặt':(mx===qr?'chuyển khoản':'bán nợ');ins.push(['💳',sh+'% doanh thu qua <b>'+nm+'</b>']);}}
-if(subTot>0&&discountTot>0){const sh=Math.round(discountTot/subTot*100);if(sh>=5)ins.push(['🏷️','Đã giảm giá <b>'+fmt(discountTot)+'</b> ('+sh+'% tạm tính)']);}
+else if(peakH>=0&&byHour[peakH]>0)ins.push(['🔥','Đông khách nhất lúc <b>'+gioK(peakH)+'</b>']);
+if(payTot>0){const mx=Math.max(cash,qr,debt);const sh=Math.round(mx/payTot*100);if(sh>=70){const nm=mx===cash?'tiền mặt':(mx===qr?'chuyển khoản':'bán nợ');ins.push(['💳','Phần lớn là <b>'+nm+'</b>: '+sh+'% tiền bán']);}}
+if(subTot>0&&discountTot>0){const sh=Math.round(discountTot/subTot*100);if(sh>=5)ins.push(['🏷️','Đã giảm giá cho khách <b>'+fmt(discountTot)+'</b>, bằng '+sh+'% tiền hàng']);}
 if(udTot>0)ins.splice(2,0,['🎁','Khuyến mãi đã bớt cho khách <b>'+fmt(udTot)+'</b> trong '+skN(udDon_)+' đơn']);
 if(grTot>0)ins.splice(2,0,['🏷️','Giá riêng khách quen đã bớt <b>'+fmt(grTot)+'</b> trong '+skN(grDon_)+' đơn']);
-if((subTot-discountTot)>0&&refundTot>0){const sh=Math.round(refundTot/(subTot-discountTot)*100);if(sh>=5)ins.push(['↩️','Tỷ lệ hàng trả <b>'+sh+'%</b> doanh thu']);}
+if((subTot-discountTot)>0&&refundTot>0){const sh=Math.round(refundTot/(subTot-discountTot)*100);if(sh>=5)ins.push(['↩️','Khách trả lại hàng nhiều: <b>'+sh+'%</b> tiền bán']);}
 if(ins.length){
-h+='<div class="rpx-card rpx-insc"><div class="rpx-ct"><i class="acc-green"></i>Nhận định nhanh</div>';
+h+='<div class="rpx-card rpx-insc"><div class="rpx-ct"><i class="acc-green"></i>Nhìn nhanh</div>';
 ins.slice(0,6).forEach(x=>{h+='<div class="rpx-ins"><span class="rpx-ins-ic">'+x[0]+'</span><span class="rpx-ins-tx">'+x[1]+'</span></div>';});
 h+='</div>';
 }
 h+='<div class="rpx-kpis">'
 +'<div class="rpx-kpi"><span class="k-l">Đơn bán</span><b class="k-b">'+NB(ordersSold)+'</b><span class="k-s">'+NB(Math.round(unitsTot))+' món</span></div>'
-+'<div class="rpx-kpi"><span class="k-l">Đơn trung bình</span><b class="k-b">'+fmt(Math.round(aov))+'</b><span class="k-s">'+D1(ipo)+' món/đơn</span></div>'
-+'<div class="rpx-kpi"><span class="k-l">Giảm giá</span><b class="k-b">'+fmt(discountTot)+'</b><span class="k-s">'+pctOf(discountTot,subTot)+'% tạm tính</span></div>'
-+'<div class="rpx-kpi"><span class="k-l">Hàng trả</span><b class="k-b">'+fmt(refundTot)+'</b><span class="k-s">'+pctOf(refundTot,subTot-discountTot)+'% doanh thu</span></div>'
++'<div class="rpx-kpi"><span class="k-l">Mỗi đơn khoảng</span><b class="k-b">'+fmt(Math.round(aov))+'</b><span class="k-s">'+D1(ipo)+' món một đơn</span></div>'
++'<div class="rpx-kpi"><span class="k-l">Giảm giá</span><b class="k-b">'+fmt(discountTot)+'</b><span class="k-s">'+pctOf(discountTot,subTot)+'% tiền hàng</span></div>'
++'<div class="rpx-kpi"><span class="k-l">Khách trả hàng</span><b class="k-b">'+fmt(refundTot)+'</b><span class="k-s">'+pctOf(refundTot,subTot-discountTot)+'% tiền bán</span></div>'
 +'</div>';
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Chỉ số chuyên sâu</div><div class="rpx-ratios">'
-+'<div class="rpx-ratio"><span>ROI trên vốn</span><b'+(roi!=null&&roi<0?' class="loss"':'')+'>'+(roi==null?'—':D1(roi)+'%')+'</b></div>'
-+'<div class="rpx-ratio"><span>Lãi TB/đơn</span><b'+(profit<0?' class="loss"':'')+'>'+(ordersSold>0?fmt(Math.round(profit/ordersSold)):'—')+'</b></div>'
-+'<div class="rpx-ratio"><span>Vốn TB/đơn</span><b>'+(ordersSold>0?fmt(Math.round(cost/ordersSold)):'—')+'</b></div>'
-+'<div class="rpx-ratio"><span>Số ngày còn tồn kho</span><b>'+(daysOfStock==null?'—':(D1(daysOfStock)+' ngày'))+'</b></div>'
-+'</div><div class="rpx-ratio-note">ROI = lãi ÷ vốn · Số ngày tồn = giá trị tồn ÷ vốn bán mỗi ngày (ước tính theo nhịp kỳ này)</div></div>';
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Dòng tiền</div><div class="rpx-flow">'
-+'<div class="rpx-flow-row"><span>Tạm tính (giá bán)</span><b>'+fmt(subTot)+'</b></div>'
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Tính kỹ hơn</div><div class="rpx-ratios">'
++'<div class="rpx-ratio"><span>Bỏ 100đ vốn '+(roi!=null&&roi<0?'lỗ':'lời')+'</span><b'+(roi!=null&&roi<0?' class="loss"':'')+'>'+(roi==null?'—':D1(Math.abs(roi))+'đ')+'</b></div>'
++'<div class="rpx-ratio"><span>Mỗi đơn '+(profit<0?'lỗ':'lời')+' khoảng</span><b'+(profit<0?' class="loss"':'')+'>'+(ordersSold>0?fmt(Math.round(Math.abs(profit)/ordersSold)):'—')+'</b></div>'
++'<div class="rpx-ratio"><span>Vốn mỗi đơn khoảng</span><b>'+(ordersSold>0?fmt(Math.round(cost/ordersSold)):'—')+'</b></div>'
++'<div class="rpx-ratio"><span>Hàng còn đủ bán</span><b>'+(daysOfStock==null?'—':daysOfStock>365?'hơn 1 năm':((daysOfStock>=10?NB(Math.round(daysOfStock)):D1(daysOfStock))+' ngày'))+'</b></div>'
++'</div><div class="rpx-ratio-note">Hàng còn đủ bán mấy ngày là số ước chừng, tính theo sức bán '+escHtml(kyC)+'.</div></div>';
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Tiền lời tính sao</div><div class="rpx-flow">'
++'<div class="rpx-flow-row"><span>Tiền hàng theo giá bán</span><b>'+fmt(subTot)+'</b></div>'
 +'<div class="rpx-flow-row neg"><span>− Giảm giá</span><b>'+fmt(-discountTot)+'</b></div>'
-+'<div class="rpx-flow-row neg"><span>− Hàng trả</span><b>'+fmt(-refundTot)+'</b></div>'
-+'<div class="rpx-flow-row sum"><span>Doanh thu thuần</span><b>'+fmt(rev)+'</b></div>'
-+'<div class="rpx-flow-row neg"><span>− Vốn hàng bán</span><b>'+fmt(-cost)+'</b></div>'
-+'<div class="rpx-flow-row final"><span>Lãi gộp</span><b>'+fmt(profit)+'</b></div>'
++'<div class="rpx-flow-row neg"><span>− Khách trả hàng</span><b>'+fmt(-refundTot)+'</b></div>'
++'<div class="rpx-flow-row sum"><span>Bán được</span><b>'+fmt(rev)+'</b></div>'
++'<div class="rpx-flow-row neg"><span>− Vốn của hàng đã bán</span><b>'+fmt(-cost)+'</b></div>'
++'<div class="rpx-flow-row final"><span>'+(profit<0?'Lỗ':'Tiền lời')+'</span><b>'+fmt(profit)+'</b></div>'
 +'</div></div>';
 const cP=pctOf(cash,payTot),qP=pctOf(qr,payTot),dP=Math.max(0,100-cP-qP);
 const aDeg=payTot>0?cash/payTot*360:0,bDeg=payTot>0?qr/payTot*360:0;
 const domV=Math.max(cash,qr,debt),domL=payTot<=0?'':(domV===cash?'tiền mặt':(domV===qr?'chuyển khoản':'bán nợ')),domP=payTot>0?Math.round(domV/payTot*100):0;
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Phương thức thanh toán</div>';
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Khách trả bằng gì</div>';
 if(payTot>0){
 const grad='conic-gradient(#12916d 0 '+aDeg.toFixed(2)+'deg,#1f6feb '+aDeg.toFixed(2)+'deg '+(aDeg+bDeg).toFixed(2)+'deg,#d69426 '+(aDeg+bDeg).toFixed(2)+'deg 360deg)';
 h+='<div class="rpx-donut-wrap"><div class="rpx-donut" style="background:'+grad+'"><div class="rpx-donut-hole"><b>'+domP+'%</b><span>'+domL+'</span></div></div>'
@@ -7529,8 +7531,8 @@ else{const size=Math.ceil(raw.length/maxBars);bars=[];for(let i=0;i<raw.length;i
 const step=Math.max(1,Math.ceil(bars.length/8));bars.forEach((b,i)=>{b.show=(i%step===0)||(i===bars.length-1);});return bars;
 }
 let bars,trendTitle;
-if(cb){bars=dayBuckets(list,cb.from,cb.to);trendTitle='Doanh thu & lãi theo ngày';}
-else{const nDays=skPeriod==='today'?7:(parseInt(skPeriod,10)||7);const now=new Date(),to=new Date(now),from=new Date(now);to.setHours(23,59,59,999);from.setHours(0,0,0,0);from.setDate(from.getDate()-(nDays-1));const winList=skRpOrders.filter(o=>{const dd=skOrderDate(o);return dd>=from&&dd<=to;});bars=dayBuckets(winList,from,to);trendTitle='Doanh thu & lãi '+nDays+' ngày';}
+if(cb){bars=dayBuckets(list,cb.from,cb.to);trendTitle='Bán được và lời từng ngày';}
+else{const nDays=skPeriod==='today'?7:(parseInt(skPeriod,10)||7);const now=new Date(),to=new Date(now),from=new Date(now);to.setHours(23,59,59,999);from.setHours(0,0,0,0);from.setDate(from.getDate()-(nDays-1));const winList=skRpOrders.filter(o=>{const dd=skOrderDate(o);return dd>=from&&dd<=to;});bars=dayBuckets(winList,from,to);trendTitle='Bán được và lời '+nDays+' ngày qua';}
 const mx=Math.max(1,...bars.map(d=>d.rev));
 const daysWithSales=bars.filter(d=>d.rev>0).length;
 const avg=daysWithSales>0?bars.reduce((s,d)=>s+d.rev,0)/bars.length:0;
@@ -7539,21 +7541,21 @@ const showVal=bars.length<=10;
 h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>'+trendTitle+'</div>';
 if(bars.some(d=>d.rev>0)){
 h+='<div class="rpx-chart">';
-bars.forEach(d=>{const hgt=Math.round(d.rev/mx*100);const isPeak=d.rev===peak.rev&&d.rev>0;const isLoss=d.profit<0&&d.rev>0;const pp=(d.rev>0&&d.profit>0)?Math.max(0,Math.min(100,d.profit/d.rev*100)):0;const cpp=Math.max(0,100-pp);h+='<div class="rpx-bar">'+(showVal&&d.rev>0?'<span class="rpx-bval">'+kk(d.rev)+'</span>':'')+'<div class="rpx-fill'+(isPeak?' peak':'')+(isLoss?' loss':'')+'" style="height:'+Math.max(d.rev>0?4:0,hgt)+'%">'+(isLoss?'':('<i class="seg-pro" style="height:'+pp.toFixed(1)+'%"></i><i class="seg-cost" style="height:'+cpp.toFixed(1)+'%"></i>'))+'</div><span class="rpx-lb">'+((d.show!==false)?escHtml(d.label):'')+'</span></div>';});
-h+='</div><div class="rpx-chart-legend"><span><em class="d-pro"></em>Lãi</span><span><em class="d-cst"></em>Vốn</span></div>';
-h+='<div class="rpx-chips"><span>📈 Cao nhất <b>'+fmt(peak.rev)+'</b>'+(peak.label?' ('+escHtml(peak.label)+')':'')+'</span><span>➗ TB/ngày <b>'+fmt(Math.round(avg))+'</b></span><span>💰 Tổng lãi <b>'+fmt(profit)+'</b></span></div>';
-}else h+='<div class="rpx-mut">Chưa có doanh thu trong khoảng này.</div>';
+bars.forEach(d=>{const hgt=Math.round(d.rev/mx*(showVal?86:100));const isPeak=d.rev===peak.rev&&d.rev>0;const isLoss=d.profit<0&&d.rev>0;const pp=(d.rev>0&&d.profit>0)?Math.max(0,Math.min(100,d.profit/d.rev*100)):0;const cpp=Math.max(0,100-pp);h+='<div class="rpx-bar">'+(showVal&&d.rev>0?'<span class="rpx-bval">'+kk(d.rev)+'</span>':'')+'<div class="rpx-fill'+(isPeak?' peak':'')+(isLoss?' loss':'')+'" style="height:'+Math.max(d.rev>0?4:0,hgt)+'%">'+(isLoss?'':('<i class="seg-pro" style="height:'+pp.toFixed(1)+'%"></i><i class="seg-cost" style="height:'+cpp.toFixed(1)+'%"></i>'))+'</div><span class="rpx-lb">'+((d.show!==false)?escHtml(d.label):'')+'</span></div>';});
+h+='</div><div class="rpx-chart-legend"><span><em class="d-pro"></em>Lời</span><span><em class="d-cst"></em>Vốn</span></div>';
+h+='<div class="rpx-chips"><span>📈 Cao nhất <b>'+fmt(peak.rev)+'</b>'+(peak.label?' ('+escHtml(peak.label)+')':'')+'</span><span>➗ Mỗi ngày khoảng <b>'+fmt(Math.round(avg))+'</b></span><span>💰 Lời tất cả <b>'+fmt(bars.reduce((s,d)=>s+d.profit,0))+'</b></span></div>';
+}else h+='<div class="rpx-mut">Mấy ngày này chưa bán được gì.</div>';
 h+='</div>';
 const dayArr=Object.keys(dayMap).map(k=>dayMap[k]).filter(x=>x.n>0||x.rev>0).sort((a,b)=>b.d-a.d);
 if(dayArr.length){
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Chi tiết theo ngày</div><div class="rpx-daytbl"><div class="rpx-dt-h"><span>Ngày</span><span>Đơn</span><span>Doanh thu</span><span>Lãi</span></div>';
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Từng ngày</div><div class="rpx-daytbl"><div class="rpx-dt-h"><span>Ngày</span><span>Đơn</span><span>Bán được</span><span>Lời</span></div>';
 dayArr.slice(0,31).forEach(x=>{const dd=x.d;const lb=String(dd.getDate()).padStart(2,'0')+'/'+String(dd.getMonth()+1).padStart(2,'0');h+='<div class="rpx-dt-r"><span>'+lb+'</span><span>'+x.n+'</span><span>'+fmt(x.rev)+'</span><b'+(x.profit<0?' class="loss"':'')+'>'+fmt(x.profit)+'</b></div>';});
 if(dayArr.length>31)h+='<div class="rpx-mut" style="padding:8px 0 0">…và '+(dayArr.length-31)+' ngày trước nữa</div>';
 h+='</div></div>';
 }
 if(peakDow>=0){
 const dmx=Math.max(1,...byDow);const ord=[1,2,3,4,5,6,0];
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Nhịp bán theo thứ</div><div class="rpx-dow">';
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Thứ mấy bán được nhiều</div><div class="rpx-dow">';
 ord.forEach(di=>{const v=byDow[di];const hh=Math.round(v/dmx*100);const isP=di===peakDow&&v>0;h+='<div class="rpx-dowbar"><div class="rpx-dowfill'+(isP?' peak':'')+'" style="height:'+Math.max(v>0?6:0,hh)+'%"></div><span class="rpx-dowlb'+(isP?' peak':'')+'">'+DOWL[di]+'</span></div>';});
 h+='</div><div class="rpx-hnote">📅 Bán tốt nhất vào <b>'+DOWF[peakDow]+'</b> · '+fmt(byDow[peakDow])+'</div></div>';
 }
@@ -7562,12 +7564,12 @@ const hmx=Math.max(1,...byHour);
 h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Giờ bán chạy</div><div class="rpx-hstrip">';
 for(let i=0;i<24;i++){const hh=Math.round(byHour[i]/hmx*100);const isP=byHour[i]===byHour[peakH]&&byHour[i]>0;h+='<div class="rpx-hbar"><div class="rpx-hfill'+(isP?' peak':'')+'" style="height:'+Math.max(byHour[i]>0?6:0,hh)+'%"></div><span class="rpx-hlb">'+((i%6===0||i===23)?i:'&nbsp;')+'</span></div>';}
 h+='</div>';
-if(byHour[peakH]>0)h+='<div class="rpx-hnote">🔥 Đông khách nhất lúc <b>'+peakH+':00–'+((peakH+1)%24)+':00</b> · '+fmt(byHour[peakH])+' ('+byHourCnt[peakH]+' đơn)</div>';
+if(byHour[peakH]>0)h+='<div class="rpx-hnote">🔥 Đông khách nhất lúc <b>'+gioK(peakH)+'</b> · '+fmt(byHour[peakH])+' ('+byHourCnt[peakH]+' đơn)</div>';
 h+='</div>';
 }
 const revMx=Math.max(1,...topRev.map(p=>p.rev));
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Sản phẩm bán chạy <small class="rpx-ct-sub">theo doanh thu</small></div>';
-if(topRev.length){topRev.forEach((p,i)=>{const pr=p.rev-p.cost;const m=p.rev>0?Math.round(pr/p.rev*100):0;const share=Math.round(p.rev/revMx*100);h+='<div class="rpx-prow"><div class="rpx-prank'+(i<3?(' r'+(i+1)):'')+'">'+(i+1)+'</div><div class="rpx-pmain"><div class="rpx-pname">'+escHtml(p.name)+'</div><div class="rpx-psub">'+D1(p.qty)+(p.dv?' '+escHtml(p.dv):'')+' đã bán · biên '+m+'%</div><div class="rpx-pbar"><i style="width:'+share+'%"></i></div></div><div class="rpx-pval"><b>'+fmt(p.rev)+'</b><span class="rpx-pprofit'+(pr<0?' loss':'')+'">lãi '+fmt(pr)+'</span></div></div>';});}
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Món bán chạy <small class="rpx-ct-sub">xếp theo tiền bán</small></div>';
+if(topRev.length){topRev.forEach((p,i)=>{const pr=p.rev-p.cost;const m=p.rev>0?Math.round(pr/p.rev*100):0;const share=Math.round(p.rev/revMx*100);h+='<div class="rpx-prow"><div class="rpx-prank'+(i<3?(' r'+(i+1)):'')+'">'+(i+1)+'</div><div class="rpx-pmain"><div class="rpx-pname">'+escHtml(p.name)+'</div><div class="rpx-psub">'+D1(p.qty)+(p.dv?' '+escHtml(p.dv):'')+' · '+skLoi100(m)+'</div><div class="rpx-pbar"><i style="width:'+share+'%"></i></div></div><div class="rpx-pval"><b>'+fmt(p.rev)+'</b><span class="rpx-pprofit'+(pr<0?' loss':'')+'">'+(pr<0?'lỗ ':'lời ')+fmt(Math.abs(pr))+'</span></div></div>';});}
 else h+='<div class="rpx-mut">Chưa có dữ liệu.</div>';
 h+='</div>';
 if(prodArr.length>=3&&prodRevTot>0){
@@ -7575,46 +7577,46 @@ const sorted=prodArr.slice().sort((a,b)=>b.rev-a.rev);let prev=0;const A=[],B=[]
 sorted.forEach(p=>{if(prev<80)A.push(p);else if(prev<95)B.push(p);else C.push(p);prev+=p.rev/prodRevTot*100;});
 const rev=g=>g.reduce((s,p)=>s+p.rev,0);const aR=rev(A),bR=rev(B),cR=rev(C);const tot=prodArr.length;
 const seg=(v)=>prodRevTot>0?(v/prodRevTot*100):0;
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Phân tích ABC <small class="rpx-ct-sub">80/20</small></div>'
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Món nào nuôi tiệm</div>'
 +'<div class="rpx-abcbar"><i class="a" style="width:'+seg(aR).toFixed(1)+'%"></i><i class="b" style="width:'+seg(bR).toFixed(1)+'%"></i><i class="c" style="width:'+seg(cR).toFixed(1)+'%"></i></div>'
-+'<div class="rpx-abcrow"><span class="rpx-abct a">A</span><span class="rpx-abcn">'+A.length+' SP ('+Math.round(A.length/tot*100)+'% mặt hàng)</span><b class="rpx-abcv">'+Math.round(seg(aR))+'% DT</b></div>'
-+'<div class="rpx-abcrow"><span class="rpx-abct b">B</span><span class="rpx-abcn">'+B.length+' SP ('+Math.round(B.length/tot*100)+'% mặt hàng)</span><b class="rpx-abcv">'+Math.round(seg(bR))+'% DT</b></div>'
-+'<div class="rpx-abcrow"><span class="rpx-abct c">C</span><span class="rpx-abcn">'+C.length+' SP ('+Math.round(C.length/tot*100)+'% mặt hàng)</span><b class="rpx-abcv">'+Math.round(seg(cR))+'% DT</b></div>'
-+'<div class="rpx-ratio-note">Nhóm A là số ít mặt hàng chủ lực — ưu tiên giữ hàng & chăm sóc. Nhóm C đóng góp ít, cân nhắc giảm tồn.</div></div>';
++'<div class="rpx-abcrow"><span class="rpx-abct a">1</span><span class="rpx-abcn">'+A.length+' món bán nhiều nhất</span><b class="rpx-abcv">'+Math.round(seg(aR))+'% tiền bán</b></div>'
++'<div class="rpx-abcrow"><span class="rpx-abct b">2</span><span class="rpx-abcn">'+B.length+' món bán vừa vừa</span><b class="rpx-abcv">'+Math.round(seg(bR))+'% tiền bán</b></div>'
++'<div class="rpx-abcrow"><span class="rpx-abct c">3</span><span class="rpx-abcn">'+C.length+' món bán lai rai</span><b class="rpx-abcv">'+Math.round(seg(cR))+'% tiền bán</b></div>'
++'<div class="rpx-ratio-note">Mấy món số 1 đem về phần lớn tiền bán, đừng để hết hàng. Mấy món số 3 bán được ít, nhập vừa đủ thôi.</div></div>';
 }
 if(prodArr.length>=2){
 const byMargin=prodArr.map(p=>({name:p.name,m:(p.rev>0?(p.rev-p.cost)/p.rev*100:0),pr:p.rev-p.cost})).sort((a,b)=>b.m-a.m);
 const hi=byMargin.slice(0,3),lo=byMargin.slice(-3).reverse();
-const mrow=x=>'<div class="rpx-mrow"><span class="rpx-mname">'+escHtml(x.name)+'</span><span class="rpx-mpct'+(x.m<0?' loss':'')+'">'+D1(x.m)+'%</span><span class="rpx-mrev">lãi '+fmt(x.pr)+'</span></div>';
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Biên lợi nhuận theo sản phẩm</div><div class="rpx-mhdr up">▲ Lãi cao nhất</div>'+hi.map(mrow).join('')+'<div class="rpx-mhdr dn">▼ Lãi thấp nhất</div>'+lo.map(mrow).join('')+'</div>';
+const mrow=x=>'<div class="rpx-mrow"><span class="rpx-mname">'+escHtml(x.name)+'</span><span class="rpx-mpct'+(x.m<0?' loss':'')+'">'+(x.m<0?'lỗ ':'')+D1(Math.abs(x.m))+'đ</span><span class="rpx-mrev">'+(x.pr<0?'lỗ ':'lời ')+fmt(Math.abs(x.pr))+'</span></div>';
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Bán 100đ thì lời mấy đồng</div><div class="rpx-mhdr up">▲ Món lời nhiều nhất</div>'+hi.map(mrow).join('')+'<div class="rpx-mhdr dn">▼ Món lời ít nhất</div>'+lo.map(mrow).join('')+'</div>';
 }
 if(deadArr.length){
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Hàng bán chậm <small class="rpx-ct-sub">chưa bán trong kỳ</small></div><div class="rpx-deadsum">💤 '+deadArr.length+' mặt hàng còn tồn nhưng chưa bán · vốn đọng <b>'+fmt(deadVal)+'</b></div>';
-deadArr.slice(0,6).forEach(x=>{h+='<div class="rpx-invrow"><span class="rpx-invname">'+escHtml(x.name)+'</span><span class="rpx-invtag mut">Tồn '+skN(x.stock)+' '+escHtml(x.unit)+' · '+fmt(x.val)+'</span></div>';});
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Món chưa bán được <small class="rpx-ct-sub">'+escHtml(kyC)+'</small></div><div class="rpx-deadsum">💤 '+deadArr.length+' món còn trong kho, đang nằm <b>'+fmt(deadVal)+'</b> tiền vốn</div>';
+deadArr.slice(0,6).forEach(x=>{h+='<div class="rpx-invrow"><span class="rpx-invname">'+escHtml(x.name)+'</span><span class="rpx-invtag mut">Còn '+skN(x.stock)+' '+escHtml(x.unit)+' · '+fmt(x.val)+'</span></div>';});
 h+='</div>';
 }
 const catArr=Object.keys(catStat).map(k=>Object.assign({name:k},catStat[k])).filter(c=>c.rev>0).sort((a,b)=>b.rev-a.rev);
 if(catArr.length>1){
 const catTot=catArr.reduce((s,c)=>s+c.rev,0);const cMx=Math.max(1,...catArr.map(c=>c.rev));
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Doanh thu theo nhóm</div>';
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-blue"></i>Bán được theo nhóm hàng</div>';
 catArr.slice(0,6).forEach(c=>{const share=Math.round(c.rev/cMx*100);h+='<div class="rpx-catrow"><div class="rpx-catmain"><div class="rpx-catname">'+escHtml(c.name)+' <small>'+pctOf(c.rev,catTot)+'%</small></div><div class="rpx-pbar cat"><i style="width:'+share+'%"></i></div></div><b class="rpx-catval">'+fmt(c.rev)+'</b></div>';});
 h+='</div>';
 }
 const custArr=Object.keys(custMap).map(k=>({name:k,rev:custMap[k].rev,n:custMap[k].n})).filter(c=>c.rev>0).sort((a,b)=>b.rev-a.rev);
 if(custArr.length){
 const cMx=Math.max(1,...custArr.slice(0,5).map(c=>c.rev));
-h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Khách mua nhiều nhất <small class="rpx-ct-sub">trong kỳ</small></div>';
+h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-green"></i>Khách mua nhiều nhất <small class="rpx-ct-sub">'+escHtml(kyC)+'</small></div>';
 custArr.slice(0,5).forEach((c,i)=>{const sh=Math.round(c.rev/cMx*100);h+='<div class="rpx-prow"><div class="rpx-prank'+(i<3?(' r'+(i+1)):'')+'">'+(i+1)+'</div><div class="rpx-pmain"><div class="rpx-pname">'+escHtml(c.name)+'</div><div class="rpx-psub">'+c.n+' đơn</div><div class="rpx-pbar"><i style="width:'+sh+'%"></i></div></div><div class="rpx-pval"><b>'+fmt(c.rev)+'</b></div></div>';});
 h+='</div>';
 }
 const recent=list.slice().sort((a,b)=>skOrderDate(b)-skOrderDate(a)).slice(0,5);
 if(recent.length){
 h+='<div class="rpx-card"><div class="rpx-ct"><i class="acc-gold"></i>Đơn gần nhất</div>';
-recent.forEach(o=>{const d=skOrderDate(o);const tm=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');const who=(o.customerName&&String(o.customerName).trim())||'Khách lẻ';h+='<div class="rpx-orow"><div class="rpx-omain"><div class="rpx-oname">'+escHtml(who)+' '+(tcHai(o)?'<em class="rpx-mb qr">TM + CK</em>':mBadge(o.method))+'</div><div class="rpx-otime">'+tm+'</div></div><b class="rpx-oval">'+fmt(Number(o.total)||0)+'</b></div>';});
+recent.forEach(o=>{const d=skOrderDate(o);const tm=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');const who=(o.customerName&&String(o.customerName).trim())||'Khách lẻ';h+='<div class="rpx-orow"><div class="rpx-omain"><div class="rpx-oname">'+escHtml(who)+' '+(tcHai(o)?'<em class="rpx-mb qr">Hai cách</em>':mBadge(o.method))+'</div><div class="rpx-otime">'+tm+'</div></div><b class="rpx-oval">'+fmt(Number(o.total)||0)+'</b></div>';});
 h+='</div>';
 }
 h+=invHtml;
-h+='<div class="rpx-foot">Số liệu theo <b>giá vốn đã khóa lúc bán</b>. Hàng trả trừ vào đúng kỳ đã bán · Công nợ & tồn kho là số hiện tại.</div>';
+h+='<div class="rpx-foot">Tiền lời ở đây chưa trừ tiền nhà, điện, lương. Vốn tính theo <b>giá vốn lúc bán</b>. Khách trả hàng thì trừ vào đúng ngày đã bán. Tiền nợ và hàng trong kho là số bây giờ.</div>';
 box.innerHTML=h;
 }
 let _skNumCb=null,_skNumTextCb=null,_skNumText=false,_skNumDec=false;
@@ -9403,7 +9405,7 @@ if(!_loaded){box.innerHTML='<div class="snr-hint">⏳ Đang tải dữ liệu gi
 if(_period==='custom'&&!periodRange()){box.innerHTML='<div class="snr-hint">📅 Chọn <b>Từ ngày</b> và <b>Đến ngày</b> ở trên để xem báo cáo theo khoảng bạn muốn.</div>';return;}
 var _k=canKhoang();
 if(!daCo(_k)){
-box.innerHTML='<div class="snr-hint">⏳ Đang tải thêm giao dịch của kỳ này…</div>';
+box.innerHTML='<div class="snr-hint">⏳ Đang tải thêm số của mấy ngày này…</div>';
 var _p=napThem(_k);
 if(_p)_p.then(function(){draw(target);}); else if(_choVe.indexOf(target||null)<0)_choVe.push(target||null);
 return;
@@ -9415,48 +9417,48 @@ var nowStr=(new Date()).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-dig
 if(_errCount>0)h+='<div class="snr-warn">⚠️ '+_errCount+' khách chưa đọc được dữ liệu (kiểm tra mạng rồi bấm 🔄).</div>';
 var _nTuMay=Object.keys(_tuMayKh).length; if(_nTuMay>0)h+='<div class="snr-warn">📴 Đang mất mạng — số liệu của '+_nTuMay+' khách lấy từ bộ nhớ máy, có thể THIẾU giao dịch. Có mạng rồi bấm 🔄.</div>';
 h+='<div class="snr-head"><span class="snr-head-ic">📊</span><div class="snr-head-tx"><b>'+esc(r.label)+'</b><span>'+A.nCust+' khách · cập nhật '+nowStr+'</span></div></div>';
-h+='<div class="snr-hero"><div class="snr-hero-top"><span class="snr-hero-label">NỢ RÒNG HIỆN TẠI</span><span class="snr-hero-tag">'+A.nCust+' khách</span></div>'
-+'<div class="snr-hero-val'+(net<0?' neg':'')+'">'+(net<0?('Mình nợ '+vnd(-net)):vnd(net))+'</div>'
+h+='<div class="snr-hero"><div class="snr-hero-top"><span class="snr-hero-label">'+(net<0?'MÌNH CÒN NỢ KHÁCH':'CÒN PHẢI THU')+(A.oweMe>0&&A.iOwe>0?' (đã bù qua lại)':'')+'</span><span class="snr-hero-tag">'+A.nCust+' khách</span></div>'
++'<div class="snr-hero-val'+(net<0?' neg':'')+'">'+vnd(Math.abs(net))+'</div>'
 +'<div class="snr-hero-legend"><span><em class="c-red"></em>Khách nợ mình <b>'+vnd(A.oweMe)+'</b></span><span><em class="c-blue"></em>Mình nợ khách <b>'+vnd(A.iOwe)+'</b></span></div></div>';
 h+='<div class="snr-kpis">'
 +'<div class="snr-kpi red"><span class="k-l">Khách đang nợ</span><b class="k-b">'+num(A.nDebt)+'</b><span class="k-s">'+vnd(A.oweMe)+'</span></div>'
 +'<div class="snr-kpi blue"><span class="k-l">Mình đang nợ</span><b class="k-b">'+num(A.nIOwe)+'</b><span class="k-s">'+vnd(A.iOwe)+'</span></div>'
-+'<div class="snr-kpi"><span class="k-l">Đã xong</span><b class="k-b">'+num(A.nDone)+'</b><span class="k-s">tất toán</span></div>'
++'<div class="snr-kpi"><span class="k-l">Hết nợ</span><b class="k-b">'+num(A.nDone)+'</b><span class="k-s">khách</span></div>'
 +'<div class="snr-kpi"><span class="k-l">Tổng khách</span><b class="k-b">'+num(A.nCust)+'</b><span class="k-s">trong sổ</span></div>'
 +'</div>';
 var ins=[];
-if(A.oweMe>0)ins.push(['📌','Đang có <b>'+vnd(A.oweMe)+'</b> phải thu từ '+A.nDebt+' khách'+(A.debtors.length?(' — nhiều nhất <b>'+esc(A.debtors[0].name||'')+'</b> ('+vnd(Number(A.debtors[0].debt)||0)+')'):'')]);
+if(A.oweMe>0)ins.push(['📌',A.nDebt+' khách còn nợ mình <b>'+vnd(A.oweMe)+'</b>'+(A.debtors.length?(', nhiều nhất là <b>'+esc(A.debtors[0].name||'')+'</b> ('+vnd(Number(A.debtors[0].debt)||0)+')'):'')]);
 var overN=A.agingN.b3+A.agingN.b4, overV=A.aging.b3+A.aging.b4;
-if(overV>0)ins.push(['⏰','<b>'+vnd(overV)+'</b> ('+overN+' khách) nợ <b>trên 30 ngày</b> chưa trả — nên nhắc sớm']);
+if(overV>0)ins.push(['⏰',overN+' khách nợ <b>hơn 30 ngày</b> chưa trả, cộng lại <b>'+vnd(overV)+'</b>. Nên nhắc sớm']);
 if(r&&(A.sumTra>0||A.sumMua>0)){
-if(A.flowNet>0)ins.push(['📈','Kỳ này bán chịu thêm <b>'+vnd(A.sumMua)+'</b>, thu về <b>'+vnd(A.sumTra)+'</b> → nợ ròng <b>tăng '+vnd(A.flowNet)+'</b>']);
-else if(A.flowNet<0)ins.push(['✅','Kỳ này thu <b>'+vnd(A.sumTra)+'</b> nhiều hơn bán chịu <b>'+vnd(A.sumMua)+'</b> → thu hồi nợ ròng <b>'+vnd(-A.flowNet)+'</b>']);
-else ins.push(['⚖️','Kỳ này thu và bán chịu cân bằng ('+vnd(A.sumTra)+')']);
+if(A.flowNet>0)ins.push(['📈','Ghi nợ thêm <b>'+vnd(A.sumMua)+'</b>, thu về <b>'+vnd(A.sumTra)+'</b>, tính ra nợ <b>tăng '+vnd(A.flowNet)+'</b>']);
+else if(A.flowNet<0)ins.push(['✅','Thu về <b>'+vnd(A.sumTra)+'</b>, ghi nợ thêm <b>'+vnd(A.sumMua)+'</b>, tính ra nợ <b>giảm '+vnd(-A.flowNet)+'</b>']);
+else ins.push(['⚖️','Thu về và ghi nợ thêm bằng nhau: '+vnd(A.sumTra)]);
 }
-if(A.stale.length&&A.stale[0].days!=null&&A.stale[0].days>=30)ins.push(['🕒','<b>'+esc(A.stale[0].name)+'</b> đã '+A.stale[0].days+' ngày không giao dịch, còn nợ <b>'+vnd(A.stale[0].debt)+'</b>']);
-if(A.iOwe>0)ins.push(['💸','Mình đang nợ khách <b>'+vnd(A.iOwe)+'</b> ('+A.nIOwe+' khách) — nhớ thanh toán']);
-if(A.newCust>0)ins.push(['🆕','Có <b>'+A.newCust+'</b> khách mới trong kỳ']);
-if(A.peakDow>=0)ins.push(['📅','Giao dịch nhiều nhất vào <b>'+DOWF[A.peakDow]+'</b>']);
+if(A.stale.length&&A.stale[0].days!=null&&A.stale[0].days>=30)ins.push(['🕒','<b>'+esc(A.stale[0].name)+'</b> đã '+A.stale[0].days+' ngày không mua, không trả, còn nợ <b>'+vnd(A.stale[0].debt)+'</b>']);
+if(A.iOwe>0)ins.push(['💸','Mình đang nợ lại '+A.nIOwe+' khách <b>'+vnd(A.iOwe)+'</b>, nhớ trả hoặc trừ vào lần mua sau']);
+if(A.newCust>0)ins.push(['🆕','Có <b>'+A.newCust+'</b> khách mới']);
+if(A.peakDow>=0)ins.push(['📅','Khách mua nợ, trả nợ nhiều nhất vào <b>'+DOWF[A.peakDow]+'</b>']);
 if(ins.length){
-h+='<div class="snr-card snr-insc"><div class="snr-ct"><i class="ac-g"></i>Nhận định nhanh</div>';
+h+='<div class="snr-card snr-insc"><div class="snr-ct"><i class="ac-g"></i>Nhìn nhanh</div>';
 ins.slice(0,6).forEach(function(x){h+='<div class="snr-ins"><span class="snr-ins-ic">'+x[0]+'</span><span class="snr-ins-tx">'+x[1]+'</span></div>';});
 h+='</div>';
 }
-h+='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Dòng tiền trong kỳ <small class="snr-ct-sub">'+esc(r.label)+'</small></div><div class="snr-flow">'
-+'<div class="snr-flow-row"><span>🛒 Bán chịu (ghi nợ)</span><b class="rd">'+vnd(A.sumMua)+'</b></div>'
-+'<div class="snr-flow-row"><span>💰 Thu tiền (khách trả)</span><b class="gr">'+vnd(A.sumTra)+'</b></div>'
-+'<div class="snr-flow-row sum"><span>Nợ ròng phát sinh</span><b class="'+(A.flowNet>0?'rd':(A.flowNet<0?'gr':''))+'">'+(A.flowNet>0?'+':'')+vnd(A.flowNet)+'</b></div>'
-+'</div><div class="snr-flow-meta">'+A.cntMua+' lần ghi nợ · '+A.cntTra+' lần thu · '+A.nActive+' khách hoạt động</div></div>';
+h+='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Ghi nợ và thu tiền <small class="snr-ct-sub">'+esc(r.label)+'</small></div><div class="snr-flow">'
++'<div class="snr-flow-row"><span>🛒 Ghi nợ thêm</span><b class="rd">'+vnd(A.sumMua)+'</b></div>'
++'<div class="snr-flow-row"><span>💰 Khách trả</span><b class="gr">'+vnd(A.sumTra)+'</b></div>'
++'<div class="snr-flow-row sum"><span>'+(A.flowNet>0?'Nợ tăng thêm':(A.flowNet<0?'Nợ giảm được':'Nợ không đổi'))+'</span><b class="'+(A.flowNet>0?'rd':(A.flowNet<0?'gr':''))+'">'+vnd(Math.abs(A.flowNet))+'</b></div>'
++'</div><div class="snr-flow-meta">'+A.cntMua+' lần ghi nợ · '+A.cntTra+' lần khách trả · '+A.nActive+' khách có mua hoặc trả</div></div>';
 h+=drawFlowChart(A.dayRows, r);
 if(A.nDebt>0){
 var agTot=A.oweMe||1;
-var segs=[['b1','0–7 ngày','#12916d'],['b2','8–30 ngày','#c78a12'],['b3','31–90 ngày','#e8843a'],['b4','>90 ngày','#c0392b']];
-h+='<div class="snr-card"><div class="snr-ct"><i class="ac-r"></i>Tuổi nợ phải thu <small class="snr-ct-sub">theo lần GD gần nhất</small></div>';
+var segs=[['b1','0–7 ngày','#12916d'],['b2','8–30 ngày','#c78a12'],['b3','31–90 ngày','#e8843a'],['b4','Hơn 90 ngày','#c0392b']];
+h+='<div class="snr-card"><div class="snr-ct"><i class="ac-r"></i>Khách nợ để bao lâu rồi</div>';
 h+='<div class="snr-agbar">';
 segs.forEach(function(s){var w=A.aging[s[0]]/agTot*100;if(w>0)h+='<i style="width:'+w.toFixed(2)+'%;background:'+s[2]+'"></i>';});
 h+='</div>';
 segs.forEach(function(s){var v=A.aging[s[0]],n=A.agingN[s[0]];if(n>0||v>0)h+='<div class="snr-agrow"><span class="snr-agdot" style="background:'+s[2]+'"></span><span class="snr-agn">'+s[1]+'</span><span class="snr-agc">'+n+' khách</span><b class="snr-agv">'+vnd(v)+'</b></div>';});
-h+='<div class="snr-note">Nợ càng lâu càng khó thu — ưu tiên nhắc nhóm <b>trên 30 ngày</b>. Tuổi nợ tính theo ngày giao dịch gần nhất của khách.</div></div>';
+h+='<div class="snr-note">Nợ để càng lâu càng khó đòi, nên nhắc trước mấy khách <b>hơn 30 ngày</b>. Số ngày tính từ lần mua hoặc trả gần nhất của khách.</div></div>';
 }
 if(A.debtors.length){
 var dMx=Math.max(1,Number(A.debtors[0].debt)||0);
@@ -9467,9 +9469,9 @@ h+='</div>';
 }
 var staleShow=A.stale.filter(function(x){return x.days==null||x.days>=15;}).slice(0,6);
 if(staleShow.length){
-h+='<div class="snr-card"><div class="snr-ct"><i class="ac-gold"></i>Khách lâu chưa giao dịch <small class="snr-ct-sub">còn nợ</small></div>';
-staleShow.forEach(function(x){h+='<div class="snr-srow"><span class="snr-sname">'+esc(x.name)+'</span><span class="snr-stag">'+(x.days==null?'chưa có mốc':(x.days+' ngày'))+'</span><b class="snr-sval rd">'+vnd(x.debt)+'</b></div>';});
-h+='<div class="snr-note">Danh sách nên ưu tiên đi đòi/nhắc nợ.</div></div>';
+h+='<div class="snr-card"><div class="snr-ct"><i class="ac-gold"></i>Lâu rồi không ghé <small class="snr-ct-sub">mà còn nợ</small></div>';
+staleShow.forEach(function(x){h+='<div class="snr-srow"><span class="snr-sname">'+esc(x.name)+'</span><span class="snr-stag">'+(x.days==null?'chưa rõ ngày':(x.days+' ngày'))+'</span><b class="snr-sval rd">'+vnd(x.debt)+'</b></div>';});
+h+='<div class="snr-note">Nên nhắc mấy khách này trước.</div></div>';
 }
 if(A.creditors.length){
 var iMx=Math.max(1,-(Number(A.creditors[0].debt)||0));
@@ -9480,36 +9482,36 @@ h+='</div>';
 }
 if(A.topPay.length){
 var pMx=Math.max(1,A.topPay[0].tra);
-h+='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Khách trả nhiều nhất <small class="snr-ct-sub">trong kỳ</small></div>';
+h+='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Khách trả nhiều nhất <small class="snr-ct-sub">'+esc(r?r.label:'')+'</small></div>';
 A.topPay.forEach(function(x,i){var sh=Math.round(x.tra/pMx*100);h+='<div class="snr-prow"><div class="snr-prank'+(i<3?(' r'+(i+1)):'')+'">'+(i+1)+'</div><div class="snr-pmain"><div class="snr-pname">'+esc(x.name)+'</div><div class="snr-pbar"><i style="width:'+sh+'%"></i></div></div><div class="snr-pval"><b class="gr">'+vnd(x.tra)+'</b></div></div>';});
 h+='</div>';
 }
 if(A.topBuy.length){
 var bMx=Math.max(1,A.topBuy[0].mua);
-h+='<div class="snr-card"><div class="snr-ct"><i class="ac-r"></i>Khách bán chịu nhiều nhất <small class="snr-ct-sub">trong kỳ</small></div>';
+h+='<div class="snr-card"><div class="snr-ct"><i class="ac-r"></i>Khách mua nợ nhiều nhất <small class="snr-ct-sub">'+esc(r?r.label:'')+'</small></div>';
 A.topBuy.forEach(function(x,i){var sh=Math.round(x.mua/bMx*100);h+='<div class="snr-prow"><div class="snr-prank'+(i<3?(' r'+(i+1)):'')+'">'+(i+1)+'</div><div class="snr-pmain"><div class="snr-pname">'+esc(x.name)+'</div><div class="snr-pbar red"><i style="width:'+sh+'%"></i></div></div><div class="snr-pval"><b class="rd">'+vnd(x.mua)+'</b></div></div>';});
 h+='</div>';
 }
 var rows=A.dayRows.filter(function(x){return x.mua>0||x.tra>0;}).sort(function(a,b){return b.dayMs-a.dayMs;});
 if(rows.length){
-h+='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Chi tiết theo ngày</div><div class="snr-daytbl"><div class="snr-dt-h"><span>Ngày</span><span>Thu</span><span>Ghi nợ</span><span>Ròng</span></div>';
+h+='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Từng ngày</div><div class="snr-daytbl"><div class="snr-dt-h"><span>Ngày</span><span>Khách trả</span><span>Ghi nợ</span><span>Nợ thêm</span></div>';
 rows.slice(0,40).forEach(function(x){var n=x.mua-x.tra;h+='<div class="snr-dt-r"><span>'+dm(x.dayMs)+'</span><span class="gr">'+kk(x.tra)+'</span><span class="rd">'+kk(x.mua)+'</span><b class="'+(n>0?'rd':(n<0?'gr':''))+'">'+(n>0?'+':'')+kk(n)+'</b></div>';});
 if(rows.length>40)h+='<div class="snr-note">…và '+(rows.length-40)+' ngày nữa</div>';
 h+='</div></div>';
 }
 if(A.recent.length){
-h+='<div class="snr-card"><div class="snr-ct"><i class="ac-gold"></i>Giao dịch gần nhất</div><div class="snr-recent">';
+h+='<div class="snr-card"><div class="snr-ct"><i class="ac-gold"></i>Mới ghi gần đây</div><div class="snr-recent">';
 A.recent.forEach(function(t){var when=(t.entryMs?dm(t.entryMs):dm(t.dayMs))+(hm(t.entryMs)?(' '+hm(t.entryMs)):'');
 h+='<div class="snr-rrow"><div class="snr-rleft"><span class="snr-rtag '+(t.isMua?'mua':'tra')+'">'+(t.isMua?'🛒 Mua':'💰 Trả')+'</span><div class="snr-rmid"><div class="snr-rname">'+esc(t.custName)+'</div>'+(t.note?'<div class="snr-rnote">'+esc(t.note)+'</div>':'')+'</div></div><div class="snr-rright"><b class="'+(t.isMua?'rd':'gr')+'">'+(t.isMua?'+':'−')+vnd(t.amount)+'</b><span class="snr-rdate">'+when+'</span></div></div>';});
 h+='</div></div>';
 }
-h+='<div class="snr-foot">Số liệu công nợ (nợ ròng, khách nợ) là <b>hiện tại</b>. Dòng tiền, biểu đồ, khách mới tính theo <b>kỳ đã chọn</b>. Đọc trực tiếp từ dữ liệu — khớp với sổ.</div>';
+h+='<div class="snr-foot">Tiền nợ là số <b>bây giờ</b>. Phần ghi nợ, khách trả và khách mới tính theo <b>mấy ngày bạn chọn</b> ở trên.</div>';
 box.innerHTML=h;
 }
 function drawFlowChart(dayRows, r){
 var rows=dayRows||[];
-var h='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Thu &amp; Ghi nợ theo ngày</div>';
-if(!rows.length||!rows.some(function(x){return x.mua>0||x.tra>0;})){return h+'<div class="snr-mut">Kỳ này chưa có giao dịch.</div></div>';}
+var h='<div class="snr-card"><div class="snr-ct"><i class="ac-g"></i>Khách trả và ghi nợ từng ngày</div>';
+if(!rows.length||!rows.some(function(x){return x.mua>0||x.tra>0;})){return h+'<div class="snr-mut">Mấy ngày này chưa ai mua nợ hay trả nợ.</div></div>';}
 var MAXB=14, buckets;
 if(rows.length<=MAXB){buckets=rows.map(function(x){return {label:dm(x.dayMs),mua:x.mua,tra:x.tra};});}
 else{var size=Math.ceil(rows.length/MAXB);buckets=[];for(var i=0;i<rows.length;i+=size){var c=rows.slice(i,i+size);buckets.push({label:dm(c[0].dayMs),mua:c.reduce(function(a,x){return a+x.mua;},0),tra:c.reduce(function(a,x){return a+x.tra;},0)});}}
@@ -9524,7 +9526,7 @@ h+='<div class="snr-gcol"><div class="snr-gbars">'
 +'<div class="snr-gbar mua" style="height:'+Math.max(b.mua>0?4:0,hm2)+'%" title="Ghi nợ '+vnd(b.mua)+'"></div>'
 +'</div><span class="snr-glb">'+(showL?esc(b.label):'&nbsp;')+'</span></div>';
 });
-h+='</div><div class="snr-glegend"><span><em class="c-green"></em>Thu (trả)</span><span><em class="c-red2"></em>Ghi nợ (mua)</span></div></div>';
+h+='</div><div class="snr-glegend"><span><em class="c-green"></em>Khách trả</span><span><em class="c-red2"></em>Ghi nợ</span></div></div>';
 return h;
 }
 function exportReport(){
@@ -9539,23 +9541,23 @@ var s1=[['BÁO CÁO SỔ NỢ'],['Kỳ báo cáo',r.label],['Xuất lúc',new Da
 ['— CÔNG NỢ HIỆN TẠI —'],
 ['Tổng khách',A.nCust],['Khách đang nợ mình (số khách)',A.nDebt],['Khách nợ mình (tiền)',A.oweMe],
 ['Mình đang nợ khách (số khách)',A.nIOwe],['Mình nợ khách (tiền)',A.iOwe],
-['Nợ ròng (khách nợ − mình nợ)',A.oweMe-A.iOwe],['Đã tất toán',A.nDone],[],
-['— DÒNG TIỀN TRONG KỲ —'],
-['Bán chịu / ghi nợ',A.sumMua],['Thu tiền / khách trả',A.sumTra],['Nợ ròng phát sinh',A.flowNet],
-['Số lần ghi nợ',A.cntMua],['Số lần thu',A.cntTra],['Khách hoạt động',A.nActive],['Khách mới',A.newCust],[],
-['— TUỔI NỢ PHẢI THU —'],
+['Còn phải thu (khách nợ trừ mình nợ)',A.oweMe-A.iOwe],['Khách hết nợ',A.nDone],[],
+['— GHI NỢ VÀ THU TIỀN —'],
+['Ghi nợ thêm',A.sumMua],['Khách trả',A.sumTra],['Nợ tăng thêm (số âm là giảm)',A.flowNet],
+['Số lần ghi nợ',A.cntMua],['Số lần thu',A.cntTra],['Khách có mua hoặc trả',A.nActive],['Khách mới',A.newCust],[],
+['— KHÁCH NỢ ĐỂ BAO LÂU RỒI —'],
 ['0–7 ngày',A.aging.b1,A.agingN.b1+' khách'],['8–30 ngày',A.aging.b2,A.agingN.b2+' khách'],
 ['31–90 ngày',A.aging.b3,A.agingN.b3+' khách'],['>90 ngày',A.aging.b4,A.agingN.b4+' khách']];
 var ws1=XLSX.utils.aoa_to_sheet(s1);ws1['!cols']=[{wch:34},{wch:16},{wch:12}];
 XLSX.utils.book_append_sheet(wb,ws1,'Tổng quan');
-var s2=[['STT','Khách hàng','SĐT','Số nợ (đ)','Trạng thái','Ngày GD gần nhất','Số ngày']];
+var s2=[['STT','Khách hàng','SĐT','Số nợ (đ)','Trạng thái','Lần mua hoặc trả gần nhất','Số ngày']];
 var arr=(typeof customers!=='undefined'&&Array.isArray(customers))?customers.slice():[];
 arr.sort(function(a,b){return (Number(b.debt)||0)-(Number(a.debt)||0);});
 arr.forEach(function(c,i){var dv=Number(c.debt)||0;var last=_lastAct[c.id]||0;var days=last?Math.round((t0-last)/864e5):'';
 s2.push([i+1,c.name||'',c.phone||'',dv,(dv>0?'Khách nợ mình':(dv<0?'Mình nợ khách':'Đã xong')),(last?dmy(last):''),days]);});
 var ws2=XLSX.utils.aoa_to_sheet(s2);ws2['!cols']=[{wch:5},{wch:26},{wch:14},{wch:14},{wch:16},{wch:16},{wch:8}];
 XLSX.utils.book_append_sheet(wb,ws2,'Công nợ hiện tại');
-var s3=[['Ngày','Thu (đ)','Ghi nợ (đ)','Ròng (đ)']];
+var s3=[['Ngày','Khách trả (đ)','Ghi nợ (đ)','Nợ thêm (đ)']];
 A.dayRows.filter(function(x){return x.mua>0||x.tra>0;}).sort(function(a,b){return b.dayMs-a.dayMs;})
 .forEach(function(x){s3.push([dmy(x.dayMs),x.tra,x.mua,x.mua-x.tra]);});
 var ws3=XLSX.utils.aoa_to_sheet(s3);ws3['!cols']=[{wch:12},{wch:14},{wch:14},{wch:14}];
@@ -12431,10 +12433,10 @@ var arr=Object.keys(m).map(function(k){return Object.assign({name:k},m[k]);}).so
 var h='';
 if(arr.length){
 var mx=Math.max(1,arr[0].rev);
-h+='<div class="ca-card"><div class="ca-ct"><i></i>Doanh thu theo nhân viên <small>· chi nhánh '+esc(BRN())+'</small></div>';
+h+='<div class="ca-card"><div class="ca-ct"><i></i>Từng người bán được bao nhiêu <small>'+esc(BRN())+'</small></div>';
 arr.forEach(function(s){
 h+='<div class="ca-srow"><div class="ca-sh"><div class="ca-sn">'+esc(s.name)+'</div><div class="ca-sv">'+money(s.rev)+'</div></div>'
-+'<div class="ca-sd"><span>'+s.n+' đơn</span><span>Tiền mặt '+money(s.cash)+'</span><span>CK '+money(s.qr)+'</span><span>Nợ '+money(s.debt)+'</span>'
++'<div class="ca-sd"><span>'+s.n+' đơn</span><span>Tiền mặt '+money(s.cash)+'</span><span>Chuyển khoản '+money(s.qr)+'</span><span>Bán nợ '+money(s.debt)+'</span>'
 +(s.disc?'<span>Giảm giá '+money(s.disc)+'</span>':'')+'</div>'
 +'<div class="ca-bar"><i style="width:'+Math.round(s.rev/mx*100)+'%"></i></div></div>';
 });
@@ -18100,15 +18102,14 @@ a:`<b class="snai-h">📊 Báo cáo</b>
 </ol>
 <b>📖 Báo cáo cho bạn biết những gì:</b>
 <ul>
-<li><b>Doanh thu</b> — tổng tiền bán được.</li>
-<li><b>Số đơn</b> — bán được bao nhiêu đơn.</li>
-<li><b>Giá trị trung bình mỗi đơn</b> — mỗi khách mua bình quân bao nhiêu.</li>
-<li><b>Lãi gộp</b> — <b>đây là số quan trọng nhất</b>. Tính bằng: <b>doanh thu trừ đi giá vốn hàng đã bán</b>. Đây mới là tiền lời thật, không phải doanh thu.</li>
+<li><b>TIỀN LỜI</b>, số to nhất: tiền bán được trừ vốn của hàng đã bán. Số này <b>chưa trừ</b> tiền nhà, điện, lương.</li>
+<li><b>Bán được</b>: tổng tiền bán hàng.</li>
+<li><b>Đơn bán</b> và <b>Mỗi đơn khoảng</b> bao nhiêu tiền.</li>
 <li><b>Tách rõ tiền mặt / chuyển khoản / ghi nợ</b> — biết bao nhiêu đã thu về, bao nhiêu còn nợ ngoài.</li>
 <li><b>Mặt hàng bán chạy nhất</b> — biết nên nhập nhiều cái gì.</li>
-<li>Kéo xuống cuối cùng còn có <b>📒 Báo cáo Sổ Nợ chi tiết</b> và <b>doanh thu theo từng nhân viên</b>.</li>
+<li>Kéo xuống cuối cùng còn có <b>📒 Báo cáo Sổ Nợ chi tiết</b> và <b>từng người bán được bao nhiêu</b>.</li>
 </ul>
-<div class="snai-warn">⚠️ <b>Số LÃI chỉ đúng khi bạn đã nhập ĐỦ GIÁ VỐN cho từng sản phẩm.</b> Món nào chưa nhập giá vốn thì app coi như vốn bằng 0, tức là bán bao nhiêu lời bấy nhiêu — làm số lãi bị thổi phồng lên rất nhiều. Hãy vào tab Kho kiểm tra và điền đủ giá vốn.</div>`},
+<div class="snai-warn">⚠️ <b>Số LỜI chỉ đúng khi bạn đã nhập ĐỦ GIÁ VỐN cho từng sản phẩm.</b> Món nào chưa nhập giá vốn thì app coi như vốn bằng 0, tức là bán bao nhiêu lời bấy nhiêu — làm số lời cao hơn thật rất nhiều. Hãy vào tab Kho kiểm tra và điền đủ giá vốn.</div>`},
 {c:'bc',t:'Chọn khoảng ngày tùy ý cho báo cáo',k:'chon khoang thoi gian tu ngay den ngay tuy chon loc theo ngay thang',
 a:`<b class="snai-h">📅 Chọn khoảng ngày</b>
 <b>👉 Dùng khi nào:</b> muốn xem một khoảng thời gian riêng mà các nút có sẵn (Hôm nay / 7 ngày / 30 ngày) không đáp ứng được. Ví dụ xem <b>đúng tháng trước</b>, hoặc xem <b>một tuần lễ hội</b>.
@@ -19184,18 +19185,18 @@ a:`<b class="snai-h">🔍 Quét sâu</b>
 <b>🪜 Làm từng bước:</b>
 <ol>
 <li>Vào <span class="snai-path">🛒 BÁN HÀNG</span> → bấm <b>🧠 Cố vấn</b>.</li>
-<li>Nhìn dòng chữ <i>"Đang phân tích …"</i> ở trên.</li>
+<li>Nhìn dòng chữ <i>"Đang tính trên … đơn"</i> ở trên.</li>
 <li><b>Ngay dưới dòng đó</b> có một nút viền ghi <b>🔍 Quét sâu … ngày</b> → bấm vào.</li>
 <li><b>Chờ máy đọc xong</b> — có thể mất vài giây tới vài chục giây tùy dữ liệu nhiều hay ít. Đừng tắt.</li>
 </ol>
 <div class="snai-ok">✅ <b>Sau khi quét sâu, những thứ này chính xác hơn hẳn:</b>
 <ul>
 <li>Dự báo <b>hàng sắp hết</b>.</li>
-<li>Phát hiện <b>vốn chết</b> (hàng nằm im không bán được).</li>
+<li>Tìm ra <b>hàng nằm im</b>, để lâu không bán được.</li>
 <li>Gợi ý <b>bán kèm</b>.</li>
 <li><b>Phiếu trả hàng</b> mới được trừ vào số liệu — chưa quét sâu thì chưa trừ, nên số có thể cao hơn thực tế.</li>
 </ul></div>
-<div class="snai-tip">💡 <b>Kỳ phân tích mặc định là 60 ngày.</b> Muốn đổi: bấm nút <b>⚙️</b> ở cuối hàng nút → mục <b>Kỳ phân tích</b> → chọn từ <b>7 đến 180 ngày</b>. <b>Đổi xong nhớ bấm Quét sâu lại</b> thì số mới cập nhật.</div>
+<div class="snai-tip">💡 <b>App đang tính trên 60 ngày gần nhất.</b> Muốn đổi: bấm nút <b>⚙️</b> ở cuối hàng nút → mục <b>Tính trên mấy ngày gần nhất</b> → chọn từ <b>7 đến 180 ngày</b>. <b>Đổi xong nhớ bấm Quét sâu lại</b> thì số mới cập nhật.</div>
 <div class="snai-warn">⚠️ <b>Quét sâu BẮT BUỘC phải có mạng.</b> Đang mất mạng thì app báo "Không quét được" và vẫn dùng dữ liệu sẵn có — không sao cả, chỉ là số chưa chuẩn bằng.</div>`},
 {c:'cv',t:'Bản tin hôm nay — việc nên làm ngay',k:'ban tin hom nay co van doanh thu hom nay viec nen lam ngay so voi trung binh 7 ngay ban chay hom nay man hinh dau tien',
 a:`<b class="snai-h">📰 Mục Tổng quan</b>
@@ -19203,8 +19204,8 @@ a:`<b class="snai-h">📰 Mục Tổng quan</b>
 <b>📍 Đường vào:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → <b>🧠 Cố vấn</b> → mục <b>📰 Tổng quan</b> (thường tự mở sẵn).
 <b>📖 Đọc từ trên xuống, có 4 phần:</b>
 <ol>
-<li><b>DOANH THU HÔM NAY</b> và <b>lời gộp ước tính</b>.
-<br>Bên cạnh có <b>mũi tên ▲ hoặc ▼</b> so sánh với <b>trung bình 7 ngày trước</b>.
+<li><b>HÔM NAY BÁN ĐƯỢC</b> bao nhiêu và <b>lời khoảng</b> bao nhiêu.
+<br>Bên cạnh có <b>mũi tên ▲ hoặc ▼</b> so với <b>mỗi ngày trong tuần qua</b>.
 <ul>
 <li><b>▲ xanh</b> = hôm nay bán tốt hơn mọi ngày.</li>
 <li><b>▼ đỏ</b> = hôm nay bán kém hơn, nên xem lại vì sao.</li>
@@ -19225,7 +19226,7 @@ a:`<b class="snai-h">📰 Mục Tổng quan</b>
 </ul>
 <b>Bấm thẳng vào từng dòng là làm được luôn</b> — không phải đi tìm ở đâu khác.</li>
 </ol>
-<div class="snai-tip">💡 Ô <b>"khách cần đòi"</b> sẽ hiện dấu <b>—</b> (gạch ngang) cho tới khi bạn bấm <b>🎯 Chấm điểm rủi ro công nợ</b> một lần. Vào mục <b>🎯 Rủi ro nợ</b> bấm nút đó là ô này có số ngay.</div>`},
+<div class="snai-tip">💡 Ô <b>"khách cần đòi"</b> sẽ hiện dấu <b>—</b> (gạch ngang) cho tới khi bạn bấm <b>🎯 Chấm điểm: nên đòi ai trước</b> một lần. Vào mục <b>🎯 Rủi ro nợ</b> bấm nút đó là ô này có số ngay.</div>`},
 {c:'cv',t:'Chấm điểm rủi ro nợ — nên đòi ai trước',k:'cham diem rui ro no doi ai truoc khach nao de mat tien nguy co mat tien soan tin nhac no thu no uu tien',
 a:`<b class="snai-h">🎯 Mục Rủi ro nợ</b>
 <b>👉 Cái này để làm gì:</b> khi có 50 người nợ mà bạn chỉ có thời gian gọi 5 người, thì <b>gọi ai trước?</b> Máy sẽ chấm điểm và <b>xếp sẵn thứ tự</b> cho bạn.
@@ -19246,8 +19247,8 @@ a:`<b class="snai-h">🎯 Mục Rủi ro nợ</b>
 <li>🟡 <b>Từ 35 đến 65</b> — cần theo dõi, nên nhắc nhẹ.</li>
 <li>🔴 <b>Trên 65</b> — <b>rủi ro cao</b>, nên đòi gấp.</li>
 </ul>
-<b>🧮 Máy tính điểm dựa trên 5 yếu tố:</b> nợ đã bao lâu rồi · lần trả gần nhất cách đây bao lâu · tỉ lệ đã trả so với đã mua · số nợ so với mặt bằng chung của shop · xu hướng đang tốt lên hay xấu đi.
-<div class="snai-ok">✅ <b>Cột "Tiền có nguy cơ mất"</b> = số nợ × điểm rủi ro. Danh sách <b>đã xếp sẵn từ cao xuống thấp</b> — bạn cứ <b>đòi từ trên xuống dưới</b> là hiệu quả nhất.</div>
+<b>🧮 App chấm điểm theo 5 chuyện:</b> nợ đã bao lâu rồi · lần trả gần nhất cách đây bao lâu · mua bao nhiêu mà đã trả được bao nhiêu · nợ nhiều hay ít so với khách khác · dạo này trả đều hơn hay chậm hơn.
+<div class="snai-ok">✅ Chữ <b>dễ mất …</b> là số tiền có thể khó đòi được của khách đó. Danh sách <b>đã xếp sẵn từ cao xuống thấp</b> — bạn cứ <b>đòi từ trên xuống dưới</b> là hiệu quả nhất.</div>
 <b>✉️ MỖI KHÁCH CÓ SẴN CÔNG CỤ ĐÒI NỢ:</b>
 <ol>
 <li>Bấm nút <b>✉️ Soạn tin nhắc nợ</b> — máy <b>tự viết sẵn một tin nhắn lịch sự</b>, có tên shop và số nợ chính xác.</li>
@@ -19264,9 +19265,9 @@ a:`<b class="snai-h">📦 Mục Nhập hàng</b>
 <b>👉 Cái này để làm gì:</b> trả lời 2 câu hỏi quan trọng nhất về kho: <b>"Sắp hết cái gì, nhập bao nhiêu?"</b> và <b>"Tiền đang bị chôn ở đâu?"</b>
 <b>📍 Đường vào:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → <b>🧠 Cố vấn</b> → chạm <b>📦 Nhập hàng</b>.
 <b>📖 PHẦN 1 — ⏳ SẮP HẾT, CẦN NHẬP</b>
-Máy tính ra <b>Điểm đặt hàng</b> theo công thức:
-<div class="snai-ok"><b>Điểm đặt hàng = (bán trung bình mỗi ngày × số ngày chờ hàng về) + tồn an toàn</b></div>
-Tồn của món nào chạm mức đó thì máy báo, kèm câu <u>"Nên nhập …"</u> — số lượng đủ dùng trong <b>14 ngày</b> (đổi được ở nút ⚙️).
+App coi <b>mỗi ngày bán được bao nhiêu</b> và <b>gọi hàng mấy ngày mới về</b>, rồi tính ra còn bao nhiêu là phải nhập (người ta gọi là điểm đặt hàng).
+<div class="snai-ok"><b>Ví dụ:</b> mỗi ngày bán 10 lon, gọi hàng 3 ngày mới về, thì còn khoảng 30 lon cộng thêm một ít dự phòng là app nhắc nhập.</div>
+Món nào còn dưới mức đó thì app báo, kèm câu <u>"Nên nhập …"</u> — số lượng đủ dùng trong <b>14 ngày</b> (đổi được ở nút ⚙️).
 <b>🪜 Cách dùng nhanh:</b>
 <ol>
 <li>Xem danh sách món sắp hết.</li>
@@ -19274,14 +19275,14 @@ Tồn của món nào chạm mức đó thì máy báo, kèm câu <u>"Nên nhậ
 <li>Món đó <b>nhảy thẳng qua tab Nhập</b>, bạn khỏi phải gõ tay tìm lại.</li>
 <li>Làm xong hết, qua tab <b>Nhập</b> hoàn tất phiếu và Lưu.</li>
 </ol>
-<b>📖 PHẦN 2 — 🧊 VỐN CHẾT</b>
-Là những món <b>còn tồn trong kho</b> nhưng:
+<b>📖 PHẦN 2 — 🧊 HÀNG NẰM IM, GIỮ TIỀN VỐN</b>
+Là những món <b>còn trong kho</b> nhưng:
 <ul>
 <li><b>Từ 45 ngày trở lên không bán được cái nào.</b></li>
-<li>Và giá trị tồn <b>từ 100.000đ trở lên</b>.</li>
+<li>Và tiền vốn đang nằm trong đó <b>từ 100.000đ trở lên</b>.</li>
 </ul>
-<b>👉 Nghĩa là tiền của bạn đang bị chôn ở đó, không sinh lời.</b> Nên xem xét: giảm giá xả hàng, làm khuyến mãi, hoặc trả lại nhà cung cấp.
-<div class="snai-warn">⚠️ Món <b>chưa từng bán được cái nào</b> trong kỳ thì máy không có gì để dự báo — nó chỉ xét vào mục <b>Vốn chết</b>, không xuất hiện ở mục Sắp hết.</div>
+<b>👉 Nghĩa là tiền của bạn đang nằm ở đó, không đẻ ra lời.</b> Nên xem xét: giảm giá xả hàng, làm khuyến mãi, hoặc trả lại nhà cung cấp.
+<div class="snai-warn">⚠️ Món <b>mấy ngày này chưa bán được cái nào</b> thì app không đoán được khi nào hết, nên chỉ nằm ở mục <b>Hàng nằm im</b>, không có ở mục Sắp hết.</div>
 <div class="snai-tip">💡 <b>Muốn số sát thực tế của bạn:</b> bấm <b>⚙️</b> → chỉnh <b>Số ngày chờ hàng về</b> đúng với nhà cung cấp của bạn. Nhà cung cấp giao trong ngày thì để 1, giao sau 3 ngày thì để 3.</div>`},
 {c:'cv',t:'Bắt bất thường — máy tự soi dấu hiệu lạ',k:'bat thuong nghi ngo kiem tra shop ban duoi von giam gia la don ngoai gio ton am thieu von nhan vien giam gia nhieu',
 a:`<b class="snai-h">🚨 Mục Bất thường</b>
@@ -19292,7 +19293,7 @@ a:`<b class="snai-h">🚨 Mục Bất thường</b>
 <li>💸 <b>Bán dưới giá vốn</b> — bán rẻ hơn giá nhập vào. Mỗi đơn như vậy là <b>lỗ tiền thật</b>.</li>
 <li>🏷️ <b>Giảm giá lớn bất thường</b> — giảm trên <b>30%</b> giá trị đơn hàng. Cần xem có đúng chính sách không.</li>
 <li>🌙 <b>Đơn ngoài giờ</b> — bán <b>trước 4 giờ sáng</b> hoặc <b>từ 23 giờ đêm</b>. Giờ này ít khi có khách thật.</li>
-<li>📉 <b>Tồn kho ÂM</b> — bán ra nhiều hơn số đã nhập vào. Nghĩa là có hàng vào kho mà chưa ghi.</li>
+<li>📉 <b>Kho bị âm</b> — bán ra nhiều hơn số đã nhập vào. Nghĩa là có hàng vào kho mà chưa ghi.</li>
 <li>⚠️ <b>Giá bán thấp hơn hoặc bằng giá vốn</b> đang niêm yết trong Kho. Bán bao nhiêu lỗ bấy nhiêu.</li>
 <li>❓ <b>Chưa có giá vốn mà vẫn bán</b> — làm <b>số lời của cả shop bị tính sai</b>, cao hơn thực tế rất nhiều.</li>
 <li>👤 <b>Nhân viên giảm giá nhiều lệch hẳn</b> so với mặt bằng chung của shop.</li>
@@ -19300,7 +19301,7 @@ a:`<b class="snai-h">🚨 Mục Bất thường</b>
 <div class="snai-warn">⚠️ <b>ĐỌC KỸ ĐIỀU NÀY:</b> đây chỉ là <b>DẤU HIỆU để bạn kiểm tra lại</b>, <b>KHÔNG PHẢI kết luận</b> là có gian lận.
 <br>Rất nhiều trường hợp hoàn toàn bình thường: khuyến mãi xả hàng thật, bán sớm cho khách quen thật, quán mở khuya thật.
 <br><b>Hãy xem xét và hỏi lại trước khi nghi ngờ ai.</b></div>
-<div class="snai-tip">💡 <b>Nên xử lý ngay 2 mục này vì nó làm sai báo cáo của bạn:</b> <b>"Chưa có giá vốn"</b> và <b>"Tồn kho âm"</b>. Vào tab Kho điền giá vốn và chỉnh lại tồn là số liệu sạch ngay.</div>`},
+<div class="snai-tip">💡 <b>Nên xử lý ngay 2 mục này vì nó làm sai báo cáo của bạn:</b> <b>"Chưa có giá vốn"</b> và <b>"Kho bị âm"</b>. Vào tab Kho điền giá vốn và chỉnh lại tồn là số liệu sạch ngay.</div>`},
 {c:'cv',t:'Phân nhóm khách — VIP, sắp mất, ngủ đông',k:'phan khuc khach rfm khach vip trung thanh khach moi khach sap mat ngu dong nen goi lai cham soc khach',
 a:`<b class="snai-h">👥 Mục Khách</b>
 <b>👉 Cái này để làm gì:</b> máy <b>tự chia khách của bạn thành 6 nhóm</b>, để bạn biết ai cần chăm sóc, ai sắp bỏ đi, ai là khách quý nhất.
@@ -19341,25 +19342,24 @@ a:`<b class="snai-h">🛒 Mục Bán kèm</b>
 <div class="snai-tip">💡 Mặc định chức năng nhắc này <b>TẮT</b> cho yên tĩnh lúc bán. Bật lên cũng <b>không bao giờ che mất thông báo</b> quan trọng của app.</div>
 <div class="snai-warn">⚠️ <b>Báo chưa đủ dữ liệu?</b> Máy cần tối thiểu <b>10 đơn trong kỳ</b> và <b>5 đơn có nhiều món</b> mới đủ cơ sở để học.
 <br><b>👉 Cách xử lý:</b> bấm <b>🔍 Quét sâu</b> trước để máy đọc thêm dữ liệu. Shop mới bán vài ngày thì cứ bán thêm ít hôm nữa.</div>`},
-{c:'cv',t:'Mặt hàng nào đang lỗ, biên lời mỏng',k:'canh bao lo bien loi mong lai gop mat hang nao lai mat hang nao lo chua nhap von de ra tien co van',
+{c:'cv',t:'Món nào đang lỗ, món nào lời ít quá',k:'canh bao lo bien loi mong lai gop mat hang nao lai mat hang nao lo chua nhap von de ra tien co van',
 a:`<b class="snai-h">💰 Mục Lời/lỗ</b>
 <b>👉 Cái này để làm gì:</b> chỉ ra <b>mặt hàng nào đang đẻ ra tiền</b> và <b>mặt hàng nào đang ăn tiền</b> của bạn. Bán nhiều mà không lời thì cũng vô ích.
 <b>📍 Đường vào:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → <b>🧠 Cố vấn</b> → chạm <b>💰 Lời/lỗ</b>.
-<div class="snai-ok"><b>📐 Công thức:</b> <b>Lời gộp = Doanh thu − Giá vốn</b>
-<br>Số này <b>đã trừ giảm giá</b> và được phân bổ về từng dòng hàng, nên <b>khớp với tab Báo cáo</b>.</div>
+<div class="snai-ok"><b>Tiền lời = tiền bán được trừ vốn.</b> Giảm giá đã trừ rồi, nên <b>khớp với tab Báo cáo</b>. Chưa trừ tiền nhà, điện, lương.</div>
 <b>📖 ĐỌC TỪ TRÊN XUỐNG:</b>
 <ol>
 <li><b>3 ô số đầu tiên:</b>
 <ul>
-<li><b>Doanh thu kỳ</b> — tổng tiền bán được.</li>
-<li><b>Lời gộp</b> — tiền lời thật sự.</li>
-<li><b>Biên lời %</b> — lời chiếm bao nhiêu phần trăm doanh thu. <i>Bán 100 đồng lời 20 đồng thì biên lời là 20%.</i></li>
+<li><b>Bán được</b>: tổng tiền bán.</li>
+<li><b>Tiền lời</b>: tiền bán trừ vốn.</li>
+<li><b>Lời trên 100đ bán</b>: bán 100 đồng thì lời mấy đồng.</li>
 </ul></li>
-<li><b>🏆 ĐẺ RA TIỀN NHIỀU NHẤT</b> — <b>10 mặt hàng lời nhất</b>.
+<li><b>🏆 MÓN ĐEM VỀ LỜI NHIỀU NHẤT</b> — <b>10 món lời nhất</b>.
 <br><i>👉 Đây là những món nuôi sống shop bạn. Nên luôn đủ hàng, nên trưng bày chỗ dễ thấy, nên nhập nhiều.</i></li>
-<li><b>🩸 BIÊN MỎNG / ĐANG LỖ</b> — gồm 3 loại:
+<li><b>🩸 LỜI ÍT QUÁ HOẶC ĐANG LỖ</b> — gồm 3 loại:
 <ul>
-<li>Món có <b>biên lời dưới 12%</b> — lời quá mỏng.</li>
+<li>Món <b>bán 100đ lời chưa tới 12đ</b>.</li>
 <li>Món <b>đang lỗ</b> — bán ra là mất tiền.</li>
 <li>Món <b>chưa nhập giá vốn</b> — không tính được lời lỗ.</li>
 </ul>
@@ -19367,7 +19367,7 @@ a:`<b class="snai-h">💰 Mục Lời/lỗ</b>
 </ol>
 <b>🔧 Sửa ngay tại chỗ:</b> bấm nút <b>Sửa giá vốn / giá bán</b> ở dòng đó → app mở thẳng sản phẩm ra cho bạn chỉnh, khỏi phải đi tìm trong Kho.
 <div class="snai-warn">⚠️ <b>Món CHƯA NHẬP GIÁ VỐN làm sai số lời của CẢ SHOP</b> — vì máy coi vốn bằng 0, tức là bán bao nhiêu lời bấy nhiêu, số lời bị thổi phồng lên.
-<br><b>Thấy dòng "Chưa nhập giá vốn" thì hãy sửa ngay lập tức.</b></div>`},
+<br><b>Thấy dòng "Chưa ghi giá vốn" thì nên sửa ngay.</b></div>`},
 {c:'cv',t:'Ra lệnh bằng gõ chữ',k:'ra lenh go chu hoi hoac ra lenh cau lenh ban hang co van',
 a:`<b class="snai-h">⌨️ Hỏi và ra lệnh</b>
 <b>👉 Cái này để làm gì:</b> thay vì đi tìm từng nút, bạn chỉ cần <b>gõ một câu bình thường</b>, máy hiểu và làm luôn. Rất hợp với người ngại bấm nhiều.
@@ -19384,11 +19384,11 @@ a:`<b class="snai-h">⌨️ Hỏi và ra lệnh</b>
 <li><b>Hỏi kho:</b> "tồn coca còn bao nhiêu" · "giá mì hảo hảo"</li>
 <li><b>Hỏi tiền:</b> "hôm nay lời bao nhiêu" · "doanh thu tuần"</li>
 <li><b>Hỏi nợ:</b> "ai nợ nhiều nhất" · "cần đòi nợ ai"</li>
-<li><b>Hỏi hàng:</b> "hàng nào sắp hết" · "hàng nào sắp hết hạn" · "hàng nào bán chạy" · "vốn chết"</li>
+<li><b>Hỏi hàng:</b> "hàng nào sắp hết" · "hàng nào sắp hết hạn" · "hàng nào bán chạy" · "hàng nào nằm im"</li>
 <li><b>Hỏi khách:</b> "khách sắp mất" · "mua kèm" · "bất thường"</li>
 </ul>
 <div class="snai-ok">✅ <b>AN TOÀN TUYỆT ĐỐI:</b> máy <b>KHÔNG bao giờ tự bán</b>. Lệnh bán chỉ <b>thêm hàng vào giỏ</b> rồi hiện nút để <b>bạn tự bấm chốt</b>. Bạn luôn là người quyết định cuối cùng.</div>`},
-{c:'cv',t:'Chỉnh thông số cho Cố vấn',k:'cai dat co van so ngay cho hang ve nhap du dung bao nhieu ngay ky phan tich nguong rui ro nhac ban kem thong so',
+{c:'cv',t:'Chỉnh thông số cho Cố vấn',k:'cai dat co van so ngay cho hang ve nhap du dung bao nhieu ngay ky phan tich nguong rui ro nhac ban kem thong so tinh tren may ngay may diem la kho doi',
 a:`<b class="snai-h">⚙️ Chỉnh thông số Cố vấn</b>
 <b>👉 Cái này để làm gì:</b> mỗi shop mỗi khác. Chỉnh các thông số này cho <b>khớp với cách làm ăn của bạn</b> thì máy dự báo mới sát thực tế.
 <b>🪜 Đường vào:</b>
@@ -19404,12 +19404,12 @@ a:`<b class="snai-h">⚙️ Chỉnh thông số Cố vấn</b>
 <li><b>📦 Nhập đủ dùng bao nhiêu ngày</b> — mặc định <b>14</b> ngày (chọn từ 1 đến 120).
 <br><i>Mỗi lần nhập thì nhập đủ dùng bao lâu.</i>
 <br><b>👉 Nhập nhiều thì ít phải gọi hàng nhưng chôn vốn. Nhập ít thì đỡ chôn vốn nhưng phải gọi liên tục.</b></li>
-<li><b>📅 Kỳ phân tích</b> — mặc định <b>60</b> ngày (chọn từ 7 đến 180).
-<br><i>Máy nhìn lại bao nhiêu ngày để phân tích. Quét sâu sẽ đọc đúng bằng số ngày này.</i>
+<li><b>📅 Tính trên mấy ngày gần nhất</b> — mặc định <b>60</b> ngày (chọn từ 7 đến 180).
+<br><i>App nhìn lại bao nhiêu ngày để tính. Quét sâu sẽ đọc đúng bằng số ngày này.</i>
 <br><b>👉 Đổi xong nhớ bấm 🔍 Quét sâu lại.</b></li>
 <li><b>🛒 Nhắc bán kèm khi thêm hàng</b> — mặc định <b>TẮT</b>.
 <br><i>Bật lên thì mỗi lần thêm hàng vào giỏ, máy nhắc món hay đi kèm.</i></li>
-<li><b>🎯 Ngưỡng rủi ro nợ</b> — mặc định 🟡 <b>35</b> và 🔴 <b>65</b>.
+<li><b>🎯 Mấy điểm thì coi là khó đòi</b> — mặc định 🟡 <b>35</b> và 🔴 <b>65</b>.
 <br><i>Điểm bao nhiêu thì coi là vàng, bao nhiêu thì coi là đỏ.</i></li>
 </ol>
 <div class="snai-warn">⚠️ <b>Các thông số này lưu TRONG MÁY NÀY</b>, riêng theo từng tài khoản.
@@ -19744,22 +19744,22 @@ a:`<b class="snai-h">📖 Đọc bảng báo cáo</b>
 <b>👉 Mở ở đâu:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Báo cáo</b> → chọn kỳ <b>Hôm nay / 7 ngày / 30 ngày / Tùy chọn</b>.
 <b>📊 Từ trên xuống, từng mục có nghĩa:</b>
 <ol>
-<li><b>Doanh thu</b> — tổng tiền hàng bán ra trong kỳ (đã trừ hàng khách trả lại).</li>
-<li><b>Giá vốn</b> — tổng tiền bạn đã bỏ ra mua số hàng đã bán đó.</li>
-<li><b>Lãi gộp</b> = Doanh thu − Giá vốn. <b>Đây là số quan trọng nhất</b>, nhưng <b>chưa trừ</b> tiền thuê mặt bằng, điện nước, lương.</li>
-<li><b>Biên lời (%)</b> — cứ bán 100đ thì lời mấy đồng. Tạp hóa thường 8–15%, quán ăn 40–60%.</li>
-<li><b>Số đơn</b> và <b>Trung bình mỗi đơn</b> — đông khách hay ít khách, mỗi khách mua nhiều hay ít.</li>
-<li><b>Hình thức thanh toán</b> — tiền mặt / chuyển khoản / ghi nợ chiếm bao nhiêu phần.</li>
-<li><b>Giờ cao điểm</b> — khung giờ nào đông nhất. Dùng để <b>xếp người trực</b> cho đúng.</li>
-<li><b>Nhịp theo thứ</b> — thứ mấy trong tuần bán chạy nhất.</li>
-<li><b>Hàng bán chạy</b> / <b>Hàng bán chậm</b> — cái nào nên nhập thêm, cái nào nên ngưng nhập.</li>
-<li><b>Phân tích ABC</b> — nhóm A là số ít mặt hàng đẻ ra <b>phần lớn doanh thu</b>; nhóm C bán lai rai. <b>Nhóm A tuyệt đối không được để hết hàng.</b></li>
-<li><b>Top khách hàng</b> — ai mua nhiều nhất. Nên chăm sóc mấy người này.</li>
-<li><b>Tồn kho</b> — tổng vốn đang nằm chết trong kho, và danh sách <b>sắp hết hàng</b>.</li>
-<li><b>📒 Báo cáo Sổ Nợ chi tiết</b> (khung xanh cuối trang) — ai đang nợ, nợ bao nhiêu, nợ bao lâu rồi.</li>
+<li><b>TIỀN LỜI</b>: số to nhất, là tiền bán được trừ vốn. <b>Chưa trừ</b> tiền thuê mặt bằng, điện nước, lương.</li>
+<li><b>Bán 100đ lời mấy đồng</b>: ô nhỏ cạnh tiền lời. Tạp hóa thường lời 8 tới 15đ, quán ăn 40 tới 60đ.</li>
+<li><b>Bán được</b>: tổng tiền bán hàng, đã trừ hàng khách trả lại. <b>Vốn</b>: tiền bạn đã bỏ ra mua số hàng đó.</li>
+<li><b>Đơn bán</b> và <b>Mỗi đơn khoảng</b>: đông khách hay ít khách, mỗi khách mua nhiều hay ít.</li>
+<li><b>Tiền lời tính sao</b>: app cộng trừ từng dòng cho bạn dò lại.</li>
+<li><b>Khách trả bằng gì</b>: tiền mặt, chuyển khoản, bán nợ mỗi thứ bao nhiêu.</li>
+<li><b>Giờ bán chạy</b>: giờ nào đông nhất, để <b>xếp người trực</b> cho đúng.</li>
+<li><b>Thứ mấy bán được nhiều</b> trong tuần.</li>
+<li><b>Món bán chạy</b> và <b>Món chưa bán được</b>: cái nào nên nhập thêm, cái nào nên ngưng nhập.</li>
+<li><b>Món nào nuôi tiệm</b>: mấy món <b>số 1</b> đem về phần lớn tiền bán, <b>đừng bao giờ để hết hàng</b>. Mấy món số 3 bán lai rai, nhập vừa đủ thôi.</li>
+<li><b>Khách mua nhiều nhất</b>: nên chăm sóc mấy người này.</li>
+<li><b>Hàng trong kho</b>: tiền vốn đang nằm trong kho, và món nào <b>sắp hết</b>.</li>
+<li><b>📒 Báo cáo Sổ Nợ chi tiết</b> (khung xanh cuối trang): ai đang nợ, nợ bao nhiêu, nợ bao lâu rồi.</li>
 </ol>
-<div class="snai-tip">💡 <b>Ba con số nên xem mỗi tối:</b> Doanh thu · Lãi gộp · Danh sách sắp hết hàng. Ba số này đủ để điều hành cửa hàng nhỏ.</div>
-<div class="snai-warn">⚠️ Lãi gộp <b>chưa trừ chi phí cố định</b>. Lãi gộp 5 triệu/tháng mà tiền thuê mặt bằng 6 triệu thì thực tế đang <b>lỗ</b>. Nhớ trừ nhẩm phần này.</div>`},
+<div class="snai-tip">💡 <b>Ba con số nên xem mỗi tối:</b> Bán được bao nhiêu · Lời bao nhiêu · Món nào sắp hết. Tiệm nhỏ xem ba số này là đủ.</div>
+<div class="snai-warn">⚠️ Tiền lời ở đây <b>chưa trừ tiền nhà, điện, lương</b>. Lời 5 triệu một tháng mà tiền thuê mặt bằng 6 triệu thì thật ra đang <b>lỗ</b>. Muốn app trừ giùm thì xem <b>Lời thật</b>.</div>`},
 {c:'bc',t:'Xem chi tiết các khoản thu chi trong ca',k:'nhat ky khoan thu chi trong ca chi vat nop tien xem lai ai ghi',
 a:`<b class="snai-h">📜 Nhật ký thu chi của ca</b>
 <b>👉 Để làm gì:</b> cuối ca thấy <b>thiếu tiền</b> mà không biết vì sao — mở cái này ra là thấy <b>từng khoản một</b>, ai ghi, lúc mấy giờ.
@@ -20736,44 +20736,43 @@ Mỗi dòng có <b>giờ</b>, <b>người làm</b>, và làm trên <b>📱 máy 
 <div class="snai-ok">✅ Nhật ký <b>chỉ ghi thêm, không ghi đè</b>. Bảng hiện <b>200 thao tác gần nhất</b>.</div>
 <div class="snai-warn">⚠️ Phải có quyền mới xem được. Không có quyền thì app báo <i>"🔒 Bạn không có quyền xem nhật ký"</i>.</div>
 <div class="snai-tip">💡 Bảng ghi <i>"Chưa có thao tác nào được ghi"</i> là bình thường — nghĩa là chưa ai xóa, sửa gì.</div>`},
-{c:'bc',t:'Báo cáo: Nhận định nhanh và Chỉ số chuyên sâu (ROI, số ngày còn tồn kho)',k:'nhan dinh nhanh chi so chuyen sau roi tren von lai trung binh don von trung binh don so ngay con ton kho don trung binh dong tien bien loi nhuan theo san pham',
-a:`<b class="snai-h">📈 Nhận định nhanh · Chỉ số chuyên sâu</b>
-<b>📍 Ở đâu:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Báo cáo</b> → chọn kỳ → kéo xuống.
-<b>1️⃣ Khung "Nhận định nhanh"</b> — app <b>tự đọc số liệu rồi nói thành lời</b> cho bạn. Ví dụ:
+{c:'bc',t:'Báo cáo: Nhìn nhanh, Tính kỹ hơn',k:'nhan dinh nhanh chi so chuyen sau roi tren von lai trung binh don von trung binh don so ngay con ton kho don trung binh dong tien bien loi nhuan theo san pham nhin nhanh tinh ky hon hang con du ban',
+a:`<b class="snai-h">📈 Nhìn nhanh · Tính kỹ hơn</b>
+<b>📍 Ở đâu:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Báo cáo</b> → chọn Hôm nay, 7 ngày, 30 ngày hay Tùy chọn → kéo xuống.
+<b>1️⃣ Khung "Nhìn nhanh"</b>: app đọc số rồi nói thành lời cho bạn. Ví dụ:
 <ul>
-<li>✅ <i>Biên lợi nhuận tốt</i> (từ 40% trở lên) · ⚠️ <i>Biên lợi nhuận thấp — nên xem lại giá bán hoặc giá nhập</i> (dưới 15%).</li>
-<li>🎯 <i>Một mặt hàng chiếm …% doanh thu — khá phụ thuộc một mặt hàng</i>.</li>
-<li>💤 <i>… mặt hàng chưa bán trong kỳ · vốn đọng …</i></li>
-<li>📌 <i>Đang có … phải thu từ … khách</i>.</li>
-<li>📅 <i>Bán tốt nhất vào thứ …</i> hoặc 🔥 <i>Đông khách nhất lúc … giờ</i>.</li>
-<li>💳 <i>…% doanh thu qua tiền mặt / chuyển khoản / bán nợ</i>.</li>
-<li>🏷️ <i>Đã giảm giá …</i> · ↩️ <i>Tỷ lệ hàng trả …%</i>.</li>
+<li>✅ <i>Lời tốt: bán 100đ lời 45đ</i> · ⚠️ <i>Lời hơi ít: bán 100đ lời 8đ. Nên coi lại giá bán hoặc giá nhập</i>.</li>
+<li>🎯 <i>Bia Tiger một mình chiếm 40% tiền bán. Nhớ đừng để hết hàng</i>.</li>
+<li>💤 <i>7 món chưa bán được hôm nay, đang nằm … tiền vốn</i>.</li>
+<li>📌 <i>7 khách còn nợ mình …</i></li>
+<li>📅 <i>Bán tốt nhất vào thứ …</i> hoặc 🔥 <i>Đông khách nhất lúc 17 giờ tới 18 giờ</i>.</li>
+<li>💳 <i>Phần lớn là tiền mặt: 78% tiền bán</i>.</li>
 </ul>
-<b>2️⃣ Bốn ô số:</b> <b>Đơn bán</b> (kèm số món) · <b>Đơn trung bình</b> (mỗi đơn bao nhiêu tiền, mấy món) · <b>Giảm giá</b> · <b>Hàng trả</b>.
-<b>3️⃣ Khung "Chỉ số chuyên sâu":</b>
+<b>2️⃣ Bốn ô số:</b> <b>Đơn bán</b> (kèm số món) · <b>Mỗi đơn khoảng</b> (bao nhiêu tiền, mấy món) · <b>Giảm giá</b> · <b>Khách trả hàng</b>.
+<b>3️⃣ Khung "Tính kỹ hơn":</b>
 <ul>
-<li><b>ROI trên vốn</b> = lãi ÷ vốn. Bỏ 100đ vốn thì lời mấy đồng. Số càng cao càng tốt; <b>số âm là đang lỗ</b>.</li>
-<li><b>Lãi TB/đơn</b> — trung bình mỗi đơn lời bao nhiêu.</li>
-<li><b>Vốn TB/đơn</b> — trung bình mỗi đơn tốn bao nhiêu tiền vốn.</li>
-<li><b>Số ngày còn tồn kho</b> — với nhịp bán của kỳ này, hàng trong kho đủ bán <b>khoảng bao nhiêu ngày nữa</b>. Số quá lớn = đang ôm nhiều hàng. Số quá nhỏ = sắp phải nhập.</li>
+<li><b>Bỏ 100đ vốn lời</b> mấy đồng. Số càng cao càng tốt. Có chữ <b>lỗ</b> là đang lỗ.</li>
+<li><b>Mỗi đơn lời khoảng</b> bao nhiêu, <b>vốn mỗi đơn khoảng</b> bao nhiêu.</li>
+<li><b>Hàng còn đủ bán</b> mấy ngày, tính theo sức bán của mấy ngày đang xem. Số quá lớn là đang ôm nhiều hàng. Số quá nhỏ là sắp phải nhập.</li>
 </ul>
-<b>4️⃣ Các khung khác bên dưới:</b> <b>Dòng tiền</b> · biểu đồ lãi / vốn theo ngày (📈 Cao nhất · ➗ TB/ngày · 💰 Tổng lãi) · <b>Chi tiết theo ngày</b> · <b>Nhịp bán theo thứ</b> · <b>Giờ bán chạy</b> · <b>Sản phẩm bán chạy</b> · <b>Phân tích ABC</b> · <b>Biên lợi nhuận theo sản phẩm</b> (▲ Lãi cao nhất · ▼ Lãi thấp nhất) · hàng bán chậm.
-<div class="snai-tip">💡 <b>Sản phẩm bán chạy</b> đã trừ hàng khách trả, và đếm theo đơn vị nhỏ nhất (bán 1 thùng thì tính 24 lon). Có món <b>chưa ghi giá vốn</b> thì đầu Báo cáo hiện dải vàng nói rõ món nào.</div>
-<div class="snai-warn">⚠️ Mọi con số lãi, ROI, biên lời <b>chỉ đúng khi bạn đã nhập đúng giá vốn</b> cho sản phẩm. Xem mục <b>Giá vốn — vì sao bắt buộc phải điền đúng</b>.</div>`},
-{c:'bc',t:'Báo cáo Sổ Nợ: Nợ ròng, Dòng tiền trong kỳ, Tuổi nợ phải thu',k:'no rong hien tai tuoi no phai thu no qua 30 ngay dong tien trong ky no rong phat sinh khach no nhieu nhat bao cao so no nhan dinh no lau',
+<b>4️⃣ Các khung khác bên dưới:</b> <b>Tiền lời tính sao</b> · <b>Khách trả bằng gì</b> · biểu đồ bán được và lời mỗi ngày · <b>Từng ngày</b> · <b>Thứ mấy bán được nhiều</b> · <b>Giờ bán chạy</b> · <b>Món bán chạy</b> · <b>Món nào nuôi tiệm</b> · <b>Bán 100đ thì lời mấy đồng</b> (món lời nhiều nhất, món lời ít nhất) · <b>Món chưa bán được</b> · <b>Hàng trong kho</b>.
+<div class="snai-tip">💡 <b>Món bán chạy</b> đã trừ hàng khách trả, và đếm theo đơn vị nhỏ nhất (bán 1 thùng thì tính 24 lon). Có món <b>chưa ghi giá vốn</b> thì đầu Báo cáo hiện dải vàng nói rõ món nào.</div>
+<div class="snai-tip">📖 <b>Mấy chữ trước đây:</b> Lãi gộp giờ là <b>Tiền lời</b> · Doanh thu là <b>Bán được</b> · Biên lợi nhuận 20% là <b>bán 100đ lời 20đ</b> · ROI là <b>Bỏ 100đ vốn lời</b> · Phân tích ABC là <b>Món nào nuôi tiệm</b>. Cách tính vẫn y như cũ.</div>
+<div class="snai-warn">⚠️ Mọi con số lời <b>chỉ đúng khi bạn đã ghi đúng giá vốn</b> cho từng món. Xem mục <b>Giá vốn — vì sao bắt buộc phải điền đúng</b>.</div>`},
+{c:'bc',t:'Báo cáo Sổ Nợ: còn phải thu, ghi nợ và thu tiền, nợ để bao lâu',k:'no rong hien tai tuoi no phai thu no qua 30 ngay dong tien trong ky no rong phat sinh khach no nhieu nhat bao cao so no nhan dinh no lau con phai thu ghi no va thu tien no de bao lau no tang giam',
 a:`<b class="snai-h">📒 Đọc Báo cáo Sổ Nợ</b>
 <b>📍 Ở đâu:</b> <span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Báo cáo</b> → kéo xuống cuối, dưới dải xanh <b>📒 Báo cáo Sổ Nợ chi tiết</b>.
 <b>📖 Từ trên xuống:</b>
 <ul>
-<li><b>NỢ RÒNG HIỆN TẠI</b> — con số to nhất = <b>Khách nợ mình − Mình nợ khách</b>. Đây là số tiền thật sự đang nằm ngoài đường. Nếu hiện <i>"Mình nợ …"</i> nghĩa là mình đang nợ khách nhiều hơn khách nợ mình.</li>
-<li><b>4 ô:</b> <b>Khách đang nợ</b> (số người + số tiền) · <b>Mình đang nợ</b> · <b>Đã xong</b> (đã tất toán) · <b>Tổng khách</b> trong sổ.</li>
-<li><b>Nhận định nhanh</b> — app nói thành lời: đang phải thu bao nhiêu, ai nợ nhiều nhất · ⏰ bao nhiêu tiền <b>nợ trên 30 ngày</b> chưa trả · 📈 kỳ này nợ ròng <b>tăng</b> hay ✅ <b>thu hồi</b> được · 🕒 khách nào lâu không giao dịch mà còn nợ · 💸 mình còn nợ khách bao nhiêu · 🆕 có mấy khách mới.</li>
-<li><b>Dòng tiền trong kỳ:</b> 🛒 <b>Bán chịu (ghi nợ)</b> · 💰 <b>Thu tiền (khách trả)</b> · <b>Nợ ròng phát sinh</b> = bán chịu − thu về. <b>Số dương</b> = nợ đang phình ra. <b>Số âm</b> = đang thu hồi được nợ.</li>
-<li><b>Tuổi nợ phải thu</b> — chia tiền nợ theo độ "già": <b>0–7 ngày</b> · <b>8–30 ngày</b> · <b>31–90 ngày</b> · <b>trên 90 ngày</b>. Tuổi nợ tính theo <b>ngày giao dịch gần nhất</b> của khách.</li>
-<li><b>Khách nợ mình nhiều nhất</b> — xếp từ cao xuống thấp.</li>
-<li><b>Giao dịch gần nhất</b>.</li>
+<li><b>CÒN PHẢI THU</b>: con số to nhất, là tiền khách nợ mình trừ đi tiền mình nợ lại khách. Nếu hiện <b>MÌNH CÒN NỢ KHÁCH</b> là mình đang nợ khách nhiều hơn.</li>
+<li><b>4 ô:</b> <b>Khách đang nợ</b> (mấy người, bao nhiêu tiền) · <b>Mình đang nợ</b> · <b>Hết nợ</b> · <b>Tổng khách</b> trong sổ.</li>
+<li><b>Nhìn nhanh</b>: ai nợ nhiều nhất · ⏰ mấy khách nợ hơn 30 ngày · mấy ngày này nợ <b>tăng</b> hay <b>giảm</b> · 🕒 khách nào lâu không ghé mà còn nợ · 💸 mình còn nợ lại khách bao nhiêu.</li>
+<li><b>Ghi nợ và thu tiền:</b> 🛒 <b>Ghi nợ thêm</b> bao nhiêu, 💰 <b>Khách trả</b> bao nhiêu, tính ra <b>Nợ tăng thêm</b> hay <b>Nợ giảm được</b> bao nhiêu.</li>
+<li><b>Khách nợ để bao lâu rồi</b>: chia ra <b>0–7 ngày</b> · <b>8–30 ngày</b> · <b>31–90 ngày</b> · <b>Hơn 90 ngày</b>. Số ngày tính từ <b>lần mua hoặc trả gần nhất</b> của khách.</li>
+<li><b>Khách nợ mình nhiều nhất</b>, <b>Lâu rồi không ghé</b>, <b>Từng ngày</b>, <b>Mới ghi gần đây</b>.</li>
 </ul>
-<div class="snai-warn">⚠️ <b>Nợ càng lâu càng khó thu.</b> Ưu tiên nhắc nhóm <b>trên 30 ngày</b> trước.</div>
+<div class="snai-tip">📖 <b>Mấy chữ trước đây:</b> Nợ ròng giờ là <b>Còn phải thu</b> · Dòng tiền là <b>Ghi nợ và thu tiền</b> · Tuổi nợ là <b>Khách nợ để bao lâu rồi</b>. Cách tính vẫn y như cũ.</div>
+<div class="snai-warn">⚠️ <b>Nợ để càng lâu càng khó đòi.</b> Nên nhắc trước mấy khách <b>hơn 30 ngày</b>.</div>
 <div class="snai-tip">💡 Muốn app chỉ rõ <b>nên đòi ai trước</b>, xem thêm mục <b>Chấm điểm rủi ro nợ — nên đòi ai trước</b> trong tab 🧠 Cố vấn.</div>`},
 {c:'bd',t:'Không mở được dùng thử — mỗi máy, mỗi hộp thư chỉ thử 1 lần',k:'khong mo duoc dung thu may nay da co tai khoan khac hop thu da dung thu email co dau cong bi danh moi may chi dung thu 1 lan chua mo duoc dung thu',
 a:`<b class="snai-h">🎁 Vì sao không mở được dùng thử?</b>
@@ -21450,7 +21449,7 @@ a:`<b class="snai-h">📅 Xem nhanh cả tháng, cả năm</b>
 <li>Bấm vào nút bạn cần.</li>
 </ol>
 <div class="snai-ok">✅ <b>Biết là làm đúng khi:</b> hai ô <b>Từ ngày – Đến ngày</b> <b>tự điền sẵn</b>, và báo cáo bên dưới <b>tính lại ngay</b> theo đúng khoảng đó.</div>
-<div class="snai-tip">💡 <b>Cuối tháng tính sổ:</b> bấm <b>Tháng trước</b> là có ngay doanh thu, lãi gộp, hàng bán chạy của trọn tháng vừa qua — khỏi nhớ tháng đó có 30 hay 31 ngày.</div>
+<div class="snai-tip">💡 <b>Cuối tháng tính sổ:</b> bấm <b>Tháng trước</b> là có ngay tiền bán được, tiền lời, món bán chạy của trọn tháng vừa qua — khỏi nhớ tháng đó có 30 hay 31 ngày.</div>
 <div class="snai-tip">💡 Bảng <b>🖨️ In A4/A5</b> của Sổ Nợ cũng có sẵn các nút <b>Tất cả · Tháng này · Tháng trước · Năm nay</b> ở mục <b>Thời gian</b>, dùng y như vậy.</div>
 <div class="snai-warn">⚠️ Xem khoảng dài (cả năm) cần <b>có mạng</b> và có thể <b>chờ vài giây</b> để app tải đủ đơn hàng. Thấy dòng <i>"⏳ Đang tải báo cáo…"</i> thì cứ đợi.</div>`},
 {c:'bh',t:'Đơn GHI NỢ bị xóa — nợ của khách tự giảm thế nào?',k:'xoa don ghi no no cua khach giam xoa don ban chiu day la don ghi no no cua khach se giam don ghi no kieu cu khong tu tru no khong tim thay dong mua cua don chua doc duoc so no cua khach xoa don co tru no khong',
@@ -22913,8 +22912,8 @@ var _t4={
 'Nhiều ca mở cùng lúc — chủ xem tiền và chốt hộ ca của nhân viên':'quy-ca',
 'Sửa quỹ đầu ca · Hủy ca mở nhầm':'quy-ca',
 'Nhật ký thao tác — xem ai đã xóa, sửa gì':'quy-ca',
-'Báo cáo: Nhận định nhanh và Chỉ số chuyên sâu (ROI, số ngày còn tồn kho)':'bao-cao',
-'Báo cáo Sổ Nợ: Nợ ròng, Dòng tiền trong kỳ, Tuổi nợ phải thu':'bao-cao',
+'Báo cáo: Nhìn nhanh, Tính kỹ hơn':'bao-cao',
+'Báo cáo Sổ Nợ: còn phải thu, ghi nợ và thu tiền, nợ để bao lâu':'bao-cao',
 'Màn Đối chiếu kho: Ảnh kho · cột ĐẦU CA / HIỆN TẠI / ĐẾM · lưu kết quả':'quy-ca',
 'Phía khách: khách nhắn tin cho cửa hàng thế nào?':'tn-hop'
 };
@@ -22925,7 +22924,7 @@ CTX.qrd.tr=['onl-mo','onl-gui','onl-chon','chuong','tn-hop'];
 CTX.qrd.q.splice(3,0,'Trả lời tin nhắn của khách (gõ chữ hoặc bấm câu mẫu)','Chốt đơn với khách bằng thẻ 📋 Chốt đơn');
 CTX.sell.q.push('Luật bán theo ca — mỗi người một ca riêng');
 CTX.sono.q.push('Phóng to ảnh chứng từ, chữ ký ra toàn màn hình');
-CTX.report.q.push('Báo cáo: Nhận định nhanh và Chỉ số chuyên sâu (ROI, số ngày còn tồn kho)','Báo cáo Sổ Nợ: Nợ ròng, Dòng tiền trong kỳ, Tuổi nợ phải thu');
+CTX.report.q.push('Báo cáo: Nhìn nhanh, Tính kỹ hơn','Báo cáo Sổ Nợ: còn phải thu, ghi nợ và thu tiền, nợ để bao lâu');
 CTX.aib.q.push('Gõ lệnh bán hàng — các nút hiện ra sau khi gõ');
 CTX.qrd.q.push('Phía khách: đặt hàng qua link cửa hàng online — từng bước','Khách nói không đặt được qua link — các câu báo và cách xử lý');
 CTX.fnb.q.push('Phía khách: gọi món tại bàn bằng mã QR — từng bước');
@@ -23410,7 +23409,7 @@ var p=ktq('#sn-unlock-pwd'),m=kttx(ktq('#sn-unlock-msg'));
 if(ktEmpty(p)) return KS(p,'Gõ '+ktB('mật khẩu đăng nhập')+' của bạn (mật khẩu dùng để vào app).',m?('App báo: <i>'+esc(m)+'</i>'):'','type');
 return KS(ktv('#sn-unlock-ok'),'Bấm '+ktB('Mở khóa')+'.',m?('App báo: <i>'+esc(m)+'</i> — gõ lại đúng mật khẩu.'):'','click');
 }};
-KTG['snr']={n:'Báo cáo chi tiết Sổ Nợ',rest:true,kb:'Báo cáo Sổ Nợ: Nợ ròng, Dòng tiền trong kỳ, Tuổi nợ phải thu',st:function(L){
+KTG['snr']={n:'Báo cáo chi tiết Sổ Nợ',rest:true,kb:'Báo cáo Sổ Nợ: còn phải thu, ghi nợ và thu tiền, nợ để bao lâu',st:function(L){
 return KS(ktv('#snr-period',L.el),'Chọn '+ktB('khoảng thời gian')+' muốn xem: Hôm nay · 7 ngày · 30 ngày · Tháng này · Tất cả · Tùy chọn.','Kéo xuống để xem từng phần. Xem xong bấm <b>‹ Quay lại</b> ở góc trên bên trái.','info');
 }};
 KTG['auth']={n:'Màn đăng nhập',rest:false,kb:'Đăng nhập vào app',done:'Đã vào được app.',st:function(L){
@@ -25836,8 +25835,8 @@ lsMeo('Sửa lại một giao dịch đã ghi','sổ khách chỉ hiện <b>20 l
 lsMeo('Xóa một giao dịch','lần cần xoá cũ hơn 20 lần gần nhất ⇒ kéo xuống cuối sổ, bấm <b>⬇️ Xem tiếp</b> tới khi thấy dòng đó.');
 lsMeo('Dòng Còn nợ / Mình nợ / ✅ Hết nợ ở từng lần mua trả nghĩa là gì?','khi sổ đang hiện 20 lần gần nhất, app tính các dòng này <b>lùi từ số nợ hiện tại</b> — dòng trên cùng luôn khớp số nợ ở đầu sổ.');
 lsMeo('Số nợ hiển thị bị sai','khách có <b>hơn 20 lần</b> mua / trả: mở sổ rồi bấm <b>⬇️ Xem tiếp</b> tới khi hiện dòng <b>✓ Đã hiện hết…</b> — lúc đó app mới tự tính lại, thấy lệch là tự tải lại và sửa số nợ. Khách từ 20 lần trở xuống thì mở sổ là app tự soát như cũ.');
-lsMeo('Báo cáo Sổ Nợ chi tiết','báo cáo chỉ tải giao dịch của <b>kỳ đang xem</b> cho nhanh. Chọn <b>Tất cả</b> hoặc <b>Tùy chọn</b> ngày xa ⇒ app tải thêm phần còn thiếu, chờ vài giây là có số. Số nợ hiện tại và tuổi nợ vẫn đúng như cũ.',false);
-lsMeo('Báo cáo Sổ Nợ: Nợ ròng, Dòng tiền trong kỳ, Tuổi nợ phải thu','Nợ ròng lấy từ số nợ hiện tại của từng khách; Dòng tiền chỉ tính giao dịch trong kỳ; Tuổi nợ tính theo lần mua / trả gần nhất của từng khách — app chỉ tải đúng phần cần cho kỳ đang xem.',false);
+lsMeo('Báo cáo Sổ Nợ chi tiết','báo cáo chỉ tải giao dịch của <b>kỳ đang xem</b> cho nhanh. Chọn <b>Tất cả</b> hoặc <b>Tùy chọn</b> ngày xa ⇒ app tải thêm phần còn thiếu, chờ vài giây là có số. Số nợ bây giờ và khách nợ để bao lâu vẫn đúng như cũ.',false);
+lsMeo('Báo cáo Sổ Nợ: còn phải thu, ghi nợ và thu tiền, nợ để bao lâu','Còn phải thu lấy từ số nợ bây giờ của từng khách. Phần Ghi nợ và thu tiền chỉ tính mấy ngày đang xem, app chỉ tải đúng phần cần nên mở nhanh.',false);
 lsSua('Có gì mới trong app? (tính năng vừa thêm)',function(a){
 a=a.replace('<ul>\n<li>','<ul>\n<li><b>📜 Sổ khách mở nhanh hơn</b> — mở sổ 1 khách chỉ tải <b>20 lần mua / trả gần nhất</b>; xem lần cũ hơn thì kéo xuống cuối, bấm <b>⬇️ Xem tiếp</b>. Số nợ, dòng Còn nợ, bảng kê công nợ vẫn đúng và đủ như cũ. <b>📊 Báo cáo chi tiết</b> cũng chỉ tải giao dịch của kỳ đang xem.</li>\n<li>');
 var i=a.indexOf('<button type="button" class="snai-sg"');
@@ -27121,7 +27120,7 @@ a:'<b class="snai-h">💰 Lời thật mỗi tháng</b><b>👉 Dùng khi nào:</
 +'<div class="snai-tip">🎤 Nói cũng được: <i>trả tiền điện 500 nghìn</i>, <i>trả lương chị Lan 4 triệu</i>, <i>xem lời thật</i>.</div>'
 +'<div class="snai-tip">🔒 Chỉ máy chủ shop thấy màn này. Nhân viên không thấy. Mỗi cửa hàng tính riêng.</div>'});
 sua('Xem báo cáo doanh thu',function(a){ return a+'<div class="snai-tip">💰 Muốn biết lời thật sau khi trừ tiền nhà, điện, lương: bấm ô vàng <b>Lời thật tháng này</b> trong Báo cáo.</div>'; });
-sua('Đọc hiểu bảng báo cáo',function(a){ return a+'<div class="snai-tip">💰 <b>Lãi gộp</b> mới trừ vốn hàng. Trừ thêm tiền nhà, điện, lương thì xem <b>Lời thật</b>.</div>'; });
+sua('Đọc hiểu bảng báo cáo',function(a){ return a+'<div class="snai-tip">💰 <b>Tiền lời</b> trong Báo cáo mới trừ vốn hàng. Trừ thêm tiền nhà, điện, lương thì xem <b>Lời thật</b>.</div>'; });
 sua('Ghi chi vặt / nộp tiền về chủ trong ca',function(a){ return a+'<div class="snai-tip">🏠 Tiền nhà, tiền điện, lương không lấy từ két: ghi ở <b>Mục khác → Lời thật → Ghi tiền chi</b>. Chi vặt ghi trong ca cũng tự được trừ vào Lời thật.</div>'; });
 sua('Mục khác: tìm chức năng ở đâu?',function(a){ return a.replace('Sổ thuế · ','Lời thật · Sổ thuế · '); });
 sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Lời thật</b>: trừ hết tiền nhà, điện, lương rồi còn lời bao nhiêu. Mục khác → Lời thật.</div><div class="snai-tip">🆕 <b>Khách trả một phần</b>: bán hàng bấm Ghi nợ, gõ số khách trả trước, app chỉ ghi nợ phần còn thiếu.</div>'; });
@@ -28623,6 +28622,12 @@ TOURBY['Chụp hóa đơn cất vào khoản chi, phiếu nhập']='chup-hd';
 if(CTX.report&&CTX.report.q) CTX.report.q.push('Chụp hóa đơn cất vào khoản chi, phiếu nhập');
 if(CTX.nhap&&CTX.nhap.q) CTX.nhap.q.push('Chụp hóa đơn cất vào khoản chi, phiếu nhập');
 }catch(e){ try{ console.warn('[AH1] trợ lý',e); }catch(x){} }
+try{
+(function(){
+function sua(t,f){ var x=byTitle(t); if(!x){ try{ console.warn('[BC1] không thấy bài',t); }catch(z){} return; } var a=f(x.a); if(a&&a!==x.a){ x.a=a; x._a=nrm(strip(a)); } }
+sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Báo cáo, Cố vấn dễ đọc hơn:</b> bỏ hết chữ khó. Lãi gộp giờ ghi là <b>Tiền lời</b>, biên lợi nhuận 20% ghi là <b>bán 100đ lời 20đ</b>, nợ ròng ghi là <b>Còn phải thu</b>. Cách tính vẫn y như cũ.</div>'; });
+})();
+}catch(e){ try{ console.warn('[BC1] trợ lý',e); }catch(x){} }
 try{ (function(){
 function sua(t,f){ for(var i=0;i<KB.length;i++) if(KB[i].t===t){ KB[i].a=f(KB[i].a); return; } }
 var L=''; try{ L=location.origin+location.pathname.slice(0,location.pathname.lastIndexOf('/')+1)+'xemthu.html'; }catch(e){}
@@ -28717,7 +28722,9 @@ var H={
 'Tích điểm khách quen: bật':'tích điểm cho khách quen|khách mua nhiều có ưu đãi gì không|làm sao giữ chân khách|cộng điểm cho khách làm sao|bật tích điểm ở đâu|một điểm được bao nhiêu tiền|tắt tích điểm|sửa điểm của khách',
 'Bán hàng có cộng điểm':'khách muốn trừ điểm|đổi điểm lấy tiền|khách xài điểm sao|quên cộng điểm cho khách|không trừ được điểm|sao không thấy nút trừ điểm|xem khách còn mấy điểm|khách trả hàng thì điểm sao',
 '🆘 Đang kẹt':'không biết dùng|không biết làm gì tiếp|rối quá không biết bấm đâu|chỉ tôi với|bí rồi',
-'Đọc hiểu bảng báo cáo':'tiền lời tính sao|lời gộp là gì|không hiểu báo cáo',
+'Đọc hiểu bảng báo cáo':'tiền lời tính sao|lời gộp là gì|lãi gộp là gì|không hiểu báo cáo|món nào nuôi tiệm|phân tích abc là gì|bán 100 đồng lời mấy đồng',
+'Báo cáo: Nhìn nhanh, Tính kỹ hơn':'bỏ 100 đồng vốn lời là sao|hàng còn đủ bán mấy ngày|roi là gì|roi trên vốn là sao|chỉ số chuyên sâu',
+'Báo cáo Sổ Nợ: còn phải thu':'còn phải thu là gì|còn phải thu nghĩa là sao|nợ ròng là gì|tuổi nợ là gì|khách nợ để bao lâu rồi|nợ tăng hay giảm',
 'Giao ca cho nhân viên':'giao cửa hàng cho người khác một bữa|nghỉ một bữa giao cho nhân viên|giao cửa hàng cho nhân viên trông',
 'Dự báo sắp hết hàng':'điểm đặt hàng là gì|điểm đặt hàng nghĩa là sao|hàng để lâu bán không được|hàng ế|hàng nằm hoài',
 '💵 Khách đưa thiếu tiền':'khách mua đưa một nửa còn lại thiếu|khách trả trước một phần|trả một ít còn lại ghi nợ|khách đưa trước một phần còn thiếu|đưa thiếu tiền cho thiếu lại|trả trước còn lại nợ|mua hàng trả một nửa|khách đưa không đủ tiền|trả trước một ít',
@@ -28919,7 +28926,7 @@ if(!M.reg('aibrain',{ns:'aib',name:'Bộ não AI — Cố vấn kinh doanh',ver:
 var DAY=86400000;
 var Z=1.65;
 function num(v){ v=Number(v); return isFinite(v)?v:0; }
-function money(v){ try{return C.fmt(num(v));}catch(e){return num(v)+'đ';} }
+function money(v){ v=Math.round(num(v)); try{return C.fmt(v);}catch(e){return v+'đ';} }
 function esc(s){ try{return C.esc(s);}catch(e){return String(s==null?'':s);} }
 function nfmt(v){ try{return C.n(num(v));}catch(e){return String(num(v));} }
 function toast(s){ try{C.toast(s);}catch(e){} }
@@ -29269,15 +29276,15 @@ function anomalies(){
 var S=stat(), A=S.anoms.slice();
 var i,p;
 for(i=0;i<S.P.length;i++){ p=S.P[i]; if(!p) continue;
-if(num(p.stock)<0) A.push({k:'am',t:Date.now(),ttl:'Tồn kho ÂM',sub:(p.name||'')+' · '+nfmt(p.stock)+' '+(p.baseUnit||'')+' — bán trước, chưa nhập',bad:Math.abs(num(p.stock))*num(p.cost)});
+if(num(p.stock)<0) A.push({k:'am',t:Date.now(),ttl:'Kho bị âm',sub:(p.name||'')+' · '+nfmt(p.stock)+' '+(p.baseUnit||'')+', bán rồi mà chưa ghi nhập',bad:Math.abs(num(p.stock))*num(p.cost)});
 }
 for(i=0;i<S.P.length;i++){ p=S.P[i]; if(!p) continue;
 if(num(p.cost)>0&&num(p.price)>0&&num(p.price)<=num(p.cost))
-A.push({k:'gia',t:Date.now(),ttl:'Giá bán ≤ giá vốn',sub:(p.name||'')+' · bán '+money(p.price)+' / vốn '+money(p.cost),bad:(num(p.cost)-num(p.price))});
+A.push({k:'gia',t:Date.now(),ttl:'Giá bán không cao hơn giá vốn',sub:(p.name||'')+' · bán '+money(p.price)+' / vốn '+money(p.cost),bad:(num(p.cost)-num(p.price))});
 }
 for(var pid in S.S){ var s=S.S[pid]; p=S.pById[pid];
 if(s.qty>0&&p&&num(p.cost)<=0)
-A.push({k:'von',t:Date.now(),ttl:'Chưa có giá vốn',sub:(s.name||'')+' · đã bán '+nfmt(Math.round(s.qty))+' — số LỜI đang bị tính sai',bad:s.rev});
+A.push({k:'von',t:Date.now(),ttl:'Chưa có giá vốn',sub:(s.name||'')+' · đã bán '+nfmt(Math.round(s.qty))+', số lời đang bị tính sai',bad:s.rev});
 }
 var names=[],st;
 for(var nm in S.staff) names.push(S.staff[nm]);
@@ -29289,7 +29296,7 @@ for(i=0;i<rs.length;i++) vv+=(rs[i]-mu)*(rs[i]-mu);
 var sdv=Math.sqrt(vv/rs.length);
 if(sdv>0.001) for(i=0;i<names.length;i++){ st=names[i];
 if(st.n>=5&&(st.dr-mu)/sdv>1.8)
-A.push({k:'nv',t:Date.now(),ttl:'Nhân viên giảm giá nhiều bất thường',sub:st.name+' · '+Math.round(st.dr*100)+'% doanh thu (trung bình cả shop '+Math.round(mu*100)+'%)',bad:st.disc});
+A.push({k:'nv',t:Date.now(),ttl:'Nhân viên giảm giá nhiều lạ thường',sub:st.name+' · '+Math.round(st.dr*100)+'% tiền bán (mọi người thường '+Math.round(mu*100)+'%)',bad:st.disc});
 }
 }
 var seen={},out=[];
@@ -29518,7 +29525,7 @@ if(/(\bhet han\b|\bqua han\b|han su dung|\bhan dung\b|\bhsd\b|can date|het date)
 if(/(bat thuong|canh bao|nghi ngo|co gi la|kiem tra shop)/.test(k)) return {i:'anom'};
 if(/(sap het|het hang|can nhap|nhap hang|hang nao sap|dat hang)/.test(k)) return {i:'restock'};
 if(/(ban chay|dat hang nhat|chay nhat|top hang|hang nao ban chay)/.test(k)) return {i:'best'};
-if(/(ban cham|hang e|von chet|hang chet|hang ton lau|hang khong ban)/.test(k)) return {i:'slow'};
+if(/(ban cham|hang e|von chet|hang chet|hang ton lau|hang khong ban|nam im)/.test(k)) return {i:'slow'};
 if(/(doi no|nhac no|can doi|thu no|ai can doi)/.test(k)) return {i:'collect'};
 if(/(ai no|no nhieu|cong no|khach no|ai dang no|tong no)/.test(k)) return {i:'debt'};
 if(/(khach vip|khach quen|khach sap mat|phan khuc|khach moi)/.test(k)) return {i:'rfm'};
@@ -29659,16 +29666,16 @@ function say(html,picks){ ANS=html; PICK=picks||[]; paintAns(); }
 function coverNote(){
 var S=stat();
 var deep=DEEP?(' · đã quét sâu '+CFG.win+' ngày'):'';
-return '<div class="aib-note">🧠 Đang phân tích <b>'+nfmt(S.nOrders)+' đơn</b> · từ <b>'+dstr(S.from)+'</b> đến nay ('+S.days+' ngày)'+deep+'.'
-+(DEEP?'':'<br>Bấm <b>Quét sâu</b> để lấy đủ '+CFG.win+' ngày — dự báo chính xác hơn nhiều.')+'</div>'
-+(DEEP?'':'<button class="aib-wide ghost" data-act="aib-deep">🔍 Quét sâu '+CFG.win+' ngày (đọc thêm dữ liệu 1 lần)</button>');
+return '<div class="aib-note">🧠 Đang tính trên <b>'+nfmt(S.nOrders)+' đơn</b>, từ <b>'+dstr(S.from)+'</b> tới nay ('+S.days+' ngày)'+deep+'.'
++(DEEP?'':'<br>Bấm <b>Quét sâu</b> để đọc đủ '+CFG.win+' ngày, tính sẽ đúng hơn nhiều.')+'</div>'
++(DEEP?'':'<button class="aib-wide ghost" data-act="aib-deep">🔍 Quét sâu '+CFG.win+' ngày</button>');
 }
 function renderHome(){
 var b=brief(), fc=forecast(), an=anomalies();
 var cls=b.delta>=0?'up':'dn';
-var cmp=b.avg7>0?('<span class="'+cls+'">'+(b.delta>=0?'▲ ':'▼ ')+Math.abs(Math.round(b.delta))+'%</span> so với trung bình 7 ngày ('+money(b.avg7)+')'):'Chưa đủ dữ liệu để so sánh';
-var h='<div class="aib-hero"><div class="h1">DOANH THU HÔM NAY</div><div class="h2">'+money(b.rev)+'</div>'
-+'<div class="h3">Lời gộp ước tính <b>'+money(b.pro)+'</b><br>'+cmp+'</div></div>';
+var cmp=b.avg7>0?('<span class="'+cls+'">'+(b.delta>=0?'▲ ':'▼ ')+Math.abs(Math.round(b.delta))+'%</span> so với mỗi ngày trong tuần qua ('+money(b.avg7)+')'):'Bán thêm vài ngày nữa mới so sánh được';
+var h='<div class="aib-hero"><div class="h1">HÔM NAY BÁN ĐƯỢC</div><div class="h2">'+money(b.rev)+'</div>'
++'<div class="h3">Lời khoảng <b>'+money(b.pro)+'</b><br>'+cmp+'</div></div>';
 var needN=0;
 if(DEBTROWS) for(var i=0;i<DEBTROWS.length;i++) if(DEBTROWS[i].risk>=CFG.riskMid) needN++;
 h+='<div class="aib-kpi">'
@@ -29682,7 +29689,7 @@ h+='<div class="aib-sec">⚡ Việc nên làm ngay</div>';
 var todo=[];
 for(i=0;i<Math.min(3,fc.low.length);i++){
 var f=fc.low[i];
-todo.push('<div class="aib-c mid"><div class="t">📦 Sắp hết: '+esc(f.p.name)+'<em>'+(f.stock<=0?'HẾT':(Math.round(f.cover*10)/10+' ngày'))+'</em></div>'
+todo.push('<div class="aib-c mid"><div class="t">📦 Sắp hết: '+esc(f.p.name)+'<em>'+(f.stock<=0?'HẾT':(nfmt(Math.round(f.cover*10)/10)+' ngày'))+'</em></div>'
 +'<div class="s">Còn '+nfmt(Math.round(f.stock*100)/100)+' '+esc(f.p.baseUnit||'')+' · bán ~'+nfmt(Math.round(f.avg*10)/10)+'/ngày → <u>nên nhập '+nfmt(f.need)+' '+esc(f.p.baseUnit||'')+'</u></div>'
 +'<div class="aib-acts"><button class="g" data-act="aib-np" data-id="'+esc(f.p.id)+'">➕ Thêm vào phiếu nhập</button></div></div>');
 }
@@ -29696,20 +29703,20 @@ todo.push('<div class="aib-c '+L.c+'"><div class="t">'+L.d+' Nên đòi: '+esc(d
 }
 for(i=0;i<Math.min(2,an.length);i++)
 todo.push('<div class="aib-c hi"><div class="t">🚨 '+esc(an[i].ttl)+'</div><div class="s">'+esc(an[i].sub)+'</div></div>');
-if(!DEBTROWS) todo.push('<button class="aib-wide" data-act="aib-debt">🎯 Chấm điểm rủi ro công nợ</button>');
+if(!DEBTROWS) todo.push('<button class="aib-wide" data-act="aib-debt">🎯 Chấm điểm: nên đòi ai trước</button>');
 h+=todo.length?todo.join(''):'<div class="aib-c lo"><div class="t">✅ Mọi thứ đang ổn</div><div class="s">Không có việc gấp nào cần xử lý.</div></div>';
 return h;
 }
 function renderDebt(){
-var h='<div class="aib-note">🎯 Điểm rủi ro tính từ: <b>nợ đã bao lâu</b>, <b>lần trả gần nhất</b>, <b>tỉ lệ đã trả / đã mua</b>, <b>số nợ so với mặt bằng shop</b> và <b>xu hướng</b>.<br>“Tiền có nguy cơ mất” = số nợ × điểm rủi ro — hãy đòi từ trên xuống.</div>';
+var h='<div class="aib-note">🎯 Khách <b>nợ lâu</b>, <b>lâu chưa trả</b>, <b>nợ nhiều</b> thì điểm cao, tức là càng khó đòi. Nên đòi từ trên xuống.</div>';
 if(DEEPING) return h+'<div class="aib-empty">⏳ Đang đọc lịch sử giao dịch…<br><span id="aib-prog"></span></div>';
 if(!DEBTROWS) return h+'<button class="aib-wide" data-act="aib-debt">🎯 Bắt đầu chấm điểm</button>'
-+'<button class="aib-wide ghost" data-act="aib-debtq">⚡ Xem nhanh (không đọc thêm dữ liệu)</button>';
++'<button class="aib-wide ghost" data-act="aib-debtq">⚡ Xem nhanh, tính sơ thôi</button>';
 if(!DEBTROWS.length) return h+'<div class="aib-empty">🎉 Không có ai đang nợ.</div>';
 var tot=0,risk=0;
 for(var i=0;i<DEBTROWS.length;i++){ tot+=DEBTROWS[i].debt; risk+=DEBTROWS[i].atRisk; }
 h+='<div class="aib-kpi"><div><b>'+money(tot)+'</b><span>tổng khách nợ</span></div>'
-+'<div><b>'+money(risk)+'</b><span>có nguy cơ mất</span></div>'
++'<div><b>'+money(risk)+'</b><span>dễ mất</span></div>'
 +'<div><b>'+DEBTROWS.length+'</b><span>khách đang nợ</span></div></div>';
 var CAP=60;
 for(i=0;i<Math.min(CAP,DEBTROWS.length);i++){
@@ -29718,11 +29725,11 @@ var col=d.risk>=CFG.riskHi?'#c0392b':d.risk>=CFG.riskMid?'#e59a1f':'#0d7a5f';
 var sub=[];
 if(d.age!=null) sub.push('nợ đã <u>'+d.age+' ngày</u>');
 if(d.dd!=null) sub.push('trả gần nhất '+d.dd+' ngày trước'); else if(d.deep) sub.push('<u>chưa trả lần nào</u>');
-if(d.ratio!=null) sub.push('đã trả '+Math.round(d.ratio*100)+'% số đã mua');
+if(d.ratio>0) sub.push('mua 100đ đã trả '+Math.round(d.ratio*100)+'đ');
 if(d.cyc) sub.push('thường trả mỗi ~'+d.cyc+' ngày');
-if(!d.deep) sub.push('ước tính nhanh');
+if(!d.deep) sub.push('mới tính sơ');
 h+='<div class="aib-c '+L.c+'"><div class="t">'+L.d+' '+esc(d.name)+'<em>'+money(d.debt)+'</em></div>'
-+'<div class="s">'+L.t+' · <b>'+d.risk+'/100</b> · nguy cơ mất '+money(d.atRisk)+'<br>'+sub.join(' · ')+'</div>'
++'<div class="s">'+L.t+' · <b>'+d.risk+'/100 điểm</b> · dễ mất '+money(d.atRisk)+'<br>'+sub.join(' · ')+'</div>'
 +'<div class="aib-bar"><i style="width:'+d.risk+'%;background:'+col+'"></i></div>'
 +'<div class="aib-acts"><button data-act="aib-msg" data-id="'+esc(d.id)+'">✉️ Soạn tin nhắc nợ</button>'
 +(d.phone?('<button data-act="aib-call" data-p="'+esc(d.phone)+'">📞 Gọi '+esc(d.phone)+'</button>'):'')+'</div>'
@@ -29733,9 +29740,9 @@ return h;
 }
 function renderStock(){
 var fc=forecast();
-var h='<div class="aib-note">📦 Công thức: <b>Điểm đặt hàng = bán TB/ngày × '+CFG.lead+' ngày chờ + tồn an toàn</b>. Gợi ý nhập đủ dùng <b>'+CFG.cover+' ngày</b> (đổi ở ⚙️).</div>'+coverNote();
-h+='<div class="aib-sec">⏳ Sắp hết — cần nhập <small>'+fc.low.length+' mặt hàng</small></div>';
-if(!fc.low.length) h+='<div class="aib-c lo"><div class="t">✅ Kho đang đủ</div><div class="s">Chưa mặt hàng nào chạm điểm đặt hàng.</div></div>';
+var h='<div class="aib-note">📦 App coi mỗi ngày bán bao nhiêu, hàng gọi <b>'+CFG.lead+' ngày</b> mới về, rồi nhắc nhập trước khi hết. Số nên nhập là đủ bán <b>'+CFG.cover+' ngày</b> (đổi ở ⚙️).</div>'+coverNote();
+h+='<div class="aib-sec">⏳ Sắp hết, cần nhập <small>'+fc.low.length+' món</small></div>';
+if(!fc.low.length) h+='<div class="aib-c lo"><div class="t">✅ Kho đang đủ</div><div class="s">Chưa có món nào sắp hết.</div></div>';
 else h+='<button class="aib-wide" data-act="aib-dh">📝 Soạn đơn đặt hàng gửi nhà cung cấp</button>';
 var CAP=50;
 for(var i=0;i<Math.min(CAP,fc.low.length);i++){
@@ -29743,27 +29750,27 @@ var f=fc.low[i], u=unitsOf(f.p), big=null;
 for(var j=0;j<u.length;j++) if(u[j].ratio>1&&(!big||u[j].ratio>big.ratio)) big=u[j];
 var extra=(big&&f.need>=big.ratio)?(' ≈ '+nfmt(Math.round(f.need/big.ratio*10)/10)+' '+esc(big.name)):'';
 var cls=f.stock<=0?'hi':(f.cover<=CFG.lead?'hi':'mid');
-h+='<div class="aib-c '+cls+'"><div class="t">'+esc(f.p.name)+'<em>'+(f.stock<=0?'ĐÃ HẾT':('còn '+(Math.round(f.cover*10)/10)+' ngày'))+'</em></div>'
-+'<div class="s">Tồn '+nfmt(Math.round(f.stock*100)/100)+' '+esc(f.p.baseUnit||'')+' · bán ~'+nfmt(Math.round(f.avg*100)/100)+'/ngày · điểm đặt hàng '+nfmt(Math.ceil(f.rop))
+h+='<div class="aib-c '+cls+'"><div class="t">'+esc(f.p.name)+'<em>'+(f.stock<=0?'ĐÃ HẾT':('còn '+nfmt(Math.round(f.cover*10)/10)+' ngày'))+'</em></div>'
++'<div class="s">Còn '+nfmt(Math.round(f.stock*100)/100)+' '+esc(f.p.baseUnit||'')+' · bán ~'+nfmt(Math.round(f.avg*100)/100)+'/ngày · còn dưới '+nfmt(Math.ceil(f.rop))+' là nên nhập'
 +'<br><u>Nên nhập '+nfmt(f.need)+' '+esc(f.p.baseUnit||'')+extra+'</u></div>'
 +'<div class="aib-acts"><button class="g" data-act="aib-np" data-id="'+esc(f.p.id)+'">➕ Thêm vào phiếu nhập</button>'
-+'<button data-act="aib-prod" data-id="'+esc(f.p.id)+'">Xem SP</button></div></div>';
++'<button data-act="aib-prod" data-id="'+esc(f.p.id)+'">Xem món</button></div></div>';
 }
 if(fc.low.length>CAP) h+='<div class="aib-note">Đang hiện '+CAP+' mặt hàng gấp nhất trong '+fc.low.length+' mặt hàng cần nhập.</div>';
-h+='<div class="aib-sec">🧊 Vốn chết — hàng nằm im <small>'+fc.dead.length+' mặt hàng</small></div>';
-if(!fc.dead.length) h+='<div class="aib-c lo"><div class="t">✅ Không có hàng tồn đọng lớn</div></div>';
+h+='<div class="aib-sec">🧊 Hàng nằm im, giữ tiền vốn <small>'+fc.dead.length+' món</small></div>';
+if(!fc.dead.length) h+='<div class="aib-c lo"><div class="t">✅ Không có món nào nằm im lâu</div></div>';
 for(i=0;i<Math.min(20,fc.dead.length);i++){
 var d=fc.dead[i];
 h+='<div class="aib-c mid"><div class="t">'+esc(d.p.name)+'<em>'+money(d.val)+'</em></div>'
-+'<div class="s">Tồn '+nfmt(d.stock)+' '+esc(d.p.baseUnit||'')+' · '+(d.last?('bán lần cuối '+agoTxt(d.last)):'chưa bán được lần nào trong kỳ')+' → <u>đang chôn '+money(d.val)+'</u></div>'
-+'<div class="aib-acts"><button data-act="aib-prod" data-id="'+esc(d.p.id)+'">Xem SP</button></div></div>';
++'<div class="s">Còn '+nfmt(d.stock)+' '+esc(d.p.baseUnit||'')+' · '+(d.last?('bán lần cuối '+agoTxt(d.last)):'mấy ngày này chưa bán được cái nào')+' · <u>đang nằm '+money(d.val)+' tiền vốn</u></div>'
++'<div class="aib-acts"><button data-act="aib-prod" data-id="'+esc(d.p.id)+'">Xem món</button></div></div>';
 }
 return h;
 }
 function renderAnom(){
 var A=anomalies();
-var h='<div class="aib-note">🚨 Máy tự soi: bán dưới giá vốn, giảm giá lạ, đơn ngoài giờ, tồn âm, thiếu giá vốn, nhân viên lệch chuẩn.</div>'+coverNote();
-if(!A.length) return h+'<div class="aib-empty">✅ Không phát hiện dấu hiệu bất thường nào.</div>';
+var h='<div class="aib-note">🚨 App tự soi: bán dưới giá vốn, giảm giá lạ, đơn ngoài giờ, kho bị âm, món chưa ghi giá vốn, nhân viên giảm giá nhiều hơn người khác.</div>'+coverNote();
+if(!A.length) return h+'<div class="aib-empty">✅ Không thấy gì lạ.</div>';
 var ic={lo:'💸',gg:'🏷️',gio:'🌙',am:'📉',gia:'⚠️',von:'❓',nv:'👤'};
 for(var i=0;i<A.length;i++){
 var a=A[i];
@@ -29776,7 +29783,7 @@ return h;
 function renderCust(){
 var R=rfm();
 var h='<div class="aib-note">👥 Xếp khách theo <b>mua gần đây</b> · <b>mua thường xuyên</b> · <b>chi nhiều</b>. Nhóm ⚠️ <b>SẮP MẤT</b> là nhóm đáng gọi lại nhất.</div>'+coverNote();
-if(!R.length) return h+'<div class="aib-empty">Chưa có đơn nào gắn tên khách trong kỳ.<br>Khi bán, chọn “Ghi nợ” hoặc gắn tên khách để máy học được.</div>';
+if(!R.length) return h+'<div class="aib-empty">Mấy ngày này chưa có đơn nào ghi tên khách.<br>Khi bán, chọn “Ghi nợ” hoặc ghi tên khách thì app mới xếp được.</div>';
 var order=['SẮP MẤT — nên gọi lại','Khách VIP','Trung thành','Khách mới','Bình thường','Ngủ đông'];
 var g={};
 for(var i=0;i<R.length;i++){ (g[R[i].seg]=g[R[i].seg]||[]).push(R[i]); }
@@ -29786,44 +29793,44 @@ h+='<div class="aib-sec">'+L[0].ic+' '+esc(seg)+' <small>'+L.length+' khách</sm
 for(i=0;i<Math.min(25,L.length);i++){
 var c=L[i];
 h+='<div class="aib-c '+(seg.indexOf('SẮP MẤT')===0?'mid':'lo')+'"><div class="t">'+esc(c.name)+'<em>'+money(c.mon)+'</em></div>'
-+'<div class="s">'+c.freq+' đơn · mua gần nhất '+agoTxt(c.last)+' · TB '+money(c.mon/Math.max(1,c.freq))+'/đơn</div></div>';
++'<div class="s">'+c.freq+' đơn · mua gần nhất '+agoTxt(c.last)+' · mỗi đơn khoảng '+money(c.mon/Math.max(1,c.freq))+'</div></div>';
 }
 }
 return h;
 }
 function renderPair(){
 var B=basket(), S=stat();
-var h='<div class="aib-note">🛒 Máy học từ '+nfmt(S.basketN)+' đơn có từ 2 món trở lên. “Kèm” = khách mua A thì <b>thường mua thêm</b> B. Bật gợi ý tự động ở ⚙️.</div>'+coverNote();
-if(!B.length) return h+'<div class="aib-empty">Chưa đủ dữ liệu để tìm cặp mua kèm.<br>Cần ít nhất ~8 đơn có nhiều món. Hãy bấm <b>Quét sâu</b>.</div>';
+var h='<div class="aib-note">🛒 Khách mua món này thì hay mua thêm món nào. App coi từ '+nfmt(S.basketN)+' đơn có 2 món trở lên. Muốn app nhắc ngay lúc bán thì bật ở ⚙️.</div>'+coverNote();
+if(!B.length) return h+'<div class="aib-empty">Chưa đủ đơn để biết món nào hay mua chung.<br>Cần khoảng 8 đơn có nhiều món. Bấm <b>Quét sâu</b> thử.</div>';
 for(var i=0;i<B.length;i++){
 var r=B[i];
 h+='<div class="aib-c lo"><div class="t">'+esc(r.na)+' → '+esc(r.nb)+'<em>'+Math.round(r.conf*100)+'%</em></div>'
-+'<div class="s">Mua <b>'+esc(r.na)+'</b> thì <b>'+Math.round(r.conf*100)+'%</b> khách mua thêm <b>'+esc(r.nb)+'</b> · '+r.n+' lần · mạnh hơn ngẫu nhiên '+(Math.round(r.lift*10)/10)+' lần</div>'
++'<div class="s">100 người mua <b>'+esc(r.na)+'</b> thì <b>'+Math.round(r.conf*100)+' người</b> mua thêm <b>'+esc(r.nb)+'</b> · '+r.n+' lần</div>'
 +'<div class="aib-acts"><button data-act="aib-add" data-id="'+esc(r.b)+'">➕ Thêm '+esc(r.nb)+' vào giỏ</button></div></div>';
 }
 return h;
 }
 function renderMarg(){
 var Mg=margins(), S=stat();
-var h='<div class="aib-note">💰 Lời gộp = doanh thu − giá vốn (đã trừ giảm giá phân bổ theo từng dòng).</div>'+coverNote();
-if(!Mg.length) return h+'<div class="aib-empty">Chưa có dữ liệu bán hàng trong kỳ.</div>';
-h+='<div class="aib-kpi"><div><b>'+money(S.revIn)+'</b><span>doanh thu kỳ</span></div>'
-+'<div><b>'+money(S.proIn)+'</b><span>lời gộp</span></div>'
-+'<div><b>'+(S.revIn>0?Math.round(S.proIn/S.revIn*100):0)+'%</b><span>biên lời</span></div></div>';
-h+='<div class="aib-sec">🏆 Đẻ ra tiền nhiều nhất</div>';
+var h='<div class="aib-note">💰 Tiền lời là tiền bán được trừ vốn, giảm giá đã trừ rồi. Chưa trừ tiền nhà, điện, lương.</div>'+coverNote();
+if(!Mg.length) return h+'<div class="aib-empty">Mấy ngày này chưa bán đơn nào.</div>';
+h+='<div class="aib-kpi"><div><b>'+money(S.revIn)+'</b><span>bán được</span></div>'
++'<div><b>'+money(S.proIn)+'</b><span>tiền lời</span></div>'
++'<div><b>'+(S.revIn>0?Math.round(S.proIn/S.revIn*100):0)+'đ</b><span>lời trên 100đ bán</span></div></div>';
+h+='<div class="aib-sec">🏆 Món đem về lời nhiều nhất</div>';
 for(var i=0;i<Math.min(10,Mg.length);i++){
 var r=Mg[i];
 h+='<div class="aib-c lo"><div class="t">'+esc(r.name)+'<em>'+money(r.pro)+'</em></div>'
-+'<div class="s">Doanh thu '+money(r.rev)+' · biên '+Math.round(r.marg)+'% · bán '+nfmt(Math.round(r.qty*100)/100)+'</div></div>';
++'<div class="s">Bán được '+money(r.rev)+' · '+loi100(r.marg)+' · bán '+nfmt(Math.round(r.qty*100)/100)+'</div></div>';
 }
 var bad=Mg.slice().filter(function(r){ return r.marg<12||r.pro<0||r.noCost; })
 .sort(function(a,b){ return a.marg-b.marg; });
-h+='<div class="aib-sec">🩸 Biên mỏng / đang lỗ <small>'+bad.length+' mặt hàng</small></div>';
-if(!bad.length) h+='<div class="aib-c lo"><div class="t">✅ Không có mặt hàng nào biên quá mỏng</div></div>';
+h+='<div class="aib-sec">🩸 Lời ít quá hoặc đang lỗ <small>'+bad.length+' món</small></div>';
+if(!bad.length) h+='<div class="aib-c lo"><div class="t">✅ Không có món nào lời ít quá</div></div>';
 for(i=0;i<Math.min(20,bad.length);i++){
 var b2=bad[i];
-h+='<div class="aib-c '+(b2.pro<0?'hi':'mid')+'"><div class="t">'+esc(b2.name)+'<em>'+Math.round(b2.marg)+'%</em></div>'
-+'<div class="s">'+(b2.noCost?'<u>Chưa nhập giá vốn — số lời đang SAI</u>':('Lời '+money(b2.pro)+' trên doanh thu '+money(b2.rev)))+'</div>'
+h+='<div class="aib-c '+(b2.pro<0?'hi':'mid')+'"><div class="t">'+esc(b2.name)+'<em>'+(b2.noCost?'?':loi100(b2.marg))+'</em></div>'
++'<div class="s">'+(b2.noCost?'<u>Chưa ghi giá vốn, số lời đang sai</u>':((b2.pro<0?'Lỗ ':'Lời ')+money(Math.abs(b2.pro))+', bán được '+money(b2.rev)))+'</div>'
 +'<div class="aib-acts"><button data-act="aib-prod" data-id="'+esc(b2.id)+'">Sửa giá vốn / giá bán</button></div></div>';
 }
 return h;
@@ -29834,18 +29841,18 @@ return '<div class="aib-note">⚙️ Chỉnh cho khớp cách shop bạn chạy.
 +'<div class="s">Từ lúc gọi nhà cung cấp tới lúc hàng tới kho.</div>'
 +'<div class="aib-acts"><button data-act="aib-set" data-k="lead">Đổi</button></div></div>'
 +'<div class="aib-c"><div class="t">📦 Nhập đủ dùng bao nhiêu ngày<em>'+CFG.cover+' ngày</em></div>'
-+'<div class="s">Nhập nhiều = ít phải gọi hàng, nhưng chôn vốn.</div>'
++'<div class="s">Nhập nhiều thì ít phải gọi hàng, nhưng tiền vốn nằm trong kho.</div>'
 +'<div class="aib-acts"><button data-act="aib-set" data-k="cover">Đổi</button></div></div>'
-+'<div class="aib-c"><div class="t">📅 Kỳ phân tích<em>'+CFG.win+' ngày</em></div>'
-+'<div class="s">Quét sâu sẽ đọc đơn trong bằng đó ngày gần nhất.</div>'
++'<div class="aib-c"><div class="t">📅 Tính trên mấy ngày gần nhất<em>'+CFG.win+' ngày</em></div>'
++'<div class="s">Bấm Quét sâu thì app đọc đơn của chừng đó ngày.</div>'
 +'<div class="aib-acts"><button data-act="aib-set" data-k="win">Đổi</button></div></div>'
 +'<div class="aib-c"><div class="t">🛒 Nhắc bán kèm khi thêm hàng<em>'+(CFG.tip?'BẬT':'TẮT')+'</em></div>'
 +'<div class="s">Thêm 1 món vào giỏ, máy nhắc món thường đi kèm. Mặc định TẮT cho yên tĩnh lúc bán; bật lên vẫn không bao giờ che thông báo của app.</div>'
 +'<div class="aib-acts"><button data-act="aib-tip">'+(CFG.tip?'Tắt':'Bật')+'</button></div></div>'
-+'<div class="aib-c"><div class="t">🎯 Ngưỡng rủi ro nợ<em>'+CFG.riskMid+' / '+CFG.riskHi+'</em></div>'
++'<div class="aib-c"><div class="t">🎯 Mấy điểm thì coi là khó đòi<em>'+CFG.riskMid+' / '+CFG.riskHi+'</em></div>'
 +'<div class="s">Dưới '+CFG.riskMid+' = 🟢 an toàn · '+CFG.riskMid+'–'+CFG.riskHi+' = 🟡 theo dõi · trên '+CFG.riskHi+' = 🔴 rủi ro cao.</div>'
 +'<div class="aib-acts"><button data-act="aib-set" data-k="riskMid">Đổi 🟡</button><button data-act="aib-set" data-k="riskHi">Đổi 🔴</button></div></div>'
-+'<div class="aib-note">Bộ não này chạy <b>hoàn toàn trong máy</b>: không gửi dữ liệu đi đâu, không cần mạng để tính, không tốn phí.</div>';
++'<div class="aib-note">Cố vấn tính <b>ngay trong máy bạn</b>: không gửi số đi đâu, không cần mạng, không tốn tiền.</div>';
 }
 function render(){
 var box=document.getElementById('aib-main'); if(!box) return;
@@ -29872,7 +29879,7 @@ function go(sec){ SEC=sec; render(); try{ var b=document.querySelector('#sk-v-ai
 M.act('aib-sec',function(el,d){ go(d.s); });
 M.act('aib-tip',function(){ CFG.tip=CFG.tip?0:1; cfgSave(); render(); });
 M.act('aib-set',function(el,d){
-var k=d.k, lbl={lead:'Số ngày chờ hàng về',cover:'Nhập đủ dùng bao nhiêu ngày',win:'Kỳ phân tích (ngày)',riskMid:'Ngưỡng 🟡 theo dõi (0-100)',riskHi:'Ngưỡng 🔴 rủi ro cao (0-100)'}[k]||k;
+var k=d.k, lbl={lead:'Số ngày chờ hàng về',cover:'Nhập đủ dùng bao nhiêu ngày',win:'Tính trên mấy ngày gần nhất',riskMid:'Từ mấy điểm thì vàng 🟡 (1 tới 99)',riskHi:'Từ mấy điểm thì đỏ 🔴 (1 tới 99)'}[k]||k;
 C.num(lbl,CFG[k],function(v){
 v=num(v); if(v<=0) return;
 if(k==='win'){ v=Math.max(7,Math.min(180,Math.round(v))); DEEP=null; }
@@ -29967,15 +29974,16 @@ var nl=dungNL(S)[p.id];
 var avg=(s?s.avg:0)+(nl?nl.avg:0), cov=avg>0?(num(p.stock)/avg):null;
 say('<div class="aib-q">Tồn kho</div><b>'+esc(p.name)+'</b><br>'
 +'Còn <b>'+nfmt(Math.round(num(p.stock)*100)/100)+' '+esc(p.baseUnit||'')+'</b>'
-+(avg>0?(' · '+(nl?'dùng':'bán')+' ~'+nfmt(Math.round(avg*100)/100)+'/ngày → đủ dùng <b>'+(Math.round(cov*10)/10)+' ngày</b>'):' · chưa có lịch sử bán trong kỳ')
++(avg>0?(' · '+(nl?'dùng':'bán')+' ~'+nfmt(Math.round(avg*100)/100)+'/ngày → đủ dùng <b>'+nfmt(Math.round(cov*10)/10)+' ngày</b>'):' · chưa có lịch sử bán trong kỳ')
 +(s&&s.last?('<br>Bán lần cuối: '+agoTxt(s.last)):''));
 }
+function loi100(m){ var v=Math.round(num(m)); return 'bán 100đ '+(v<0?'lỗ ':'lời ')+Math.abs(v)+'đ'; }
 function sayPrice(p){
 var u=unitsOf(p), o=[];
 for(var i=0;i<u.length;i++) o.push(esc(u[i].name)+': <b>'+money(u[i].price)+'</b>');
 var m=(num(p.price)>0&&num(p.cost)>0)?Math.round((num(p.price)-num(p.cost))/num(p.price)*100):null;
 say('<div class="aib-q">Giá bán</div><b>'+esc(p.name)+'</b><br>'+o.join(' · ')
-+(num(p.cost)>0?('<br>Giá vốn '+money(p.cost)+(m!=null?(' · biên lời <b>'+m+'%</b>'):'')):'<br><b>Chưa nhập giá vốn</b> — số lời đang bị tính sai.'));
++(num(p.cost)>0?('<br>Giá vốn '+money(p.cost)+(m!=null?(' · <b>'+loi100(m)+'</b>'):'')):'<br><b>Chưa ghi giá vốn</b>, số lời đang bị tính sai.'));
 }
 function doAdd2(p,r){
 var u=unitsOf(p), pick=u[0];
@@ -30026,8 +30034,8 @@ if(per==='y'){ rev=S.dayRev[tdk-1]||0; pro=S.dayPro[tdk-1]||0; lbl='hôm qua'; }
 else if(per==='w'){ for(i=0;i<7;i++){ rev+=S.dayRev[tdk-i]||0; pro+=S.dayPro[tdk-i]||0; } lbl='7 ngày qua'; }
 else if(per==='m'){ for(i=0;i<30;i++){ rev+=S.dayRev[tdk-i]||0; pro+=S.dayPro[tdk-i]||0; } lbl='30 ngày qua'; }
 else { rev=S.dayRev[tdk]||0; pro=S.dayPro[tdk]||0; }
-say('<div class="aib-q">Kết quả '+lbl+'</div>Doanh thu <b>'+money(rev)+'</b><br>Lời gộp <b>'+money(pro)+'</b>'
-+(rev>0?(' · biên <b>'+Math.round(pro/rev*100)+'%</b>'):'')
+say('<div class="aib-q">Kết quả '+lbl+'</div>Bán được <b>'+money(rev)+'</b><br>'+(pro<0?'Lỗ':'Lời')+' <b>'+money(Math.abs(pro))+'</b>'
++(rev>0?(' · '+loi100(pro/rev*100)):'')
 +(DEEP?'':'<br><small>Bấm ⚙️ → Quét sâu để tính đủ kỳ dài.</small>'));
 }
 function doBest(){
@@ -30043,15 +30051,15 @@ function doSlow(){
 var fc=forecast();
 if(!fc.dead.length){ say('Không có hàng nào nằm im quá lâu. 👍'); return; }
 var o=[];
-for(var i=0;i<Math.min(5,fc.dead.length);i++) o.push('<b>'+esc(fc.dead[i].p.name)+'</b> — chôn '+money(fc.dead[i].val)+' · '+fc.dead[i].idle+' ngày không bán');
-say('<div class="aib-q">Vốn chết</div>'+o.join('<br>'),['<button data-act="aib-sec" data-s="stock">Xem đầy đủ</button>']);
+for(var i=0;i<Math.min(5,fc.dead.length);i++) o.push('<b>'+esc(fc.dead[i].p.name)+'</b>: '+fc.dead[i].idle+' ngày chưa bán được, đang nằm '+money(fc.dead[i].val)+' tiền vốn');
+say('<div class="aib-q">Hàng nằm im</div>'+o.join('<br>'),['<button data-act="aib-sec" data-s="stock">Xem đầy đủ</button>']);
 }
 function doRestock(){
 var fc=forecast();
 if(!fc.low.length){ say('Kho đang đủ, chưa cần nhập gấp. 👍'); return; }
 var o=[];
 for(var i=0;i<Math.min(5,fc.low.length);i++)
-o.push('<b>'+esc(fc.low[i].p.name)+'</b> — còn '+(fc.low[i].stock<=0?'0 (HẾT)':(Math.round(fc.low[i].cover*10)/10+' ngày'))+' · nên nhập '+nfmt(fc.low[i].need));
+o.push('<b>'+esc(fc.low[i].p.name)+'</b> — còn '+(fc.low[i].stock<=0?'0 (HẾT)':(nfmt(Math.round(fc.low[i].cover*10)/10)+' ngày'))+' · nên nhập '+nfmt(fc.low[i].need));
 say('<div class="aib-q">Cần nhập ('+fc.low.length+' mặt hàng)</div>'+o.join('<br>'),['<button data-act="aib-sec" data-s="stock">Xem đầy đủ</button>']);
 }
 function doHsd(){
@@ -30074,7 +30082,7 @@ var tot=0,o=[];
 for(var i=0;i<rows.length;i++) tot+=rows[i].debt;
 for(i=0;i<Math.min(5,rows.length);i++) o.push('<b>'+esc(rows[i].name)+'</b> — '+money(rows[i].debt));
 say('<div class="aib-q">Khách đang nợ ('+rows.length+' người · tổng '+money(tot)+')</div>'+o.join('<br>'),
-['<button data-act="aib-debt">🎯 Chấm điểm rủi ro</button>']);
+['<button data-act="aib-debt">🎯 Nên đòi ai trước</button>']);
 });
 }
 var EXAM='<b>Thử gõ:</b><br>• “bán 2 thùng bia sài gòn cho anh Tuấn ghi nợ”<br>• “tồn coca còn bao nhiêu”<br>• “giá mì hảo hảo”<br>• “hôm nay lời bao nhiêu”<br>• “ai nợ nhiều nhất”<br>• “hàng nào sắp hết”<br>• “hàng nào sắp hết hạn”<br>• “hàng nào bán chạy”';
@@ -45463,7 +45471,7 @@ if(o.method === 'cash' || o.method === 'qr'){ var g_ = o.tongGoc != null ? soN(o
 });
 h = '<div class="alg-c"><div class="alg-h">📊 Doanh thu ' + esc(r.m.ten) + '</div>'
 + '<div style="font-size:20px;font-weight:800;color:#0a5f4a">' + vnd(tien) + '</div>'
-+ '<div class="alg-n">' + r.ds.length + ' đơn · lãi gộp ước tính <b>' + vnd(loi_) + '</b></div>'
++ '<div class="alg-n">' + r.ds.length + ' đơn · lời khoảng <b>' + vnd(loi_) + '</b></div>'
 + (r.ds.length ? '<div class="alg-n">💵 Tiền mặt ' + vnd(cash) + ' · 📱 CK ' + vnd(qr) + ' · 📒 Ghi nợ ' + vnd(no_) + '</div>' : '')
 + (r.thieu ? '<div class="alg-w">Máy mới tải 300 đơn gần nhất — số này có thể THIẾU. Xem đủ ở Báo cáo.</div>' : '')
 + '<div class="alg-n" style="margin-top:4px">Đã trừ hàng khách trả lại. Xem kỹ hơn: tab 📊 Báo cáo.</div>'
@@ -51943,7 +51951,7 @@ window.LOITHAT={mo:mo,ghiO:ghiO,ghi:ghi,quyen:quyen,doan:doan,ten:function(t){ r
 .ah-co{display:flex;gap:9px;margin:12px 0 0}.ah-co .ah-n{margin:0;width:auto;flex:none;font-size:16px;font-weight:700;border-color:#cfdcd5}.ah-co .ah-n.xem{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;border-color:#0b5a45;font-size:17px;font-weight:800}
 .ah-co img{width:40px;height:40px;object-fit:cover;border-radius:9px;flex:none}.ah-ch{margin:12px 2px 0;font-size:16px;color:#53645c}
 .asp-xem.ah-x{display:block;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(62px + env(safe-area-inset-top,0px)) 0 24px}.asp-xem.ah-x img{display:block;margin:0 auto;max-width:100%;max-height:calc(100vh - 110px);border-radius:0}.asp-xem.ah-x.to img{max-width:none;max-height:none;width:230%}
-.asp-xem.ah-x>button{position:fixed}.ah-x p{position:fixed;left:14px;right:66px;top:calc(18px + env(safe-area-inset-top,0px));margin:0;color:#fff;font-size:16px}
+.asp-xem.ah-x>button{position:fixed}body:has(.ah-x) #snai-kt-sos{display:none!important}.ah-x p{position:fixed;left:14px;right:66px;top:calc(18px + env(safe-area-inset-top,0px));margin:0;color:#fff;font-size:16px}
 </style>
 <script>
 (function(){
