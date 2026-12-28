@@ -12,6 +12,7 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidd
 #thanh{flex:none;display:none;align-items:center;gap:10px;background:#0f4a2a;color:#fff;padding:7px 12px;padding-top:calc(7px + env(safe-area-inset-top));font-size:14px;line-height:1.3}
 #thanh div{flex:1;min-width:0}#thanh b{display:block;font-size:15px}
 #thanh a{flex:none;background:#ffd54a;color:#1b1b1b;font-weight:800;text-decoration:none;border-radius:10px;padding:10px 14px;font-size:15px}
+#chon{flex:none;display:none;gap:6px;background:#0f4a2a;padding:0 12px 8px}#chon a{flex:1;min-width:0;text-align:center;text-decoration:none;color:#d7eadf;border:1.5px solid #4d8767;border-radius:10px;padding:8px 4px;font-size:15px;font-weight:700;line-height:1.2}#chon a.on{background:#fff;color:#0f4a2a;border-color:#fff}
 #khung{flex:1;min-height:0;width:100%;border:0;display:none;background:#f0f4f8}
 #cho{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-size:17px;line-height:1.5;color:#23352c;background:#f0f4f8}
 #cho i{width:44px;height:44px;border:5px solid #cfe0d6;border-top-color:#1a6b3c;border-radius:50%;animation:q 1s linear infinite}@keyframes q{to{transform:rotate(360deg)}}
@@ -21,6 +22,7 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidd
 </head>
 <body>
 <div id="thanh"><div><b>Đang xem thử tiệm mẫu</b>Bấm thoải mái, không lưu lại gì</div><a id="dk" href="./">Đăng ký</a></div>
+<div id="chon"><a id="mau-tap" href="?mau=tap">🏪 Tạp hóa</a><a id="mau-quan" href="?mau=quan">🍜 Quán ăn, cà phê</a></div>
 <iframe id="khung" title="Tiệm mẫu" allow="camera; microphone; clipboard-write; web-share"></iframe>
 <div id="cho"><i></i><div>Đang mở tiệm mẫu…</div></div>
 <div id="bao" role="status"></div>
@@ -30,19 +32,20 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidd
 /* TRANG XEM THỬ: lấy đúng index.html đang chạy, thay máy chủ bằng dữ liệu mẫu nằm trong bộ nhớ.
    Không gửi gì lên máy chủ, không đụng dữ liệu thật trên máy. Tải lại trang là tiệm mẫu trở về như đầu. */
 var TRONG=/[?&]trong=1/.test(location.search)&&window.parent!==window;
+var QUAN=/[?&]mau=quan(&|$)/.test(location.search);
 if(!TRONG){
   var $=function(i){return document.getElementById(i);},k=$('khung'),hen=0,xong=false;
   window.__bao=function(t){var b=$('bao');b.textContent=t;b.style.display='block';clearTimeout(hen);hen=setTimeout(function(){b.style.display='none';},5200);};
   window.__san=function(){if(xong)return;xong=true;$('cho').style.display='none';};
-  window.__loi=function(){if(xong)return;xong=true;$('thanh').style.display='none';k.style.display='none';$('cho').style.display='flex';$('cho').innerHTML='<div>Chưa mở được tiệm mẫu.<br>Coi lại mạng rồi thử lại.</div><button onclick="location.reload()">Thử lại</button><a href="./">Về trang đăng ký</a>';};
+  window.__loi=function(){if(xong)return;xong=true;$('thanh').style.display='none';$('chon').style.display='none';k.style.display='none';$('cho').style.display='flex';$('cho').innerHTML='<div>Chưa mở được tiệm mẫu.<br>Coi lại mạng rồi thử lại.</div><button onclick="location.reload()">Thử lại</button><a href="./">Về trang đăng ký</a>';};
   window.__ra=function(){location.href=$('dk').href;};
   /* người được giới thiệu vào thẳng trang này: mang mã theo sang màn đăng ký */
-  try{var ma=new URLSearchParams(location.search).get('ref');ma=ma&&ma.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);if(ma)$('dk').href='./?ref='+ma;}catch(e){}
+  try{var ma=new URLSearchParams(location.search).get('ref');ma=ma&&ma.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);if(ma){$('dk').href='./?ref='+ma;$('mau-tap').href+='&ref='+ma;$('mau-quan').href+='&ref='+ma;}}catch(e){}
   /* trang vừa mở trước đó đã có sẵn app trong máy ⇒ khỏi tải lần nữa */
   var tu='';try{var r=document.referrer&&new URL(document.referrer),d=location.pathname.slice(0,location.pathname.lastIndexOf('/')+1);if(r&&r.origin===location.origin&&(r.pathname===d||r.pathname===d+'index.html'))tu=r.pathname+r.search;}catch(e){}
   window.__tu=tu;
-  $('thanh').style.display='flex';k.style.display='block';
-  k.src='xemthu.html?trong=1';
+  $(QUAN?'mau-quan':'mau-tap').className='on';$('thanh').style.display=$('chon').style.display='flex';k.style.display='block';
+  k.src='xemthu.html?trong=1'+(QUAN?'&mau=quan':'');
   setTimeout(function(){if(!xong)$('cho').lastElementChild.innerHTML='Đang mở tiệm mẫu…<br>Mạng hơi chậm, chờ chút nha.';},9000);
   return;
 }
@@ -58,7 +61,7 @@ function dat(o,k,v){try{Object.defineProperty(o,k,{value:v,configurable:true,wri
 var LS=kho(),SS=kho();
 /* không tách được bộ nhớ ⇒ thà không mở, tuyệt đối không chạm dữ liệu thật */
 if(!dat(window,'localStorage',LS)||!dat(window,'sessionStorage',SS)){try{CHA.__loi();}catch(e){}return;}
-LS.setItem('sk_br_'+UIDM,'main');LS.setItem('km_pin_'+UIDM,'0');LS.setItem('sn_da_vao','1');
+LS.setItem('sk_br_'+UIDM,QUAN?'main_fnb':'main');LS.setItem('km_pin_'+UIDM,'0');LS.setItem('sn_da_vao','1');
 dat(window,'indexedDB',undefined);
 dat(window,'caches',{open:function(){return Promise.reject(new Error('xem thử'));},match:function(){return Promise.resolve(undefined);},keys:function(){return Promise.resolve([]);},has:function(){return Promise.resolve(false);},'delete':function(){return Promise.resolve(false);}});
 try{delete Navigator.prototype.serviceWorker;}catch(e){}
@@ -208,7 +211,58 @@ function tiemMau(){
   [[19,'n2','Nhà phân phối Minh Châu',[[4,90],[0,48]],1],[8,'n1','Đại lý Hùng Phát',[[5,75],[1,48]],0]].forEach(function(p,i){var it=p[3].map(function(x){var s=SP[x[0]];return {id:s.id,name:s.ten,unit:s.dv,ratio:1,qty:x[1],baseQty:x[1],cost:s.von,lineTotal:s.von*x[1]};}),t=it.reduce(function(s,x){return s+x.lineTotal;},0),m=luc(p[0],8,20);put(U+'purchases/p'+i,{supplierId:p[1],supplierName:p[2],items:it,total:t,paid:p[4]?t:t-2150000>0?t-2150000:0,note:'',anh:null,caId:'',byName:'Chủ',atMs:m,qcV:15,at:T(m)});});
   return D;
 }
-window.__FB=mayGia(tiemMau());
+
+/* ── 4b. quán ăn mẫu: 12 bàn, món có công thức trừ nguyên liệu, 3 bàn đang có khách, bếp đang chờ món ── */
+function quanMau(){
+  var D=new Map(),NG=864e5,now=Date.now(),U='users/'+UIDM+'/',P=U+'branches/main_fnb/',t0=new Date();t0.setHours(0,0,0,0);
+  var hat=20261228;function rd(){hat=(hat*1103515245+12345)%2147483648;return Math.floor(hat/65536)/32768;}function chon(a){return a[Math.floor(rd()*a.length)];}
+  function chonNang(a){var t=0,i;for(i=0;i<a.length;i++)t+=a[i].w;t*=rd();for(i=0;i<a.length;i++)if((t-=a[i].w)<0)return a[i];return a[a.length-1];}
+  function luc(n,h,p){var d=new Date(+t0);d.setDate(d.getDate()-n);d.setHours(h,p||0,Math.floor(rd()*60),0);return +d;}
+  function T(m){return TS.fromMillis(m);}function put(p,v){D.set(p,v);}
+  put('accounts/'+UIDM,{email:'tiem.mau@xem.thu',createdAt:T(now-120*NG),active:true,paidUntil:T(now+300*NG),cnMienTru:true});
+  ['sono','sono_pos','sono_qr','sono_fnb'].forEach(function(a){put('accounts/'+UIDM+'/lic/'+a,{active:true,trial:false,paidUntil:T(now+300*NG)});});
+  put('billing/info',{price:50000,pricePos:80000,active:true});put('billing/config',{});
+  put(U+'branches/main',{name:'Quán Cô Út',nganh:'',createdAt:T(now-120*NG)});
+  put(U+'branches/main_fnb',{name:'Quán Cô Út',nganh:'fnb',createdAt:T(now-119*NG)});
+  put(U+'meta/shopSettings',{shopName:'Quán Cô Út',account:'0000000000',bankBin:'970436',bankName:'Vietcombank',accName:'TIEM MAU XEM THU',requirePin:false,hdIn:{loi:'Cảm ơn quý khách!',cn:{main_fnb:{dc:'Ấp 3, chợ Tân Phú',dt:'0100000000'}}}});
+  put(U+'meta/reminderSettings',{enabled:true,everyDays:15});put(U+'meta/flags',{debtRecalcV2:true});
+  /* nguyên liệu: mã, tên, đơn vị, giá vốn, tồn, ngưỡng nhắc */
+  var NL={gao:['Gạo tấm','kg',18000,42,10],suon:['Sườn heo','kg',145000,9.5,3],ga:['Đùi gà','cái',19000,38,10],pho:['Bánh phở','kg',16000,14,4],bun:['Bún tươi','kg',12000,11,4],bo:['Thịt bò','kg',235000,7.5,2],hutieu:['Hủ tiếu khô','kg',38000,6,2],tom:['Tôm tươi','kg',190000,1.5,2],mi:['Mì sợi','kg',30000,8,2],khoai:['Khoai tây đông lạnh','kg',52000,9,3],rau:['Rau sống','kg',25000,6,2],xuong:['Xương hầm','kg',60000,13,4],caphe:['Cà phê bột','kg',160000,4.2,1],suadac:['Sữa đặc','lon',24000,19,6],tra:['Trà khô','kg',120000,2.6,0.5],dao:['Đào ngâm','hũ',58000,7,2],cam:['Cam','kg',28000,16,5]};
+  Object.keys(NL).forEach(function(k){var x=NL[k];put(P+'products/nl_'+k,{name:x[0],baseUnit:x[1],price:0,cost:x[2],category:'Nguyên liệu',stock:x[3],minStock:x[4],units:[],barcode:'',sku:'',active:true,createdAt:T(now-110*NG)});});
+  /* món: tên, đơn vị, giá, nhóm, công thức (hoặc [giá vốn, tồn] nếu là hàng bán nguyên lon), khách hay gọi cỡ nào */
+  var MON=[['Cơm tấm sườn','dĩa',40000,'Món no',{gao:.16,suon:.11,rau:.04},14],['Cơm gà xối mỡ','dĩa',45000,'Món no',{gao:.16,ga:1,rau:.05},9],['Phở bò','tô',45000,'Món no',{pho:.2,bo:.06,xuong:.06,rau:.05},12],['Bún bò Huế','tô',45000,'Món no',{bun:.2,bo:.06,xuong:.06,rau:.05},8],['Hủ tiếu Nam Vang','tô',42000,'Món no',{hutieu:.09,tom:.04,xuong:.07,rau:.04},7],['Mì xào bò','dĩa',45000,'Món no',{mi:.12,bo:.07,rau:.08},5],['Khoai tây chiên','dĩa',30000,'Ăn chơi',{khoai:.2},6],
+    ['Cà phê sữa đá','ly',20000,'Đồ uống',{caphe:.025,suadac:.12},14],['Cà phê đen đá','ly',15000,'Đồ uống',{caphe:.025},7],['Trà đào','ly',25000,'Đồ uống',{tra:.008,dao:.12},6],['Nước cam','ly',25000,'Đồ uống',{cam:.35},5],['Trà đá','ly',3000,'Đồ uống',{tra:.002},16],['Coca Cola lon','lon',15000,'Đồ uống',[8300,63],6],['Bia Tiger lon','lon',20000,'Đồ uống',[15200,82],7],['Nước suối','chai',10000,'Đồ uống',[3900,57],4]];
+  var SP=MON.map(function(x,i){var id='m'+(i+1),lam=!Array.isArray(x[4]),bom=lam?Object.keys(x[4]).map(function(k){return {id:'nl_'+k,name:NL[k][0],qty:x[4][k]};}):[],von=lam?Math.round(bom.reduce(function(s,g){return s+g.qty*NL[g.id.slice(3)][2];},0)):x[4][0];
+    put(P+'products/'+id,{name:x[0],baseUnit:x[1],price:x[2],cost:lam?0:von,category:x[3],stock:lam?0:x[4][1],minStock:lam?0:24,units:[],barcode:'',sku:'',active:true,createdAt:T(now-110*NG)});if(lam)put(P+'pos_fnb/'+id,{b:bom});
+    return {id:id,ten:x[0],dv:x[1],gia:x[2],von:von,w:x[5],uong:x[3]==='Đồ uống'};});
+  var AN=SP.filter(function(s){return !s.uong;}),UONG=SP.filter(function(s){return s.uong;});
+  /* bàn: gần cửa đông hơn, trong góc vắng hơn */
+  var BAN=[13,16,9,8,11,6,4,3].map(function(w,i){return {id:'b'+(i+1),ten:'Bàn '+(i+1),khu:'Trong nhà',w:w};}).concat([12,10,7,5].map(function(w,i){return {id:'s'+(i+1),ten:'Sân '+(i+1),khu:'Ngoài sân',w:w};}));
+  function mon(s,n){return {id:s.id,name:s.ten,unit:s.dv,ratio:1,qty:n,baseQty:n,price:s.gia,cost:s.von};}
+  function gio(khach){var c={},a=[];function them(s,n){if(c[s.id]){c[s.id].qty+=n;c[s.id].baseQty+=n;}else a.push(c[s.id]=mon(s,n));}for(var i=0;i<khach;i++){if(rd()<.82)them(chonNang(AN),1);if(rd()<.9)them(chonNang(UONG),1);}if(!a.length)them(SP[7],1);return a;}
+  var K=[['Anh Tú công trình',5],['Chị Ngân văn phòng',4],['Chú Sáu xe ôm',3],['Cô Thu tiệm tóc',3]].map(function(x,i){return {id:'k'+(i+1),ten:x[0],w:x[1],no:0,gd:[],i:i};}),so=0;
+  function gd(k,m,l,ti,ghi,don){k.gd.push([m,l,ti,ghi,don]);k.no+=l==='mua'?ti:-ti;}
+  function don(m,ds,cach,k,b,ngoi){var tong=ds.reduce(function(s,x){return s+x.price*x.qty;},0),id='d'+(++so),o={items:ds,subtotal:tong,discount:0,total:tong,method:cach,staffName:'Chủ shop',staffId:'',shiftId:'',paid:cach==='cash'?tong:null,change:cach==='cash'?0:null,note:'',customerId:k?k.id:null,customerName:k?k.ten:null,hdToken:'mau'+id,ckMa:'',chuBanHo:0,qcV:15,createdAt:T(m),createdAtMs:m};
+    if(b)o.bn={i:b.id,t:b.ten,v:m-ngoi*6e4};put(P+'orders/'+id,o);if(k)gd(k,m,'mua',tong,ds.map(function(x){return x.name+' '+x.qty+x.unit;}).join(', '),id);}
+  var gioNay=new Date().getHours(),GIO=[[6,5],[7,9],[8,6],[9,3],[10,3],[11,11],[12,9],[13,3],[15,3],[16,3],[17,6],[18,9],[19,7],[20,3]].map(function(x){return {h:x[0],w:x[1]};});
+  for(var n=34;n>=0;n--){var dh=new Date(+t0);dh.setDate(dh.getDate()-n);var sl=(dh.getDay()===0||dh.getDay()===6?26:18)+Math.floor(rd()*6);
+    for(var j=0;j<sl;j++){var g=chonNang(GIO).h,m=luc(n,g,Math.floor(rd()*59)),r=rd(),q=rd(),nguoi=1+Math.floor(rd()*4),ngoi=Math.round((g<10?18:g<15?28:42)+rd()*30),b=rd()<.76?chonNang(BAN):null,ds=gio(b?nguoi:Math.min(2,nguoi));
+      if(m>now-9e4){if(n===0&&j<4&&gioNay>=1)m=Math.max(+t0+6e4,now-(4-j)*11*6e4);else continue;}
+      if(r<.05)don(m,ds,'debt',chonNang(K),b,ngoi);else don(m,ds,q<.42?'qr':'cash',null,b,ngoi);}
+    K.forEach(function(k){if(n>0&&k.no>220000&&rd()<.12){var t=Math.max(50000,Math.round(k.no*(.4+rd()*.5)/10000)*10000);gd(k,luc(n,21,Math.floor(rd()*50)),'tra',Math.min(t,k.no),'Trả tiền mặt');}});}
+  gd(K[0],luc(44,12),'mua',640000,'Cơm trưa cho thợ');gd(K[1],luc(39,12),'mua',285000,'Đặt nước cho phòng họp');
+  K.forEach(function(k){var no=0;k.gd.sort(function(a,b){return a[0]-b[0];}).forEach(function(x,i){no+=x[1]==='mua'?x[2]:-x[2];var d={type:x[1],amount:x[2],note:x[3],memo:'',date:T(x[0]),createdAt:T(x[0]),createdAtMs:x[0]};if(x[4])d.orderId=x[4];put(U+'customers/'+k.id+'/transactions/g'+i,d);});
+    put(U+'customers/'+k.id,{name:k.ten,phone:'010000000'+k.i,address:'',debt:no,lastRemindedAt:k.i===0?null:now-(2+k.i)*NG,createdAt:T(now-90*NG)});});
+  /* bàn đang có khách; g: đã báo bếp bao lâu (phút), x: 1 bếp làm xong */
+  var CO={b2:[34,[[0,2,30,1],[2,1,30,1],[11,3,30,1]]],b5:[13,[[1,1,11,0],[3,2,11,0],[7,2,11,1],[6,1,4,0]]],s1:[21,[[13,4,20,1],[6,1,18,0],[5,1,18,0]]]},bep={},z=0;
+  BAN.forEach(function(b,i){var c=CO[b.id],mo=c?now-c[0]*6e4:null;put(P+'pos_tables/'+b.id,{name:b.ten,zone:b.khu,ord:i+1,cart:c?c[1].map(function(x){return mon(SP[x[0]],x[1]);}):[],openAt:mo});
+    if(c)c[1].forEach(function(x){var s=SP[x[0]],t=now-x[2]*6e4;bep['q'+(++z)]={b:b.id,bt:b.ten,s:mo,k:s.id+'|'+s.dv,i:s.id,n:s.ten,u:s.dv,q:x[1],g:x[0]===3?'ít cay':'',gia:s.gia,t:t+z,x:x[3],p:0,by:''};if(x[3])bep['q'+z].tx=t+4*6e4;});});
+  put(P+'pos_meta/bep',{bat:true,don:bep});
+  put(U+'suppliers/n1',{name:'Vựa thịt Sáu Hiền',phone:'0100000009',debt:850000,createdAt:T(now-100*NG)});
+  [[6,[['suon',12],['bo',6]]],[2,[['xuong',10],['ga',30]]]].forEach(function(p,i){var it=p[1].map(function(x){var v=NL[x[0]];return {id:'nl_'+x[0],name:v[0],unit:v[1],ratio:1,qty:x[1],baseQty:x[1],cost:v[2],lineTotal:v[2]*x[1]};}),t=it.reduce(function(s,x){return s+x.lineTotal;},0),m=luc(p[0],6,10);put(P+'purchases/p'+i,{supplierId:'n1',supplierName:'Vựa thịt Sáu Hiền',items:it,total:t,paid:i?t-850000:t,note:'',anh:null,caId:'',byName:'Chủ',atMs:m,qcV:15,at:T(m)});});
+  return D;
+}
+window.__FB=mayGia(QUAN?quanMau():tiemMau());
 window.__imp=function(u){return /firebasejs/.test(String(u))?Promise.resolve(window.__FB):import(u);};
 
 /* ── 5. lấy app thật, đổi đường nối máy chủ, vẽ ra ── */
