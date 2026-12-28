@@ -772,7 +772,7 @@ import { getFirestore, initializeFirestore, persistentLocalCache, persistentMult
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
-const APP_BUILD = "2026-12-28-SN166"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
+const APP_BUILD = "2026-12-28-SN167"; // ⬆️ ĐỔI MỖI LẦN DEPLOY (đặt TRÙNG tên cache trong sw.js) — hiện ở ⚙️ Cài đặt để biết máy đã chạy bản mới chưa
 const firebaseConfig = {
   apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
   authDomain: "so-no-cc57a.firebaseapp.com",
@@ -15110,9 +15110,11 @@ async function hold(){
   var c=C.cart();
   var sao=JSON.parse(JSON.stringify(c)),cu=BASE;
   BASE=JSON.stringify(sao);                                                  /* [QR] đặt mốc TRƯỚC khi ghi: bản ghi vọng về không bị cộng trùng */
-  try{await skChoGhi(F.updateDoc(tdoc(CUR),{cart:sao,savedAt:F.serverTimestamp()}));}
+  var _t=ban_(CUR),_r=!sao.length&&!!_t&&!_t.ghi;if(_r)_t=Object.assign({},_t);   /* [KB2] không có món, không có ghi chú ⇒ bàn trống lại */
+  try{await skChoGhi(F.updateDoc(tdoc(CUR),_r?{cart:[],openAt:null,savedAt:F.serverTimestamp()}:{cart:sao,savedAt:F.serverTimestamp()}));}
   catch(e){BASE=cu;C.err(e,'Giữ bàn');return;}
-  C.setCart([]);CUR=null;BASE='[]';bar();M.go('fnb');C.toast('✅ Đã giữ bàn');
+  if(_r)kbBanRong(_t);
+  C.setCart([]);CUR=null;BASE='[]';bar();M.go('fnb');C.toast(_r?'Bàn chưa có món nào nên để trống lại':'✅ Đã giữ bàn');
 }
 async function clearTable(id,goc,luc,tra){
   /* [QR] Đóng bàn sau khi thanh toán. Nếu ngay lúc bấm tính tiền có đơn QR vừa
@@ -15356,6 +15358,14 @@ window.SKBEP={
   khach:function(id,ten,openAt,gio,gc){if(!kbBat())return null;var d={},i=0;(gio||[]).forEach(function(l){if(kbKhoi(l))return;var x=kbDong(l);if(!i&&gc)x.g=(x.g?x.g+'. ':'')+gc;x.g=x.g.slice(0,240);d[kbMa(i++)]={b:id,bt:String(ten||'Bàn').slice(0,60),s:Number(openAt)||0,k:x.k,i:x.i,n:x.n,u:x.u,q:x.q,g:x.g,gia:x.gia,t:Date.now()+i,x:0,p:0,by:'Khách quét mã'};});return i?{don:d}:null;}
 };
 M.on('pay:before',function(c){KBG=kbBat()?chep(c.items):null;});
+/* bàn trả tiền hay bỏ trống mà có món khách không lấy: ghi nhật ký; món bếp còn đang chờ làm thì báo bếp bớt luôn, kẻo nấu món không ai ăn */
+function kbBoMon(noi,bot,rong){
+  if(!bot.length)return;
+  try{if(window.qcBepBot)window.qcBepBot({ban:noi.bt,tra:rong?0:1,mon:bot.map(function(x){return x.n+' ×'+C.n(-x.q);}).join(', '),tien:bot.reduce(function(a,x){return a-x.q*(x.gia||0);},0)});}catch(e){}
+  var p={},n=0;bot.forEach(function(x){var w=0;kbDon().forEach(function(y){if(y.b===noi.b&&!y.p&&y.x===0&&y.k===x.k&&(y.s||0)===(noi.s||0))w=kbSo(w+Number(y.q));});var q=Math.min(-x.q,w);if(q>0)p[kbMa('g'+(n++))]={b:noi.b,bt:noi.bt,s:noi.s||0,k:x.k,i:x.i,n:x.n,u:x.u,q:-q,g:'',gia:x.gia||0,t:Date.now()+n,x:0,p:1,by:kbTen()};});
+  if(n){kbSau(p);C.toast('🔔 Đã báo bếp bớt món: '+noi.bt);}
+}
+function kbBanRong(t){if(!kbBat()||!t)return;var s=Number(t.openAt)||0;kbBoMon(kbCua(t),kbChua(t.id,s,[]),1);kbSau(kbDongBan(t.id,s));}   /* khách bỏ hết món rồi về */
 /* gọi sau khi đơn đã lưu. id = bàn đang phục vụ (null = mang về), phan = phần tách riêng */
 function kbTraTien(id,s,phan,extra){
   var gio=KBG;KBG=null;if(!gio||!kbBat())return;
@@ -15369,7 +15379,7 @@ function kbTraTien(id,s,phan,extra){
   if(phan){da=kbDaBao(id,s);var m={};phan.forEach(function(l){if(kbKhoi(l))return;var x=kbDong(l);if(m[x.k])m[x.k].q=kbSo(m[x.k].q+x.q);else m[x.k]=x;});for(var k in m){m[k].q=kbSo(m[k].q-Math.max(0,da[k]||0));if(m[k].q>0)con.push(m[k]);}}
   else con=kbChua(id,s,gio);
   var bot=con.filter(function(x){return x.q<0;});con=con.filter(function(x){return x.q>0;});
-  if(bot.length)try{if(window.qcBepBot)window.qcBepBot({ban:noi.bt,tra:1,mon:bot.map(function(x){return x.n+' ×'+C.n(-x.q);}).join(', '),tien:bot.reduce(function(a,x){return a-x.q*(x.gia||0);},0)});}catch(e){}
+  kbBoMon(noi,bot);
   if(con.length)setTimeout(function(){kbSheet(noi,con,1);},700);
 }
 
@@ -15422,7 +15432,7 @@ M.act('bep-khoi',function(el,d){
 M.act('bep-bao',async function(){
   if(KB_)return;kbDocDan();var S=KB.sheet;if(!S||!S.ds.length)return;KB_=1;
   try{
-    if(!S.tra&&CUR===S.noi.b){await hold();if(CUR)return;}                       /* giữ bàn trước: món phải nằm chắc trên bàn rồi mới báo bếp */
+    if(!S.tra&&CUR===S.noi.b){var rong=!C.cart().length&&!(ban_(CUR)||{}).ghi;await hold();if(CUR)return;if(rong){KB.sheet=null;C.closeModal('#fnb-bp');return;}}                       /* giữ bàn trước: món phải nằm chắc trên bàn rồi mới báo bếp */
     if(S.noi.mv){var cu=kbTenMV(C.cart());await kbGui(S.noi,S.ds,1,cu?null:{so:kbSoMV()});S.ds.forEach(function(x){var q=x.q;C.cart().forEach(function(l){if(!q||kbGoc(l)!==x.k)return;l.bepR=kbSo(l.qty);l.bepT=S.noi.bt;});});kbNutMV();}
     else await kbGui(S.noi,S.ds,S.tra);KB.sheet=null;C.closeModal('#fnb-bp');C.toast('🔔 Đã báo bếp: '+S.noi.bt);
   }catch(e){C.err(e,'Báo bếp');}finally{KB_=0;}
@@ -31464,7 +31474,8 @@ try{
        +'<li>Bật một lần: tab <b>Bàn</b>, bấm <b>👨‍🍳 Bếp</b>, bấm <b>Bật báo bếp</b>.</li>'
        +'<li>Vào bàn, chọn món như thường. Trên thanh màu cam bấm <b>🔔 Báo bếp</b>.</li>'
        +'<li>Muốn dặn thì gõ vào ô <b>Dặn bếp</b>, ví dụ <i>ít cay</i>. Bấm nút vàng <b>Báo bếp</b>. Bàn tự được giữ lại.</li>'
-       +'<li>Khách gọi thêm hay bớt món thì bấm <b>Báo bếp</b> lần nữa. App chỉ báo phần <b>thêm, bớt</b>, không báo trùng.</li></ol>'
+       +'<li>Khách gọi thêm hay bớt món thì bấm <b>Báo bếp</b> lần nữa. App chỉ báo phần <b>thêm, bớt</b>, không báo trùng.</li>'
+       +'<li>Khách bỏ món rồi trả tiền luôn: món nào bếp <b>chưa làm xong</b> thì app tự báo bếp bớt. Khách bỏ hết món thì bấm <b>Giữ bàn</b>, bàn trống lại.</li></ol>'
        +'<div class="snai-tip">🥡 <b>Mang về:</b> tính tiền xong app tự báo bếp, có số <b>Mang về 1, 2, 3…</b> Khách chưa trả tiền mà cần làm trước thì bấm thanh vàng <b>Báo bếp trước, tính tiền sau</b>.</div>'
        +'<div class="snai-tip">🥤 Nước chai, thuốc lá khỏi cần bếp: lúc báo bấm <b>Món này khỏi báo bếp</b>, lần sau app tự bỏ qua.</div>'
        +'<div class="snai-tip">📱 Khách tự quét mã gọi món thì bấm <b>Nhận vào bàn</b> là bếp thấy luôn.</div>'
@@ -31574,7 +31585,7 @@ try{
   var H={
   'Xem thử app trước, khỏi đăng ký':'xem thử app mà không đăng ký|dùng thử không cần tài khoản|cho người quen xem thử app sao|link xem thử ở đâu|tiệm mẫu là gì|coi thử app trước khi đăng ký|vào thử không cần email|gửi bạn bè coi thử app|tiệm mẫu có lưu lại không|sao tiệm mẫu mất hết những gì đã ghi|chưa muốn tạo tài khoản mà muốn coi thử',
   'Bán trên 1 tỷ: tính thuế phải nộp từng quý':'bán trên 1 tỷ thì đóng thuế sao|bán trên 1 tỷ đóng thuế bao nhiêu|quý này phải nộp bao nhiêu tiền thuế|cách tính thuế từng quý|khai thuế quý ở đâu|hạn nộp thuế quý là ngày mấy|thuế giá trị gia tăng tính sao|qua 1 tỷ thì phải nộp bao nhiêu|thuế gtgt bán tạp hóa mấy phần trăm|bán 2 tỷ một năm nộp thuế bao nhiêu|thuế quán cà phê mấy phần trăm',
-  'Quán ăn: báo món xuống bếp':'báo bếp|bấm báo bếp ở đâu|làm sao cho bếp biết món|gọi món xong báo bếp sao|gửi món xuống bếp|dặn bếp ít cay|khách bớt món báo bếp|mang về báo bếp',
+  'Quán ăn: báo món xuống bếp':'báo bếp|bấm báo bếp ở đâu|làm sao cho bếp biết món|gọi món xong báo bếp sao|gửi món xuống bếp|dặn bếp ít cay|khách bớt món báo bếp|khách bỏ hết món thì bàn làm sao|lỡ chạm vào bàn trống|mang về báo bếp',
   'Quán ăn: màn bếp và phiếu in cho bếp':'điện thoại để trong bếp xem món|màn hình bếp|in phiếu bếp|bếp làm xong bấm đâu|máy in dưới bếp|đầu bếp xem món nào|tắt báo bếp',
   'Khách nhắn tin Zalo đặt hàng: dán vào là ra đơn':'khách nhắn tin đặt hàng|dán tin nhắn khách|chép tin nhắn zalo thành đơn|khách nhắn zalo mua hàng thì làm sao|đơn hàng qua tin nhắn|khách đặt qua facebook',
   'Quán ăn: đổi bàn, gộp bàn':'khách đổi bàn thì làm sao|chuyển bàn cho khách|gộp hai bàn lại tính chung|nhập bàn 3 với bàn 4|khách qua bàn khác ngồi',
@@ -61722,7 +61733,16 @@ function dvLe(t){                                                            /* 
   if(/^\d+(?:[.,]\d+)?$/.test(x[1])) n=Number(x[1].replace(',','.')); else n={'một':1,mot:1,hai:2,ba:3,'bốn':4,bon:4,'năm':5,nam:5,'sáu':6,sau:6,'bảy':7,bay:7,'tám':8,tam:8,'chín':9,chin:9,'mười':10,muoi:10,'chục':10,chuc:10,'nửa':.5,nua:.5}[x[1].toLowerCase()];
   if(!(n>0)||x[2]&&!N.isUnit(kd(x[2]))&&!/^(kg|ky|ki|goi|chai|lon|hop|thung|loc|cai|bich|bao|cay|lit|gam|g|qua|trai|ly|to|dia|phan|hu|lo|vi|tui|cuon)$/.test(kd(x[2]))) return null; return {q:n,u:x[2]||''};
 }
-function doMon(t){                                                           /* dò một mẩu: trả về các món thấy trong Kho. Gõ không dấu thì lệnh cũng không dấu, bộ hiểu tiếng Việt mới dò kiểu không dấu */
+/* khách viết tách hay dính chữ: "cô ca", "pép si", "cocacola", hoặc gọi tên tắt */
+var TAT={pepxi:'pepsi',bepsi:'pepsi',cocacola:'coca',coke:'coca',bohuc:'redbull',ken:'heineken',tigo:'tiger',taiger:'tiger',haohao:'haohao',nettea:'nestea'};
+function doMon(t){
+  var r=doGoc(t); if(r.length) return r; var w=t.split(/\s+/), dau=[], k, L, i, p;
+  while(w.length>1&&(SO.test(w[0].toLowerCase())||N.isUnit(kd(w[0]))||/^(goi|chai|lon|hop|thung|loc|cai|bich|bao|cay|lit|g|qua|trai|ly|to|dia|phan|hu|lo|vi|tui|cuon|ket|ky|kg|ki)$/.test(kd(w[0])))) dau.push(w.shift());
+  k=kd(w.join('')).replace(/[^a-z0-9]/g,'').replace(/\d.*$/,''); if(TAT[k]) k=TAT[k]; if(k.length<3||/^(camon|chieu|sang|trua)/.test(k)) return [];
+  L=hang().filter(function(p){ var a=kd(p.name).split(/[^a-z0-9]+/).filter(Boolean), j; for(j=0;j<a.length;j++) if(k.length>3?a.slice(j).join('').indexOf(k)===0:w.length>1&&a[j]===k) return true; return false; }); if(!L.length) return [];
+  p=L[0]; r=doGoc((dau.join(' ')+' '+p.name).trim())[0]; if(!r||r.p!==p.id) r={p:p.id,q:1,u:'',un:'',ok:true,co:false,tien:0}; if(!dau.length){ r.q=1; r.co=false; } r.sc=0.55; r.cs=L.slice(0,4).map(function(z){ return z.id; }); return [r];
+}
+function doGoc(t){                                                           /* dò một mẩu: trả về các món thấy trong Kho. Gõ không dấu thì lệnh cũng không dấu, bộ hiểu tiếng Việt mới dò kiểu không dấu */
   var r; try{ r=N.parse((/[^\u0000-\u007f]/.test(t)?'bán ':'ban ')+t,{khach:[],hang:hang(),ncc:[],pos:true}); }catch(e){ return []; }
   var o=[]; (r&&r.cau||[]).forEach(function(c){ (c.ds||[]).forEach(function(d){ if(!d.p||!(d.sc>=0.45)) return; o.push({p:d.p.id,q:so(d.q)||1,u:d.u?d.u.name:'',un:d.un||'',ok:d.unOk!==false,co:!!d.qNoi||d.theoTien>0,cs:(d.ds||[]).slice(0,4).map(function(z){ return z.p&&z.p.id; }).filter(Boolean),tien:d.theoTien||0,sc:d.sc}); }); }); return o;
 }
@@ -61731,15 +61751,16 @@ function docTin(tin){
   var t=String(tin||'').replace(/\r/g,'').replace(/[\u200b\ufeff]/g,'').replace(/\[[^\]\n]{0,40}\d{1,2}:\d{2}[^\]\n]{0,20}\]\s*[^:\n]{0,40}:\s*/g,'\n');   /* chép cả cuộc nói chuyện thì bỏ [giờ] Tên: */
   t=t.replace(/(?:(?:sđt|sdt|đt|dt|số|so|tel|phone)\s*[:.]?\s*)?((?:\+?84|0)(?:[\s.\-]?\d){9})(?!\d)/gi,function(a,b){ b=b.replace(/\D/g,'').replace(/^84/,'0'); if(!o.dt) o.dt=b; return ' '; });
   if(!/[^\u0000-\u007f]/.test(t)) t=t.replace(/\sva\s/gi,', ');
+  t=t.replace(/(\S+)\.[ \t]+(?=\S)/g,function(a,b){ return /^(p|q|tp|đ|d|tx|tt|h|kp|ng|x|số|so|đc|dc|sđt|sdt|\d{1,2}|[-•*+]\d*)$/i.test(b)?a:b+', '; });   /* hết câu là hết món */
   t.split(/\n|;/).forEach(function(dong){
     dong=dong.replace(/^\s*(?:[-•*+–>·]|\d{1,2}\s*[.)](?=\s|\D))\s*/,'').trim(); if(!dong) return; var giao=0;
-    dong.split(/,(?!\d)|(?<=\D),|\s\+\s|\s(?:và|với|voi|cùng|&)\s/i).forEach(function(x){
+    dong.replace(/(\D),|,(?!\d)/g,'$1\u0001').split(/\u0001|\s\+\s|\s(?:và|với|voi|cùng|&)\s/i).forEach(function(x){
       x=x.replace(/^[\s.]+|[\s.]+$/g,''); if(!x||!/[0-9a-zà-ỹđ]/i.test(x)) return;
       if(GIAO.test(x)&&!(/^(gửi|gởi|gui|ship|mang|đem|dem|chở)\s/i.test(x)&&doMon(got(x)).some(function(z){ return z.co; }))){ giao=1; o.gc.push(x); if(!o.dc) o.dc=noi(x); return; }
       if(giao){ var z1=doMon(got(x)); if(!(z1.length&&z1[0].co&&z1[0].sc>=0.6)){ o.gc[o.gc.length-1]+=', '+x; if(o.dc) o.dc+=', '+x; return; } }
       var g=got(x); if(!g) return; if(GHI.test(g)){ var z0=doMon(g); if(!(z0.length&&z0[0].co&&z0[0].sc>=0.75)){ o.gc.push(x); return; } }
       /* "gạo 5kg giao chiều nay": cắt phần giao ra ghi chú */
-      var cat=/^(.*\S)\s+((?:giao|ship|qua lấy|qua lay|chiều|chieu|sáng mai|sang mai|tối|ngày mai|ngay mai|mai)\s.*|giao|ship)$/i.exec(g); if(cat&&doMon(cat[1]).length){ o.gc.push(cat[2]); g=got(cat[1]); }
+      var cat=/^(.*\S)\s+((?:giao|ship|qua lấy|qua lay|chiều|chieu|sáng mai|sang mai|tối|ngày mai|ngay mai|mai)\s.*|giao|ship)$/i.exec(g); if(cat&&doMon(cat[1]).length){ o.gc.push(duoi(x,cat[2])); g=got(cat[1]); }
       var ve_=/^(.*\S)\s+((?:giao |ship |gửi )?(?:về|tới|đến|qua|ve|toi|den)\s+(?:số |so |hẻm |nhà )?\d+\S*\s+\S.*)$/i.exec(g); if(ve_&&doMon(ve_[1]).length){ o.gc.push('Giao '+ve_[2].replace(/^(giao|ship|gửi)\s+/i,'')); if(!o.dc) o.dc=noi('giao '+ve_[2].replace(/^(giao|ship|gửi)\s+/i,'')); giao=1; g=got(ve_[1]); }
       var le=dvLe(g); if(le&&cuoi&&!cuoi.co){ cuoi.q=le.q; cuoi.co=true; cuoi.goc+=' '+g; if(le.u){ var us=dv(sp(cuoi.p)), k=us.filter(function(u){ return kd(u.name)===kd(le.u); })[0]; if(k) cuoi.u=k.name; } return; }
       var r=doMon(g); if(r.length){ r.forEach(function(d,i){ d.goc=i?'':g; o.ds.push(d); cuoi=d; }); return; }
@@ -61752,6 +61773,7 @@ function docTin(tin){
 }
 /* chỗ giao: phải có số nhà hoặc tên đường, chữ "chiều nay" không phải chỗ giao */
 function noi(x){ var t=x.replace(GIAO,'').replace(/^((?:cho|tới|toi|đến|den|qua|về|ve|hàng|tận|mình|chị|anh|em|:)\s+)+/i,'').replace(/(\s+(?:nha|nhé|nhe|ạ|em|giùm|dùm|giúp|luôn|đi))+\s*$/i,'').trim(); return /\d/.test(t)&&!/^(\d+\s*(h|giờ|gio)|lúc|chiều|sáng|trưa|tối|mai)/i.test(t)||/(đường|duong|hẻm|hem|ngõ|chợ|cho |ấp|xã|thôn|tổ|khu|phường|quận|chung cư|nhà)/i.test(t)?t:''; }
+function duoi(x,t){ var i=x.toLowerCase().lastIndexOf(t.toLowerCase()); return i<0?t:x.slice(i).replace(/(?:\s+(?:nha|nhé|nhe|nhen|ạ|em|chị|anh|shop|giùm|dùm|giúp))+\s*$/i,''); }   /* phần dặn thêm lấy nguyên chữ của khách, "chiều nay" không mất chữ "nay" */
 function khach(dt){ if(!dt) return null; var k=dt.replace(/\D/g,''); return (C.khach()||[]).filter(function(c){ return String(c.phone||'').replace(/\D/g,'').replace(/^84/,'0')===k; })[0]||null; }
 
 /* ───────── VẼ ───────── */
