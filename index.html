@@ -824,7 +824,7 @@ getDocs, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, getDoc, run
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
-const APP_BUILD = "2026-12-28-SN171";
+const APP_BUILD = "2026-12-29-SN172";
 const firebaseConfig = {
 apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
 authDomain: "so-no-cc57a.firebaseapp.com",
@@ -1021,7 +1021,7 @@ const _DOC=(...a)=>doc(db,...a), _COLL=(...a)=>collection(db,...a), _CG=(n)=>col
 _SET=setDoc, _GET=getDoc, _GETS=getDocs, _ADD=addDoc, _DEL=deleteDoc, _SRV=serverTimestamp;
 async function _ask(m){ return window.confirm(m); }
 const APP_IDS=['sono','sono_pos','sono_cn','sono_cn_fnb','sono_cn_fs','sono_cn_rm','sono_cn_kg','tro','cafe'];
-const APP_TEN={sono:'Sổ Nợ',sono_pos:'Bán hàng',sono_cn:'Chi nhánh (thêm)',sono_cn_fnb:'Chi nhánh · F&B',sono_cn_fs:'Chi nhánh · Thời trang',sono_cn_rm:'Chi nhánh · Karaoke/Spa',sono_cn_kg:'Chi nhánh · Cân ký',tro:'TrọSafe',cafe:'Cafe'};
+const APP_TEN={sono:'Sổ Nợ',sono_pos:'Bán hàng',sono_cn:'Chi nhánh (thêm)',sono_cn_fnb:'Chi nhánh · Quán ăn',sono_cn_fs:'Chi nhánh · Thời trang',sono_cn_rm:'Chi nhánh · Karaoke/Spa',sono_cn_kg:'Chi nhánh · Cân ký',tro:'TrọSafe',cafe:'Cafe'};
 const MY_APPS=['sono','sono_pos','sono_cn'];
 let _REQS=[], _EMAILS={}, _admBusy=false;
 function _esc2(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -1998,7 +1998,11 @@ showExpiryBanner(acc);
 maybeRenewNudge(acc);
 await loadReminderSettings();
 loadCustomers();
-try{skBranchSubs();}catch(e){}
+try{
+const _n=LA_NV?'':skBrDoc(),_u=UID;let _co=null;
+if(_n&&_n!=='main')try{_co=await Promise.race([getDoc(doc(db,'users',_u,'branches',_n)),new Promise(function(r){setTimeout(r,2500);})]);}catch(e){}
+if(UID===_u&&!skInit4Done){if(_co&&_co.exists())skBranch=_n;skBranchSubs();}
+}catch(e){}
 }else{
 UID=null; AUTH_UID=null; LA_NV=false;
 try{document.body.classList.remove('la-nv');}catch(_){}
@@ -4019,7 +4023,7 @@ function snLinkGui(token,c,thay){
 return syncShare(token,c.id,c.name,c.phone,c.debt||0,thay).then(function(ok){ if(ok===false&&navigator.onLine!==false) alert('⚠️ Trang của '+(c.name||'khách')+' chưa lưu được, nên khách bấm link sẽ chưa xem được.\n\nBạn đợi một chút rồi bấm gửi lại. Link cũ vẫn dùng được, khỏi gửi link khác.'); return ok; },function(){ return false; });
 }
 window.generateShareLink=async()=>{
-const c=customers.find(x=>x.id===currentCustomerId);
+const c=customers.find(x=>x.id===currentCustomerId);if(!c){toast('Khách này không còn trong sổ');return;}
 let token=c.shareToken;
 if(!token){
 token=skRandTok(22);
@@ -5798,14 +5802,14 @@ function skTileHtml(p,grp){const _udN=udNhan(p),_ki=skKieu(p),o=_ki?_ki.het:(p.s
 return '<button class="sk-tile'+(o?' out':'')+'" data-act="cart-add" data-id="'+p.id+'"'+((o&&!SK_ALLOW_NEGATIVE_STOCK)?' disabled':'')+'>'+(p.image?'<img class="sk-tile-img" src="'+escHtml(p.image)+'" loading="lazy">':gdTileAva(p.name))+'<div class="sk-tile-name">'+escHtml(p.name)+'</div>'+((grp&&p.category)?'<div class="sk-tile-grp">🗂️ '+escHtml(p.category)+'</div>':'')+'<div class="sk-tile-price">'+fmt(p.price||0)+(multi?'<span class="sk-tile-u">+đv</span>':'')+'</div>'+(_udN?'<div class="ud-nh">🎁 '+escHtml(_udN)+'</div>':'')+'<div class="sk-tile-stock'+(lo?' warn':'')+(o?' danger':'')+'">'+(_ki?escHtml(_ki.chu):'Tồn '+skN(p.stock||0)+' '+escHtml(p.baseUnit||''))+'</div></button>';
 }
 function gdTileAva(n){n=String(n||'').trim();let h=0;for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;const hue=[150,200,25,265,45,330,185,10][h%8];return '<div class="sk-tile-ava" style="background:hsl('+hue+',60%,92%);color:hsl('+hue+',45%,32%)">'+escHtml((n.replace(/^[^\p{L}\p{N}]+/u,'').charAt(0)||'?').toUpperCase())+'</div>';}
-function skRenderSellCats(cats,cnt,nKhac,nHay,cat){
+function skRenderSellCats(cats,cnt,nKhac,nHay,cat,nBan){
 const el=skq('#sk-sellcats');if(!el)return;
 const canEdit=skRoleCan('invedit');
 if(!cats.length&&!nHay&&!canEdit){el.innerHTML='';return;}
 const chip=function(c,txt,n,cls){return '<button class="sk-catchip'+(cls?' '+cls:'')+(cat===c?' on':'')+'" data-act="sell-cat" data-cat="'+escHtml(c)+'">'+txt+(n!=null?'<b>'+n+'</b>':'')+'</button>';};
 let h='';
 if(nHay)h+=chip(SK_NHOM_HAY,'⭐ Hay bán',null,'hay');
-h+=chip('','Tất cả',skProducts.length);
+h+=chip('','Tất cả',nBan);
 cats.forEach(function(c){h+=chip(c,escHtml(c),cnt[c]||0);});
 if(cats.length&&nKhac)h+=chip(SK_NHOM_KHAC,'Chưa xếp nhóm',nKhac);
 if(canEdit)h+='<button class="sk-catchip tool" data-act="grp-mgr">'+(cats.length?'⚙️ Sắp nhóm':'🗂️ Chia nhóm hàng')+'</button>';
@@ -5815,15 +5819,18 @@ function skRenderGrid(){
 try{if(skGm.v==='list'&&skq('#sk-grpm.on'))skGrpRender();}catch(e){}
 const box=skq('#sk-grid');if(!box)return;
 const toks=skSellToks((skq('#sk-search')||{}).value||'');
-const cats=skCatsVi(),cnt={};let nKhac=0;
-skProducts.forEach(function(p){if(p.category)cnt[p.category]=(cnt[p.category]||0)+1;else nKhac++;});
-const byId={};skProducts.forEach(function(p){byId[p.id]=p;});
+const cnt={};let nKhac=0,_nl=null;
+try{if(window.SKMOD&&window.SKMOD.flag('fnb')&&window.SKCT)_nl=window.SKCT.nl();}catch(e){}
+const dsB=_nl?skProducts.filter(function(p){return Number(p.price)>0||!_nl[p.id];}):skProducts;
+dsB.forEach(function(p){if(p.category)cnt[p.category]=(cnt[p.category]||0)+1;else nKhac++;});
+const cats=dsB.length===skProducts.length?skCatsVi():skCatsVi().filter(function(c){return cnt[c];});
+const byId={};dsB.forEach(function(p){byId[p.id]=p;});
 const hay=skHayBan().filter(function(id){return !!byId[id];}).slice(0,SK_HAY_MAX);
 let cat=skSellCatGet();
 if(cat===SK_NHOM_HAY?!hay.length:(cat===SK_NHOM_KHAC?(!nKhac||!cats.length):(cat&&!cnt[cat])))cat='';
-skRenderSellCats(cats,cnt,nKhac,hay.length,cat);
+skRenderSellCats(cats,cnt,nKhac,hay.length,cat,dsB.length);
 box.classList.remove('sk-grouped');
-if(!skProducts.length){box.innerHTML=skRoleCan('invedit')?'<div class="sk-empty moi-t">Chưa có món nào để bán.<button type="button" class="moi-n chinh" data-act="prod-new">➕ Thêm món đầu tiên</button><button type="button" class="moi-n" data-nk="bat">📋 Thêm nhiều hàng một lượt</button></div>':'<div class="sk-empty">Chưa có sản phẩm. Vào tab <b>Nhập hàng</b> hoặc <b>Kho</b> để thêm.</div>';return;}
+if(!dsB.length){box.innerHTML=skRoleCan('invedit')?'<div class="sk-empty moi-t">Chưa có món nào để bán.<button type="button" class="moi-n chinh" data-act="prod-new">➕ Thêm món đầu tiên</button><button type="button" class="moi-n" data-nk="bat">📋 Thêm nhiều hàng một lượt</button></div>':'<div class="sk-empty">Chưa có sản phẩm. Vào tab <b>Nhập hàng</b> hoặc <b>Kho</b> để thêm.</div>';return;}
 if(toks.length){
 const list=[];skProducts.forEach(function(p){const sc=skSellScore(p,toks);if(sc)list.push([sc,p]);});
 if(!list.length){box.innerHTML='<div class="sk-empty">Không tìm thấy.<br><span style="font-size:13px">Thử gõ ít chữ hơn, hoặc gõ không dấu — VD <b>hao hao</b>, <b>coca</b>.</span></div>';return;}
@@ -5832,13 +5839,13 @@ box.innerHTML=(cat?'<div class="sk-grp-note">🔎 Đang tìm trong <b>tất cả
 return;
 }
 if(cat===SK_NHOM_HAY){box.innerHTML='<div class="sk-grp-note">⭐ Món có trong nhiều đơn nhất (300 đơn gần nhất)</div>'+hay.map(function(id){return skTileHtml(byId[id],true);}).join('');return;}
-if(cat===SK_NHOM_KHAC){box.innerHTML=skProducts.filter(function(p){return !p.category;}).sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
-if(cat){box.innerHTML=skProducts.filter(function(p){return p.category===cat;}).sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
-if(!cats.length){box.innerHTML=skProducts.slice().sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
+if(cat===SK_NHOM_KHAC){box.innerHTML=dsB.filter(function(p){return !p.category;}).sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
+if(cat){box.innerHTML=dsB.filter(function(p){return p.category===cat;}).sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
+if(!cats.length){box.innerHTML=dsB.slice().sort(skByName).map(function(p){return skTileHtml(p,false);}).join('');return;}
 const sec=function(c,ten,arr){return '<div class="sk-grp"><button class="sk-grp-h" data-act="sell-cat" data-cat="'+escHtml(c)+'">'+ten+' <span>· '+arr.length+' món</span><i>Xem riêng ›</i></button><div class="sk-grid">'+arr.sort(skByName).map(function(p){return skTileHtml(p,false);}).join('')+'</div></div>';};
 let h='';
-cats.forEach(function(c){h+=sec(c,'🗂️ '+escHtml(c),skProducts.filter(function(p){return p.category===c;}));});
-if(nKhac)h+=sec(SK_NHOM_KHAC,'Chưa xếp nhóm',skProducts.filter(function(p){return !p.category;}));
+cats.forEach(function(c){h+=sec(c,'🗂️ '+escHtml(c),dsB.filter(function(p){return p.category===c;}));});
+if(nKhac)h+=sec(SK_NHOM_KHAC,'Chưa xếp nhóm',dsB.filter(function(p){return !p.category;}));
 box.classList.add('sk-grouped');box.innerHTML=h;
 Promise.resolve().then(function(){try{box.querySelectorAll('.sk-grp').forEach(function(g){const vis=[].some.call(g.querySelectorAll('.sk-tile'),function(t){return t.style.display!=='none';});g.style.display=vis?'':'none';});}catch(e){}});
 }
@@ -10482,7 +10489,7 @@ return h+(ISOWNER()?'<div class="ca-note">💡 Khách trả nợ bằng <b>chuy�
 function vHist(){
 if(!CAN())return head('🕘 Lịch sử chốt ca',1)+'<div class="ca-empty">🔒 Bạn không có quyền xem lịch sử ca.</div>';
 var h=head('🕘 Lịch sử chốt ca — '+esc(BRN()),1);
-h+='<button class="sk-btn wide" data-act="ca-audit" style="margin-bottom:10px">📋 Nhật ký thao tác (xoá / sửa)</button>';
+h+='<button class="sk-btn wide" data-act="ca-audit" style="margin-bottom:10px">📋 Sổ xóa, sửa</button>';
 if(!SHIFTS.length)return h+'<div class="ca-empty">Chưa có ca nào.</div>';
 SHIFTS.forEach(function(s){
 var op=(s.status==='open');
@@ -10931,11 +10938,11 @@ AUD=rows;
 if(VIEW==='audit')render();
 }
 function vAudit(){
-if(!CAN())return head('📋 Nhật ký thao tác',1)+'<div class="ca-empty">🔒 Bạn không có quyền xem.</div>';
-var h=head('📋 Nhật ký thao tác — '+esc(BRN()),1);
-if(AUD===null)return h+'<div class="ca-empty">⏳ Đang tải nhật ký…</div>';
+if(!CAN())return head('📋 Sổ xóa, sửa',1)+'<div class="ca-empty">🔒 Bạn không có quyền xem.</div>';
+var h=head('📋 Sổ xóa, sửa: '+esc(BRN()),1);
+if(AUD===null)return h+'<div class="ca-empty">⏳ Đang tải…</div>';
 if(AUD===false)return h+'<div class="ca-empty">⚠️ Chưa tải được — kiểm tra lại mạng rồi thử lần nữa.</div>';
-if(!AUD.length)return h+'<div class="ca-empty">Chưa có thao tác nào được ghi.<br><small>Nhật ký chỉ bắt đầu tính từ lúc cập nhật bản này.</small></div>';
+if(!AUD.length)return h+'<div class="ca-empty">Chưa ai xóa hay sửa gì.</div>';
 var TEN={
 sua_diem:['Sửa điểm khách','k'], gia_rieng:['Đặt giá riêng cho khách','k'], tra_gop:['Lập trả góp','k'], lich_moi:['Tính lại lịch góp','k'], lai_tre:['Cộng lãi trễ hẹn','k'], doi_ngay:['Dời ngày góp','k'], bo_gop:['Bỏ trả góp','k'], bot_lai:['Bớt lãi trả góp','k'], xoa_don:['Xoá đơn hàng','o'], huy_ca:['Huỷ ca đang mở','o'],
 xoa_ca_chot:['Xoá ca đã chốt','o'], xoa_khoan_quy:['Xoá khoản quỹ','o'],
@@ -10953,7 +10960,7 @@ bep_bot:['Bớt món đã báo bếp','o'],
 sua_gia_sp:['Máy NV sửa giá / xoá / thêm món trong Kho','o'],
 chu_luu_gia:['Chủ lưu giá món','k']
 };
-h+='<div class="ca-note">200 thao tác gần nhất. Nhật ký ghi thêm, không ghi đè.</div>';
+h+='<div class="ca-note">200 lần xóa, sửa gần nhất. Dòng đã ghi thì app không ghi đè lên.</div>';
 h+='<div class="ca-box" style="padding:6px 13px">';
 AUD.forEach(function(a){
 var T=TEN[a.act]||[a.act||'—','k'], mo='';
@@ -13232,7 +13239,7 @@ moLai:function(){ for(var ns in KHO)if(UNS[ns])mo(ns); }
 (function(){
 if(!window.SKMOD)return;
 var M=window.SKMOD,C=M.core,F=M.fb;
-if(!M.reg('fnb',{ns:'fnb',name:'F&B — Bàn & Định lượng',ver:'1.0',flag:'fnb'}))return;
+if(!M.reg('fnb',{ns:'fnb',name:'Quán ăn: bàn và công thức món',ver:'1.0',flag:'fnb'}))return;
 var ON=false,TB=[],CUR=null,UNSUB=null;
 var BASE='[]';
 function tcol(){return C.col('pos_tables');}
@@ -13639,7 +13646,7 @@ if(!b){b=document.createElement('button');b.id='bep-mv';b.type='button';b.setAtt
 }
 M.on('cart:render',function(){setTimeout(function(){if(CUR)kbNut();kbNutMV();},0);});
 M.act('bep-mvg',function(){if(CUR)return;var c=C.cart();kbSheet({b:'',bt:kbTenMV(c)||'Mang về '+kbSoMV().n,s:0,mv:1},kbChuaMV(c));});
-function kbNutMan(){var b=document.getElementById('bep-nut');if(!b)return;var n=kbBat()?kbDon().filter(function(x){return x.x===0;}).length:0;b.innerHTML='👨‍🍳 Bếp'+(n?' <b class="bep-so">'+n+'</b>':'');}
+function kbNutMan(){var b=document.getElementById('bep-nut');if(!b)return;var n=kbBat()?kbTong(kbDon().filter(function(x){return x.x===0;})):0;b.innerHTML='👨‍🍳 Bếp'+(n?' <b class="bep-so">'+C.n(n)+'</b>':'');    }
 function kbHop(id,lop){var el=document.getElementById(id);if(!el){el=document.createElement('div');el.id=id;el.className='sk-modal '+(lop||'');el.innerHTML='<div class="sk-card"></div>';document.getElementById('pos-screen').appendChild(el);}return el;}
 function kbSheet(noi,ds,tra){
 if(!ds.length){C.toast('Bếp biết hết món rồi, không có món mới');return;}
@@ -13804,12 +13811,12 @@ return (p.fnbBom&&p.fnbBom.length)?p.fnbBom:null;
 var BOM=[],BOMPID=null;
 function bomOpen(pid){
 var p=prod(pid);if(!p){C.toast('Lưu sản phẩm trước rồi mở lại để đặt công thức');return;}
-if(window.SKNG&&window.SKNG.khoa('fnb')){C.toast('🔒 Gói F&B đã hết hạn — gia hạn để dùng định lượng');return;}
+if(window.SKNG&&window.SKNG.khoa('fnb')){C.toast('🔒 Gói Quán ăn đã hết hạn, gia hạn để dùng công thức món');return;}
 BOMPID=pid;BOM=JSON.parse(JSON.stringify(bom_(p)||[]));
 var el=document.getElementById('fnb-bom');
 if(!el){el=document.createElement('div');el.id='fnb-bom';el.className='sk-modal';el.innerHTML='<div class="sk-card"></div>';document.getElementById('pos-screen').appendChild(el);}
 el.querySelector('.sk-card').innerHTML='<h3>🧾 Công thức: '+C.esc(p.name)+'</h3>'
-+'<div class="sk-mut" style="margin-bottom:9px;font-size:12px">Số lượng NVL tiêu hao cho <b>1 '+C.esc(p.baseUnit||'phần')+'</b>. Khi bán sẽ tự trừ kho NVL.</div>'
++'<div class="sk-mut" style="margin-bottom:9px;font-size:12px">Làm <b>1 '+C.esc(p.baseUnit||'phần')+'</b> hết bao nhiêu nguyên liệu thì gõ vào. Bán món này là app tự trừ nguyên liệu trong kho.</div>'
 +'<div id="fnb-bom-list"></div>'
 +'<input id="fnb-bom-q" class="sk-inp" placeholder="🔍 Tìm nguyên liệu để thêm…" style="margin-top:10px">'
 +'<div id="fnb-bom-pick"></div>'
@@ -14322,13 +14329,13 @@ var el=document.getElementById('rm-mgr');
 if(!el){el=document.createElement('div');el.id='rm-mgr';el.className='sk-modal';el.innerHTML='<div class="sk-card"></div>';document.getElementById('pos-screen').appendChild(el);}
 var L=rooms();
 el.querySelector('.sk-card').innerHTML='<h3>🛏️ Quản lý phòng</h3>'
-+'<div class="sk-mut" style="font-size:12px;margin-bottom:8px">Phòng được lưu như một sản phẩm dịch vụ, nên vẫn vào báo cáo doanh thu bình thường.</div>'
++'<div class="sk-mut" style="font-size:12px;margin-bottom:8px">Mỗi dòng: tên phòng, giá một giờ, khách ở ít hơn vẫn tính đủ mấy phút. Tiền phòng có trong Báo cáo.</div>'
 +'<div id="rm-mgr-list" style="max-height:46vh;overflow-y:auto">'
 +(L.length?L.map(function(p){
 var r=RM(p)||{};
 return '<div class="rm-row"><input class="nm" value="'+C.esc(p.name)+'" data-rm-n="'+p.id+'">'
 +'<input class="rt" inputmode="numeric" value="'+(r.rate||0)+'" data-rm-r="'+p.id+'" placeholder="đ/giờ">'
-+'<input class="rt" inputmode="numeric" value="'+(r.min==null?60:r.min)+'" data-rm-m="'+p.id+'" placeholder="phút TT" title="Số phút tính tiền tối thiểu" style="max-width:70px"></div>';
++'<input class="rt" inputmode="numeric" value="'+(r.min==null?60:r.min)+'" data-rm-m="'+p.id+'" placeholder="phút" title="Khách ở ít hơn vẫn tính đủ mấy phút" style="max-width:70px"></div>';
 }).join(''):'<div class="sk-mut" style="padding:10px 0">Chưa có phòng.</div>')
 +'</div>'
 +'<button class="sk-btn green wide" data-act="rm-add" style="margin-top:10px">➕ Thêm phòng</button>'
@@ -14575,7 +14582,7 @@ M.on('flags:change',function(){ if(M.flag('kg'))ketMo(); });
 if(!window.SKMOD)return;
 var M=window.SKMOD,C=M.core;
 var LIST=[
-{k:'fnb',ic:'🍽️',n:'F&B — Nhà hàng / Quán ăn / Cafe',d:'Sơ đồ bàn · giữ đơn theo bàn · định lượng nguyên vật liệu (bán 1 ly cà phê tự trừ cà phê + sữa + đá)'},
+{k:'fnb',ic:'🍽️',n:'Nhà hàng / Quán ăn / Cafe',d:'Sơ đồ bàn · giữ đơn theo bàn · bán 1 ly cà phê tự trừ cà phê, sữa, đá trong kho'},
 {k:'fs', ic:'👕',n:'Thời trang / Mỹ phẩm',          d:'Đếm hàng riêng từng size, từng màu · chọn size khi bán'},
 {k:'rm', ic:'🛏️',n:'Karaoke / Spa / Nhà nghỉ',      d:'Phòng tính theo giờ · gọi thêm đồ vào phòng · tự tính tiền khi đóng phòng'},
 {k:'kg', ic:'⚖️',n:'Vật liệu XD / Nông sản / Bán sỉ',d:'Cân ký số lẻ · giá tự đổi theo bậc số lượng (mua càng nhiều càng rẻ)'}
@@ -14600,8 +14607,8 @@ draw();C.modal('#ms-box');
 }
 function draw(){
 var el=document.getElementById('ms-box');if(!el)return;
-el.querySelector('.sk-card').innerHTML='<h3>🧩 Module theo ngành nghề</h3>'
-+'<div class="ms-warn">Chỉ bật đúng ngành của bạn. Bật thừa sẽ làm màn hình rối và máy chạy chậm hơn. <b>Bật xong phải tải lại trang</b> thì module mới hiện.</div>'
+el.querySelector('.sk-card').innerHTML='<h3>🧩 Ngành nghề của tiệm</h3>'
++'<div class="ms-warn">Chỉ bật đúng ngành của bạn. Bật thừa sẽ làm màn hình rối và máy chạy chậm hơn. <b>Bật xong phải mở lại app</b> thì mới hiện.</div>'
 +'<div style="max-height:52vh;overflow-y:auto">'
 +LIST.map(function(x){
 return '<div class="ms-i'+(TMP[x.k]?' on':'')+'"><div class="ms-h"><span style="font-size:19px">'+x.ic+'</span>'
@@ -18527,7 +18534,7 @@ a:`<b class="snai-h">🏪 Mỗi cửa hàng một ngành riêng</b>
 <li>🛒 <b>Bán hàng đa năng</b> — tạp hóa, vật tư, điện máy, phụ tùng, thuốc thú y, mỹ nghệ…
 <br>Quét mã, giỏ hàng, tiền mặt / VietQR / ghi nợ, hóa đơn, kho, báo cáo. <b>Không tốn thêm gói.</b></li>
 <li>🍽️ <b>Nhà hàng · Quán ăn · Cafe</b>.
-<br>Được thêm: <b>sơ đồ bàn</b> và <b>định lượng nguyên vật liệu</b>.</li>
+<br>Được thêm: <b>sơ đồ bàn</b> và <b>công thức món</b> (bán 1 ly tự trừ cà phê, sữa trong kho).</li>
 <li>👕 <b>Thời trang · Mỹ phẩm</b> — shop quần áo, giày dép, mỹ phẩm.
 <br>Được thêm: quản lý theo <b>size và màu</b>.</li>
 <li>🛏️ <b>Karaoke · Spa · Nhà nghỉ</b> — kinh doanh <b>phòng tính theo giờ</b>.
@@ -18536,8 +18543,8 @@ a:`<b class="snai-h">🏪 Mỗi cửa hàng một ngành riêng</b>
 <br>Được thêm: <b>cân ký số lẻ</b> và <b>giá theo bậc số lượng</b>.</li>
 </ul>
 <div class="snai-warn">💰 Bốn ngành chuyên biệt là <b>gói thuê riêng, tính phí riêng theo tháng</b>. Chọn ngành chưa có gói thì app <b>tự mở dùng thử</b> cho bạn, hết hạn thử mới hiện màn mua.<br>🏪 Mỗi ngành đã trả phí được <b>1 cửa hàng chính MIỄN PHÍ</b> — chỉ khi mở <b>cửa hàng thứ 2 trở đi trong cùng một ngành</b> mới cần thêm suất chi nhánh của ngành đó.</div>`},
-{c:'cn',t:'Module F&B — sơ đồ bàn quán ăn, cà phê',k:'fnb nha hang quan an cafe so do ban giu don theo ban goi mon',
-a:`<b class="snai-h">🍽️ Module F&amp;B — Sơ đồ bàn</b>
+{c:'cn',t:'Quán ăn, cà phê: tạo bàn, giữ món theo bàn',k:'module fnb nha hang quan an cafe so do ban giu don theo ban goi mon',
+a:`<b class="snai-h">🍽️ Quán ăn, cà phê: sơ đồ bàn</b>
 <b>👉 Cái này để làm gì:</b> quản lý quán theo <b>từng bàn</b>. Mỗi bàn giữ đơn riêng, khách gọi thêm cứ thêm vào bàn đó, tới lúc về mới tính tiền một lần.
 <b>📌 Bước bắt buộc trước tiên:</b> cửa hàng này phải được đặt ngành <b>🍽️ Nhà hàng · Quán ăn · Cafe</b>. Vào <span class="snai-path">🛒 BÁN HÀNG</span> → bấm nút <b>🏪</b> góc trên bên phải → bấm <b>✎</b> ở cửa hàng cần đổi → chọn <b>Ngành nghề</b> → <b>Lưu</b>. Xong sẽ xuất hiện thêm <b>tab 🍽️ Bàn</b> ở thanh dưới đáy.
 <b>🪜 BƯỚC 1 — Tạo danh sách bàn (làm 1 lần duy nhất):</b>
@@ -18566,8 +18573,8 @@ a:`<b class="snai-h">🍽️ Module F&amp;B — Sơ đồ bàn</b>
 <li>Xong — <b>bàn tự trống trở lại</b>, sẵn sàng cho khách mới.</li>
 </ol>
 <div class="snai-tip">💡 Quán đông vẫn không sợ nhầm, vì mỗi bàn là một đơn riêng biệt hoàn toàn.</div>`},
-{c:'cn',t:'Định lượng nguyên vật liệu (bán 1 ly trừ nhiều thứ)',k:'dinh luong nguyen vat lieu bom cong thuc ban ly ca phe tru sua da nvl',
-a:`<b class="snai-h">🧪 Định lượng nguyên vật liệu</b>
+{c:'cn',t:'Công thức món: bán 1 ly tự trừ nguyên liệu',k:'dinh luong nguyen vat lieu bom cong thuc ban ly ca phe tru sua da nvl',
+a:`<b class="snai-h">🧾 Công thức món</b>
 <b>👉 Cái này để làm gì:</b> khai báo <b>công thức pha chế</b>. Bán 1 ly cà phê sữa → app <b>tự trừ</b> cà phê + sữa + đá + ly nhựa trong kho. Nhờ đó biết chính xác <b>còn pha được bao nhiêu ly nữa</b>.
 <b>🪜 BƯỚC CHUẨN BỊ — làm trước, rất quan trọng:</b>
 <ol>
@@ -18593,9 +18600,9 @@ Nhập tồn kho thực tế cho từng thứ.</li>
 <div class="snai-ok">✅ <b>Từ giờ:</b> bán 1 ly cà phê sữa → app <b>tự động trừ</b> 20g cà phê, 30ml sữa, 10 viên đá, 1 cái ly. Ở tab Bán và tab Kho, món đó ghi sẵn <b>Đủ làm 12 ly</b>, hết thì ghi <b>Hết nguyên liệu</b>.</div>
 <div class="snai-tip">💡 <b>Giá vốn của món:</b> để trống thì app tự cộng tiền nguyên liệu theo công thức (nhớ ghi giá vốn cho từng nguyên liệu). Bạn ghi giá vốn cho món thì app theo số bạn ghi.</div>
 <div class="snai-tip">🥛 <b>Nguyên liệu có hạn sử dụng</b> (sữa, kem, thịt, trái cây…): khi tạo nguyên liệu thì ghi luôn ô <b>Ngày hết hạn</b> — app tự báo trước ở tab Kho để kịp dùng hoặc bỏ. Xem mục <i>"Ngày hết hạn (HSD) — báo hàng sắp hết hạn"</i>.</div>`},
-{c:'cn',t:'Module Thời trang — size & màu',k:'thoi trang quan ao size mau bien the ma tran ton s m l xl do den',
+{c:'cn',t:'Thời trang: bán hàng có size và màu',k:'thoi trang quan ao size mau bien the ma tran ton s m l xl do den',
 a:`<b class="snai-h">👕 Thời trang: size và màu</b>
-<b>👉 Cái này để làm gì:</b> một cái áo có nhiều <b>size</b> và nhiều <b>màu</b>. Module này cho phép quản lý tồn <b>riêng cho từng ô size × màu</b>, thay vì gộp chung một cục.
+<b>👉 Cái này để làm gì:</b> một cái áo có nhiều <b>size</b> và nhiều <b>màu</b>. App đếm hàng <b>riêng từng size, từng màu</b>, không gộp chung một cục.
 <b>🪜 Làm từng bước:</b>
 <ol>
 <li>Đặt ngành <b>👕 Thời trang · Mỹ phẩm</b> cho cửa hàng: Vào <span class="snai-path">🛒 BÁN HÀNG</span> → bấm nút <b>🏪</b> góc trên bên phải → bấm <b>✎</b> ở cửa hàng cần đổi → chọn <b>Ngành nghề</b> → <b>Lưu</b>.</li>
@@ -18615,8 +18622,8 @@ a:`<b class="snai-h">👕 Thời trang: size và màu</b>
 <div class="snai-ok">✅ <b>Khi bán:</b> chạm vào áo → app <b>hỏi chọn size và màu</b> → bạn chọn → trừ đúng ô đó. <b>Ô nào hết hàng tự mờ đi</b>, không bấm được — nên không bao giờ bán nhầm cái không có.</div>
 <div class="snai-tip">💡 Áp dụng được cả cho: <i>giày (size 38, 39, 40)</i> · <i>son môi (các mã màu)</i> · <i>túi xách (các màu)</i>.</div>
 <div class="snai-tip">💄 <b>Mỹ phẩm có hạn sử dụng</b> (kem, son, sữa rửa mặt…): ghi ô <b>Ngày hết hạn</b> trong bảng sửa sản phẩm — app tự báo món sắp hết hạn ở tab Kho. Xem mục <i>"Ngày hết hạn (HSD) — báo hàng sắp hết hạn"</i>.</div>`},
-{c:'cn',t:'Module Karaoke / Nhà nghỉ — phòng tính giờ',k:'karaoke spa nha nghi phong tinh gio mo phong dong phong tien gio',
-a:`<b class="snai-h">🛏️ Module Phòng tính giờ</b>
+{c:'cn',t:'Karaoke, nhà nghỉ: phòng tính tiền theo giờ',k:'karaoke spa nha nghi phong tinh gio mo phong dong phong tien gio',
+a:`<b class="snai-h">🛏️ Phòng tính tiền theo giờ</b>
 <b>👉 Cái này để làm gì:</b> kinh doanh <b>phòng tính theo giờ</b> — karaoke, nhà nghỉ, spa, phòng họp. App <b>tự đếm giờ</b> và tính tiền giùm.
 <b>🪜 BƯỚC 1 — Chuẩn bị (làm 1 lần):</b>
 <ol>
@@ -18652,14 +18659,14 @@ a:`<b class="snai-h">🛏️ Module Phòng tính giờ</b>
 <div class="snai-tip">🗂️ Đang tính tiền phòng mà khách bảo chờ: bấm <b>Giữ đơn</b>, app trả đơn về phòng, lúc khách trả tiền thì bấm <b>Đóng phòng</b> lại.</div>
 <div class="snai-tip">💡 <b>Lỡ bấm mở nhầm phòng?</b> Chạm vào phòng đó rồi bấm <b>✕ Huỷ mở phòng</b> — phòng trở lại trống và <b>không tính tiền</b> gì cả.</div>
 <div class="snai-tip">🍺 <b>Bia, nước ngọt, đồ ăn vặt, dầu massage…</b> có hạn sử dụng thì ghi ô <b>Ngày hết hạn</b> ở tab Kho — app tự báo trước khi hết hạn. Xem mục <i>"Ngày hết hạn (HSD) — báo hàng sắp hết hạn"</i>.</div>`},
-{c:'cn',t:'Module Cân ký & giá theo bậc số lượng',k:'can ky nong san vat lieu xay dung ban si gia bac mua nhieu re hon so le',
-a:`<b class="snai-h">⚖️ Module Cân ký &amp; Giá bậc</b>
+{c:'cn',t:'Bán theo ký, giá sỉ: mua nhiều thì rẻ hơn',k:'can ky nong san vat lieu xay dung ban si gia bac mua nhieu re hon so le',
+a:`<b class="snai-h">⚖️ Bán theo ký và giá sỉ</b>
 <b>👉 Dành cho ngành nào:</b> vật liệu xây dựng, nông sản, thực phẩm cân ký, cửa hàng bán sỉ — những nơi bán theo cân và <b>mua càng nhiều càng rẻ</b>.
 <b>📌 Đặt ngành trước:</b> Vào <span class="snai-path">🛒 BÁN HÀNG</span> → bấm nút <b>🏪</b> góc trên bên phải → bấm <b>✎</b> ở cửa hàng cần đổi → chọn <b>Ngành nghề</b> → <b>Lưu</b> → chọn <b>⚖️ Vật liệu XD · Nông sản · Bán sỉ</b>.
-<b>📖 Module này cho bạn 2 thứ:</b>
+<b>📖 Chọn ngành này được 2 thứ:</b>
 <ol>
 <li><b>⚖️ CÂN KÝ — nhập được số lẻ.</b>
-<br>Bình thường app chỉ cho nhập số nguyên (1, 2, 3). Bật module này thì nhập được <b>1.5 kg</b>, <b>0.75 kg</b>, <b>12.3 kg</b>.
+<br>Bình thường app chỉ cho nhập số chẵn (1, 2, 3). Chọn ngành này thì nhập được <b>1.5 kg</b>, <b>0.75 kg</b>, <b>12.3 kg</b>.
 <br><i>👉 Rất cần cho hàng cân: gạo, cá, thịt, sắt thép, cát đá.</i></li>
 <li><b>💰 GIÁ BẬC — giá tự đổi theo số lượng.</b>
 <br>Khách mua ít thì giá lẻ, mua nhiều thì giá sỉ. <b>App tự áp giá đúng</b>, bạn không phải nhớ và không phải tính tay.</li>
@@ -19050,7 +19057,7 @@ a:`<b class="snai-h">🔍 Không thấy nút / chức năng</b>
 <li>Một số phần trong báo cáo</li>
 </ul>
 <b>👉 Cách sửa:</b> đăng xuất, đăng nhập lại bằng <b>tài khoản chủ</b>. Hoặc dùng PIN của người có vai trò Chủ.</li>
-<li><b>NGUYÊN NHÂN 2 — Do module chưa bật.</b>
+<li><b>NGUYÊN NHÂN 2 — Do chưa chọn đúng ngành.</b>
 <br>Các thứ sau <b>chỉ hiện khi cửa hàng đang mở được đặt đúng ngành</b>:
 <ul>
 <li>Tab <b>🍽️ Bàn</b> → cần bật module <b>F&amp;B</b>.</li>
@@ -19887,7 +19894,7 @@ a:`<b class="snai-h">⇄ Đổi ngành nghề</b>
 </ol>
 <div class="snai-ok">✅ <b>Đổi ngành KHÔNG mất hàng hóa, không mất đơn cũ, không mất sổ nợ.</b> Chỉ đổi cái "áo ngoài" — thêm hoặc bớt màn hình chuyên dụng.</div>
 <div class="snai-warn">⚠️ Đổi từ <b>quán ăn</b> sang ngành khác thì <b>màn Bàn tạm ẩn</b>. Bàn nào đang có khách ngồi (đang giữ món) thì <b>thanh toán hết rồi hãy đổi</b>, kẻo món đang treo trong bàn bị kẹt lại.</div>
-<div class="snai-tip">💡 Mỗi cửa hàng có <b>ngành riêng</b>. Bạn có thể để quán A là F&amp;B, quán B là tạp hóa đa năng — không bắt buộc giống nhau. Đặt ngành cho từng cửa hàng ở <b>🏪 ▾</b> → bấm vào cửa hàng → ô <b>Ngành nghề</b>.</div>
+<div class="snai-tip">💡 Mỗi cửa hàng có <b>ngành riêng</b>. Bạn có thể để quán A là quán ăn, quán B là tạp hóa đa năng — không bắt buộc giống nhau. Đặt ngành cho từng cửa hàng ở <b>🏪 ▾</b> → bấm vào cửa hàng → ô <b>Ngành nghề</b>.</div>
 <div class="snai-warn">⚠️ Chỉ <b>CHỦ shop</b> đổi được ngành, và <b>phải có mạng</b>.</div>`},
 {c:'qr',t:'Đơn QR tại bàn là gì? Dùng làm gì?',k:'don qr tai ban la gi khach tu goi mon quet ma tren ban thuc don menu do mot nguoi chay ban',
 a:`<b class="snai-h">📱 Khách tự gọi món bằng mã QR dán bàn</b>
@@ -19904,14 +19911,14 @@ a:`<b class="snai-h">📱 Khách tự gọi món bằng mã QR dán bàn</b>
 <li>Giá luôn lấy theo <b>giá trong kho</b> lúc nhận đơn, không lấy giá khách gửi lên.</li>
 <li>Món đã xóa khỏi kho thì bỏ qua và báo rõ cho nhân viên.</li>
 </ul>
-<div class="snai-warn">⚠️ <b>Điều kiện:</b> mã QR dán bàn chỉ có ở cửa hàng ngành <b>Nhà hàng · Quán ăn · Cafe (F&amp;B)</b> — vì cần có <b>sơ đồ bàn</b> — và cần <b>gói Bán online</b> (tên cũ là gói Đơn QR, có dùng thử miễn phí). Tab tên là <b>Đơn QR</b>.</div>
+<div class="snai-warn">⚠️ <b>Điều kiện:</b> mã QR dán bàn chỉ có ở cửa hàng ngành <b>Nhà hàng · Quán ăn · Cafe</b> — vì cần có <b>sơ đồ bàn</b> — và cần <b>gói Bán online</b> (tên cũ là gói Đơn QR, có dùng thử miễn phí). Tab tên là <b>Đơn QR</b>.</div>
 <div class="snai-ok">✅ Ngành khác (tạp hóa, thời trang, karaoke…) <b>không có mã dán bàn</b> nhưng vẫn <b>bán online qua link</b> được — xem nhóm <b>🌐 Bán online</b>. Quán ăn thì có cả hai: mã dán bàn + link bán online, nằm chung trong tab Đơn QR.</div>
 <div class="snai-tip">💡 Bàn nào khách lớn tuổi không quen quét mã thì nhân viên cứ ghi tay như cũ — hai cách dùng song song được, không xung đột.</div>`},
 {c:'qr',t:'Bật Đơn QR và tạo mã cho quán (lần đầu)',k:'bat don qr tao ma lan dau cai dat day thuc don len ma bat dau',
 a:`<b class="snai-h">🚀 Bật mã QR dán bàn lần đầu</b>
 <b>⛳ Làm trước 2 việc này, thiếu là không chạy:</b>
 <ol>
-<li>Cửa hàng phải thuộc ngành <b>Quán ăn · Cafe (F&amp;B)</b> — bấm nút <b>🏪 ▾</b> ở góc trên màn Bán hàng để xem.</li>
+<li>Cửa hàng phải thuộc ngành <b>Quán ăn · Cafe</b> — bấm nút <b>🏪 ▾</b> ở góc trên màn Bán hàng để xem.</li>
 <li>Đã tạo <b>bàn</b> trong tab <b>Bàn</b>, và kho đã có <b>món</b> (có tên, có giá bán).</li>
 </ol>
 <b>🪜 Bật lần đầu — làm từng bước:</b>
@@ -20369,7 +20376,7 @@ a:`<b class="snai-h">🎵 Thoát app cũng đổ chuông</b>
 <div class="snai-tip">🔔 Chưa bật thông báo: <span class="snai-path">🧰 Công cụ &amp; Sao lưu</span> → <b>🔔 Nhắc nợ tự động</b> → bấm <b>🔔 Cho phép hiện thông báo nhắc nợ</b> → điện thoại hỏi thì bấm <b>Cho phép</b>.</div>`},
 {c:'onl',t:'Thời trang: khách chọn size, màu khi đặt online',k:'thoi trang my pham size mau dat online khach chon size mau het size tam het size bien the online',
 a:`<b class="snai-h">👕 Bán online hàng có size / màu</b>
-<b>👉 Chạy thế nào:</b> món nào trong Kho đã cài <b>size / màu</b> (xem mục "Module Thời trang — size &amp; màu") thì trên link, khách phải <b>chọn đúng size, màu</b> mới đặt được. Giá theo đúng size / màu đó.
+<b>👉 Chạy thế nào:</b> món nào trong Kho đã cài <b>size / màu</b> (xem mục "Thời trang: bán hàng có size và màu") thì trên link, khách phải <b>chọn đúng size, màu</b> mới đặt được. Giá theo đúng size / màu đó.
 <b>🪜 Khi có đơn:</b>
 <ol>
 <li>Thẻ đơn ghi rõ từng món kèm <b>size · màu</b> khách chọn.</li>
@@ -20731,15 +20738,15 @@ a:`<b class="snai-h">✏️ Sửa quỹ đầu · 🗑 Hủy ca</b>
 <li><b>Đơn hàng đã bán KHÔNG bị ảnh hưởng</b> — doanh thu và kho vẫn nguyên.</li>
 <li><b>Không hoàn tác được.</b></li>
 </ul>
-<div class="snai-tip">💡 Cả hai việc đều được ghi vào <b>📋 Nhật ký thao tác</b> — ai sửa, ai hủy, lúc nào đều có dấu vết.</div>`},
-{c:'bc',t:'Nhật ký thao tác — xem ai đã xóa, sửa gì',k:'nhat ky thao tac ai xoa don ai sua cong no lich su xoa sua kiem tra nhan vien gian lan dau vet ai huy ca',
-a:`<b class="snai-h">📋 Nhật ký thao tác</b>
+<div class="snai-tip">💡 Cả hai việc đều được ghi vào <b>📋 Sổ xóa, sửa</b> — ai sửa, ai hủy, lúc nào đều có dấu vết.</div>`},
+{c:'bc',t:'Sổ xóa, sửa: xem ai đã xóa, sửa gì',k:'nhat ky thao tac ai xoa don ai sua cong no lich su xoa sua kiem tra nhan vien gian lan dau vet ai huy ca',
+a:`<b class="snai-h">📋 Sổ xóa, sửa</b>
 <b>👉 Cái này để làm gì:</b> app <b>tự ghi lại</b> những thao tác nhạy cảm — ai xóa đơn, ai sửa công nợ, ai hủy ca… Chủ mở ra là biết <b>ai làm, lúc nào, trên máy nào</b>.
 <b>🪜 Mở ở đâu:</b>
 <ol>
 <li><span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Bán</b> → <b>💰 Quỹ / Chốt ca</b>.</li>
 <li>Bấm <b>🕘 Lịch sử chốt ca</b> (đang trong ca thì nút ghi <b>🕘 Lịch sử</b>).</li>
-<li>Bấm nút <b>📋 Nhật ký thao tác (xoá / sửa)</b> ở đầu bảng.</li>
+<li>Bấm nút <b>📋 Sổ xóa, sửa</b> ở đầu bảng.</li>
 </ol>
 <b>📖 Nhật ký ghi lại những việc sau:</b>
 <ul>
@@ -20859,7 +20866,7 @@ a:`<b class="snai-h">🆕 Tính năng mới thêm gần đây</b>
 <li><b>✅ Tôi đã chuyển khoản</b> — nút báo ngay cho chủ phần mềm sau khi chuyển tiền gia hạn.</li>
 <li><b>🗑 Xóa cửa hàng an toàn</b> — app tải file lưu trữ về máy trước khi xóa.</li>
 <li><b>🧹 Tự dọn dữ liệu cũ</b> — tin nhắn, phiếu đơn online đã cũ được app tự dọn.</li>
-<li><b>📋 Nhật ký thao tác</b> — xem ai đã xóa đơn, sửa công nợ, hủy ca.</li>
+<li><b>📋 Sổ xóa, sửa</b> — xem ai đã xóa đơn, sửa công nợ, hủy ca.</li>
 <li><b>👀 Phía khách</b> — nhóm mục mới tả đúng những gì khách thấy khi đặt hàng qua link, gọi món tại bàn, xem ảnh lớn.</li>
 </ul>
 <button type="button" class="snai-sg" data-snaiq="Nút Trở về ◁ của điện thoại (nút Back)">◁ Nút Trở về của điện thoại</button>
@@ -20880,7 +20887,7 @@ a:`<b class="snai-h">🆕 Tính năng mới thêm gần đây</b>
 <button type="button" class="snai-sg" data-snaiq="Phóng to ảnh chứng từ, chữ ký ra toàn màn hình">🔍 Phóng to ảnh chứng từ, chữ ký</button>
 <button type="button" class="snai-sg" data-snaiq="Xóa một cửa hàng (chi nhánh) — đọc kỹ trước khi xóa">🗑 Xóa một cửa hàng</button>
 <button type="button" class="snai-sg" data-snaiq="Tin nhắn và đơn online cũ được giữ bao lâu? (app tự dọn)">🧹 App tự dọn những gì?</button>
-<button type="button" class="snai-sg" data-snaiq="Nhật ký thao tác — xem ai đã xóa, sửa gì">📋 Nhật ký thao tác</button>
+<button type="button" class="snai-sg" data-snaiq="Sổ xóa, sửa: xem ai đã xóa, sửa gì">📋 Sổ xóa, sửa</button>
 <button type="button" class="snai-sg" data-snaiq="Phía khách: đặt hàng qua link cửa hàng online — từng bước">👀 Phía khách đặt hàng qua link</button>`},
 {c:'cv',t:'Gõ lệnh bán hàng — các nút hiện ra sau khi gõ',k:'go lenh ban hang chot ghi no chon khach de ghi no mo gio thanh toan y ban la mon nao co van ban ho ra lenh ban',
 a:`<b class="snai-h">⌨️ Gõ lệnh bán hàng</b>
@@ -21074,7 +21081,7 @@ a:`<b class="snai-h">📦 Đọc màn Đối chiếu kho</b>
 <li><b>Thừa</b> (màu vàng) = nhập hàng chưa ghi vào app, hoặc đếm nhầm.</li>
 </ul>
 <div class="snai-warn">⚠️ Báo <i>"Ca này không có ảnh kho đầu ca"</i>: ca được mở bằng bản cũ, hoặc lúc đó máy mất mạng. Ca <b>song song</b> (mở khi đã có ca khác) cũng không có ảnh kho riêng. Từ ca sau app tự chụp lúc mở ca.</div>
-<div class="snai-tip">💡 Kết quả kiểm kho được ghi vào <b>📋 Nhật ký thao tác</b>. Thiếu hàng chưa chắc là gian lận — hỏi lại nhân viên xem có quên ghi <b>xuất hủy</b> hàng hỏng không.</div>`},
+<div class="snai-tip">💡 Kết quả kiểm kho được ghi vào <b>📋 Sổ xóa, sửa</b>. Thiếu hàng chưa chắc là gian lận — hỏi lại nhân viên xem có quên ghi <b>xuất hủy</b> hàng hỏng không.</div>`},
 {c:'sn',t:'Sửa tên, số điện thoại, địa chỉ của khách (✏️ Sửa tên)',k:'sua ten khach doi ten khach hang sua so dien thoai khach sua dia chi khach ghi sai ten ghi nham ten doi so dien thoai cap nhat thong tin khach sua ho so khach nut sua ten may chu tu choi sua ten',
 a:`<b class="snai-h">✏️ Sửa tên khách hàng</b>
 <b>👉 Dùng khi nào:</b> lúc thêm khách lỡ <b>gõ sai tên</b>, khách <b>đổi số điện thoại</b>, khách <b>chuyển nhà</b>, hoặc muốn ghi thêm dấu hiệu nhận biết vào tên (VD đổi <i>Chị Lan</i> thành <i>Chị Lan — Xóm 3</i>).
@@ -21208,7 +21215,7 @@ a:`<b class="snai-h">⏱️ Sửa nợ sau 15 phút — có ghi dấu vết</b>
 <ol>
 <li><span class="snai-path">🛒 BÁN HÀNG</span> → tab <b>Bán</b> → <b>💰 Quỹ / Chốt ca</b>.</li>
 <li>Bấm <b>🕘 Lịch sử chốt ca</b> (đang trong ca thì nút ghi <b>🕘 Lịch sử</b>).</li>
-<li>Bấm <b>📋 Nhật ký thao tác (xoá / sửa)</b> → tìm dòng <b>sửa công nợ</b>: có tên khách, <b>số tiền trước → sau</b>, người sửa, giờ sửa.</li>
+<li>Bấm <b>📋 Sổ xóa, sửa</b> → tìm dòng <b>sửa công nợ</b>: có tên khách, <b>số tiền trước → sau</b>, người sửa, giờ sửa.</li>
 </ol>
 <div class="snai-tip">💡 Giao dịch <b>rất cũ</b> (ghi từ bản trước, app không biết giờ ghi) cũng được coi là <b>đã quá 15 phút</b> — sửa số tiền là app hỏi lại.</div>
 <div class="snai-tip">💡 <b>Dặn nhân viên:</b> ghi nhầm thì <b>sửa ngay trong 15 phút</b>. Để lâu mới sửa cũng được, nhưng sẽ có tên trong nhật ký — đó là chuyện bình thường, không phải lỗi.</div>
@@ -21426,7 +21433,7 @@ a:`<b class="snai-h">🏦 Thu nợ bằng chuyển khoản trong ca</b>
 </ol>
 <div class="snai-ok">✅ <b>Biết là làm đúng khi:</b> dòng đó đổi sang <b>màu xanh dương</b>, có thêm chữ <b>(CK)</b> sau tên, và nút đổi thành <b>→ Tiền mặt</b>. Quay lại màn ca: khoản này đã chuyển xuống khung <b>"Không phải tiền mặt (không nằm trong két)"</b>, ở dòng <b>Khách trả nợ bằng CK</b> — và <b>TIỀN MẶT PHẢI CÓ</b> giảm đúng số đó.</div>
 <b>🪜 Lỡ bấm nhầm (khách đưa tiền mặt thật):</b> bấm nút <b>→ Tiền mặt</b> ở chính dòng đó → app hỏi <i>"Đưa khoản … trở lại thành TIỀN MẶT?"</i> → bấm <b>OK</b>.
-<div class="snai-tip">📋 Mỗi lần đổi qua lại giữa tiền mặt và chuyển khoản đều được ghi vào <b>📋 Nhật ký thao tác</b> — chủ xem lại được ai đã đổi.</div>
+<div class="snai-tip">📋 Mỗi lần đổi qua lại giữa tiền mặt và chuyển khoản đều được ghi vào <b>📋 Sổ xóa, sửa</b> — chủ xem lại được ai đã đổi.</div>
 <div class="snai-warn">⚠️ <b>Ca đã chốt rồi thì không còn nút này.</b> Vì vậy cuối buổi, <b>trước khi bấm Chốt ca</b>, hãy mở <b>📜 Chi tiết các khoản thu / chi</b> rà một lượt các dòng <b>Thu nợ</b>: khoản nào khách chuyển khoản thì bấm <b>→ Chuyển khoản</b>.</div>
 <div class="snai-tip">💡 Để khỏi quên: lúc ghi <b>💰 Trả</b> bên Sổ Nợ, gõ vào ô <b>Ghi chú</b> chữ <i>CK</i> (VD: <i>CK Vietcombank</i>). Cuối ca nhìn ghi chú là biết dòng nào cần bấm → Chuyển khoản.</div>`},
 {c:'bc',t:'Dòng 🪪 Máy này đang đăng nhập… ở màn Quỹ ca — đọc thế nào?',k:'may nay dang dang nhap tai khoan chu tai khoan nhan vien vai dang dung quyen mo chot ca co khong quyen chu co khong dong chan doan quy ca vi sao khong mo ca duoc vi sao khong chot ca duoc',
@@ -22800,9 +22807,9 @@ q:['Xem báo cáo doanh thu — lãi lỗ','Chọn khoảng ngày tùy ý cho b�
 qrd:{n:'🛒 BÁN HÀNG — tab Bán online / Đơn QR',tr:['onl-mo','onl-gui','onl-chon','chuong'],
 q:['Bán online là gì? Dùng làm gì?','Tạo link cửa hàng online (lần đầu)','Nhận đơn online — từ lúc chuông reo tới lúc giao hàng','Chọn hàng hiện online và bấm "Tạm hết"','Cài đặt cửa hàng online: giờ nhận đơn, giao hàng, chuyển khoản','Chuông báo đơn: thử chuông, bật tiếng, giữ màn hình sáng']},
 fnb:{n:'🛒 BÁN HÀNG — tab Bàn',tr:[],
-q:['Module F&B — sơ đồ bàn quán ăn, cà phê','Định lượng nguyên vật liệu (bán 1 ly trừ nhiều thứ)','Đơn QR tại bàn là gì? Dùng làm gì?']},
+q:['Quán ăn, cà phê: tạo bàn, giữ món theo bàn','Công thức món: bán 1 ly tự trừ nguyên liệu','Đơn QR tại bàn là gì? Dùng làm gì?']},
 rm:{n:'🛒 BÁN HÀNG — tab Phòng',tr:[],
-q:['Module Karaoke / Nhà nghỉ — phòng tính giờ','Karaoke, Spa, Nhà nghỉ: khách đặt phòng, đặt lịch online']},
+q:['Karaoke, nhà nghỉ: phòng tính tiền theo giờ','Karaoke, Spa, Nhà nghỉ: khách đặt phòng, đặt lịch online']},
 aib:{n:'🛒 BÁN HÀNG — tab Cố vấn',tr:[],
 q:['Cố vấn kinh doanh là gì? Nằm ở đâu?','Quét sâu — bấm 1 lần cho số chính xác','Bản tin hôm nay — việc nên làm ngay','Chấm điểm rủi ro nợ — nên đòi ai trước']}
 };
@@ -22930,7 +22937,7 @@ var _t4={
 'Luật bán theo ca — mỗi người một ca riêng':'quy-ca',
 'Nhiều ca mở cùng lúc — chủ xem tiền và chốt hộ ca của nhân viên':'quy-ca',
 'Sửa quỹ đầu ca · Hủy ca mở nhầm':'quy-ca',
-'Nhật ký thao tác — xem ai đã xóa, sửa gì':'quy-ca',
+'Sổ xóa, sửa: xem ai đã xóa, sửa gì':'quy-ca',
 'Báo cáo: Nhìn nhanh, Tính kỹ hơn':'bao-cao',
 'Báo cáo Sổ Nợ: còn phải thu, ghi nợ và thu tiền, nợ để bao lâu':'bao-cao',
 'Màn Đối chiếu kho: Ảnh kho · cột ĐẦU CA / HIỆN TẠI / ĐẾM · lưu kết quả':'quy-ca',
@@ -23517,7 +23524,7 @@ return KS(inp,'Đây là '+ktB('🧠 Cố vấn kinh doanh')+'. Gõ câu hỏi v
 }};
 KTG['pos:*']={n:function(L){ var t=ktq('#pos-screen .sk-tab.sk-on'); return '🛒 Bán hàng — tab '+(kttx(t)||''); },rest:true,kb:'Bán hàng cơ bản — từ A đến Z',st:function(L){
 var t=ktq('#pos-screen .sk-tab.sk-on'),v=t?t.getAttribute('data-v'):'';
-var kb={fnb:'Module F&B — sơ đồ bàn quán ăn, cà phê',rm:'Module Karaoke / Nhà nghỉ — phòng tính giờ'}[v]||'';
+var kb={fnb:'Quán ăn, cà phê: tạo bàn, giữ món theo bàn',rm:'Karaoke, nhà nghỉ: phòng tính tiền theo giờ'}[v]||'';
 var tx={fnb:'Chạm vào <b>một bàn</b> để mở / gọi món cho bàn đó. Bàn đang có khách hiện màu khác. Tính tiền xong bàn tự trống.',
 rm:'Chạm vào <b>một phòng</b> để mở phòng (bắt đầu tính giờ) hoặc thêm đồ gọi, tính tiền.'}[v]||'Chạm vào chỗ cần làm trên màn này.';
 return KS(null,'Bạn đang ở '+ktB('tab '+(kttx(t)||''))+'.',tx,'pick',{ch:kb?[{t:'📖 Đọc hướng dẫn tab này',q:kb}]:[]});
@@ -23728,7 +23735,7 @@ return KS(ktv('[data-act="transfer-do"]',r),'Bấm '+ktB('Chuyển')+'.','Chuy�
 KTG['sk:sk-hist']={n:'Bảng 🕘 Lịch sử nhập / xuất kho',rest:true,kb:'Xem thẻ kho / lịch sử nhập xuất',st:function(L){
 return KS(ktCancel(L.el),'Đây là '+ktB('lịch sử nhập / xuất kho')+'. Xem xong bấm '+ktB('Đóng')+'.','','click');
 }};
-KTG['sk:rm-sheet']={n:'Bảng 🛏️ phòng đang mở',kb:'Module Karaoke / Nhà nghỉ — phòng tính giờ',done:'Xong việc ở bảng phòng.',st:function(L){
+KTG['sk:rm-sheet']={n:'Bảng 🛏️ phòng đang mở',kb:'Karaoke, nhà nghỉ: phòng tính tiền theo giờ',done:'Xong việc ở bảng phòng.',st:function(L){
 var dg=ktv('[data-act="rm-close"]',L.el);
 if(dg) return KS(dg,'Khách về: bấm '+ktB('🧾 Đóng phòng & thanh toán')+' — app tự cộng tiền giờ và đồ gọi thêm vào giỏ.','Gọi thêm đồ thì bấm <b>🍺 Gọi thêm đồ</b>. Nút <b>✕ Huỷ</b> chỉ dùng khi mở nhầm phòng — máy nhân viên phải ghi lý do, lần huỷ được ghi lại cho chủ shop.','click');
 return KS(ktCancel(L.el),'Bấm '+ktB('Đóng')+'.','','click');
@@ -23764,13 +23771,13 @@ var x=ktCancel(L.el)||ktv('button',L.el);
 return KS(x,'Đang xem '+ktB('ảnh lớn')+'. Chụm 2 ngón để phóng to. Xem xong bấm '+ktB('✕')+' để đóng.','','click');
 }};
 var KT_TEN={'sk-labels':'Bảng 🏷️ In tem mã vạch','sk-diag':'Bảng 🔌 Kiểm tra mạng','sk-perm':'Bảng ⚙️ Quyền chi tiết','sk-nvacc':'Bảng 📱 Tài khoản máy nhân viên',
-'sk-branch-form':'Bảng thêm / sửa cửa hàng','sk-od-sign':'Bảng ✍️ Chữ ký nhận hàng','fnb-mgr':'Bảng quản lý bàn','fnb-bom':'Bảng định lượng nguyên liệu','fs-pick':'Bảng chọn size / màu','fs-hoi':'Bảng chọn size / màu',
+'sk-branch-form':'Bảng thêm / sửa cửa hàng','sk-od-sign':'Bảng ✍️ Chữ ký nhận hàng','fnb-mgr':'Bảng quản lý bàn','fnb-bom':'Bảng công thức món','fs-pick':'Bảng chọn size / màu','fs-hoi':'Bảng chọn size / màu',
 'fs-mx':'Bảng size / màu','rm-sheet':'Bảng phòng','rm-mgr':'Bảng quản lý phòng','kg-tier':'Bảng giá theo bậc số lượng','ms-box':'Bảng thông báo',
 'qrd-ocfg-m':'Bảng cài đặt cửa hàng online','qrd-ochon-m':'Bảng chọn hàng hiện online','ngm-up':'Bảng mua gói ngành','cn-up':'Bảng mua gói cửa hàng / chi nhánh',
 'pos-up':'Bảng mở gói Bán hàng','qrd-bao':'Báo có đơn mới','dmk':'Bảng 🔑 Đổi mật khẩu','gt':'Bảng 💰 Giới thiệu kiếm tiền','modal-billing':'Bảng tài khoản nhận tiền'};
 var KT_KB={'sk-labels':'In tem mã vạch cho sản phẩm','sk-diag':'Kiểm tra mạng (khi báo lỗi)','sk-perm':'Phân quyền chi tiết từng thao tác','sk-nvacc':'Tài khoản đăng nhập riêng cho máy nhân viên',
-'sk-branch-form':'Thêm và chuyển chi nhánh','fnb-mgr':'Module F&B — sơ đồ bàn quán ăn, cà phê','fnb-bom':'Định lượng nguyên vật liệu (bán 1 ly trừ nhiều thứ)','fs-pick':'Module Thời trang — size & màu','fs-hoi':'Module Thời trang — size & màu',
-'fs-mx':'Module Thời trang — size & màu','rm-sheet':'Module Karaoke / Nhà nghỉ — phòng tính giờ','rm-mgr':'Module Karaoke / Nhà nghỉ — phòng tính giờ','kg-tier':'Module Cân ký & giá theo bậc số lượng',
+'sk-branch-form':'Thêm và chuyển chi nhánh','fnb-mgr':'Quán ăn, cà phê: tạo bàn, giữ món theo bàn','fnb-bom':'Công thức món: bán 1 ly tự trừ nguyên liệu','fs-pick':'Thời trang: bán hàng có size và màu','fs-hoi':'Thời trang: bán hàng có size và màu',
+'fs-mx':'Thời trang: bán hàng có size và màu','rm-sheet':'Karaoke, nhà nghỉ: phòng tính tiền theo giờ','rm-mgr':'Karaoke, nhà nghỉ: phòng tính tiền theo giờ','kg-tier':'Bán theo ký, giá sỉ: mua nhiều thì rẻ hơn',
 'qrd-ocfg-m':'Cài đặt cửa hàng online: giờ nhận đơn, giao hàng, chuyển khoản','qrd-ochon-m':'Chọn hàng hiện online và bấm "Tạm hết"','ngm-up':'Mua gói ngành nghề — giá và cách thanh toán',
 'cn-up':'Mua gói ngành nghề — giá và cách thanh toán','pos-up':'Gia hạn tài khoản — giá bao nhiêu?','qrd-bao':'Nhận đơn online — từ lúc chuông reo tới lúc giao hàng','dmk':'Đổi mật khẩu','gt':'Giới thiệu kiếm tiền — nút 💰 trong ⚙️ Cài đặt'};
 function ktTen(L){
@@ -25694,7 +25701,7 @@ a:'<b class="snai-h">🧮 Máy tính bỏ túi — gắn sẵn trong mọi ô s�
 +'<b>📍 Máy tính nằm ở đâu:</b> nằm sẵn trong <b>mọi ô gõ số</b> của app — <b>chạm vào ô là máy tính hiện ra ngay</b> (thay cho bàn phím). Ví dụ:<ul>'
 +'<li>Sổ Nợ: ô <b>Số tiền</b> khi bấm 🛒 Mua / 💰 Trả, các ô tiền của <b>hợp đồng</b> (hạn mức, nợ cũ, số nợ, lãi), ô <b>số ngày</b> nhắc nợ.</li>'
 +'<li>Bán hàng: ô <b>Khách đưa</b> (thu tiền mặt), ô app <b>hỏi số lượng / giá / giảm giá</b> khi bán, <b>Giá vốn · Giá bán · Tồn kho · Tồn tối thiểu · Báo trước hết hạn</b> (thêm sản phẩm), ô <b>quy đổi đơn vị</b>, <b>Trả nhà cung cấp ngay</b> (nhập hàng), <b>Số lượng chuyển</b> (chuyển kho), <b>Số lượng tem</b>, các ô <b>đếm kho</b>, các ô tiền của <b>Quỹ ca</b>.</li>'
-+'<li>Ô số của các ngành: <b>định lượng</b> món (quán ăn, cafe), <b>tồn theo size / màu</b> (shop quần áo), <b>giá phòng / phút</b> (karaoke, bi-a), <b>giá sỉ</b>; ô số trong thẻ <b>🤖 AI làm giúp</b>; ô <b>Tổng tiền</b> khi chốt đơn trong tin nhắn.</li></ul>'
++'<li>Ô số của các ngành: <b>công thức món</b> (quán ăn, cafe), <b>tồn theo size / màu</b> (shop quần áo), <b>giá phòng / phút</b> (karaoke, bi-a), <b>giá sỉ</b>; ô số trong thẻ <b>🤖 AI làm giúp</b>; ô <b>Tổng tiền</b> khi chốt đơn trong tin nhắn.</li></ul>'
 +'<div class="snai-tip">🔒 Ô <b>số điện thoại, số tài khoản, CCCD, mã PIN, mã 6 số</b> thì không có máy tính — vẫn là bàn phím như cũ.</div>'
 +'<b>⌨️ Muốn gõ thẳng bằng bàn phím số:</b> đang có máy tính mà <b>chạm vào ô thêm lần nữa</b> (hoặc bấm nút <b>⌨️ Bàn phím</b> trên đầu máy tính) → máy tính tắt, <b>bàn phím số</b> của điện thoại hiện ra để gõ trực tiếp. Đang gõ bàn phím mà <b>chạm vào ô thêm lần nữa</b> thì máy tính lại hiện — <b>cứ chạm là đổi qua lại</b> máy tính ⇄ bàn phím (chạm giữ ô vẫn ra menu Dán như cũ).'
 +'<b>🪜 Ví dụ — khách lấy chịu 3 bao gạo 250.000đ và 2 thùng nước 85.000đ:</b><ol>'
@@ -26301,7 +26308,7 @@ w11Sua('Giảm giá cả đơn hàng','gõ <code>10.000</code> là giảm 10.000
 w11Sua('Hỏi giá khi thêm — bán giá linh hoạt','gõ giá có dấu chấm như <code>25.000</code> app hiểu đúng 25.000đ.');
 w11Sua('Thêm sản phẩm mới vào kho','ô Giá bán, Giá vốn, giá đơn vị quy đổi hiểu <code>25.000</code> = 25.000đ. Bản cũ hiểu là 25đ — món nào đang có giá vài chục đồng thì sửa lại.');
 w11Sua('4 tab Tất cả / Khách nợ / Mình nợ / Xong','khách bán theo kg bị ghi số lẻ ở bản cũ (hiện "Mình nợ 0đ") nay về đúng tab ✅ Xong.');
-w11Sua('Module Cân ký & giá theo bậc số lượng','bán số lẻ (0,7 kg…) thì tổng đơn và số nợ làm tròn tới đồng.');
+w11Sua('Bán theo ký, giá sỉ: mua nhiều thì rẻ hơn','bán số lẻ (0,7 kg…) thì tổng đơn và số nợ làm tròn tới đồng.');
 try{ var w11Moi=byTitle('Có gì mới trong app? (tính năng vừa thêm)'); if(w11Moi){ var a11=w11Moi.a; a11=a11.replace('<ul>\n<li>','<ul>\n<li><b>💰 Bán hàng: gõ giá 25.000 đúng · bán số lẻ tròn đồng · đơn giữ không mở trùng</b> — ô giá / giảm giá / trả nhà cung cấp hiểu dấu chấm, bán 0,7 kg không còn ghi nợ lẻ, 2 máy không mở trùng 1 đơn giữ.</li>\n<li>'); var i11=a11.indexOf('<button type="button" class="snai-sg"'); if(i11>0) a11=a11.slice(0,i11)+'<button type="button" class="snai-sg" data-snaiq="'+w11.t+'">💰 Gõ giá, số lẻ, đơn giữ</button>\n'+a11.slice(i11); w11Moi.a=a11; } }catch(_){}
 if(CTX&&CTX.sell&&CTX.sell.q.indexOf(w11.t)<0) CTX.sell.q.push(w11.t);
 var W11_LUAT=/(^| )(25 ?000 ra 25|ra 25 dong|gia ra 25|gia bi sai|go gia|dau cham|giam gia sai|nhap gia sai|ban so le|tien le|minh no 0|no 0d|khong vao tab xong|mo trung|ban trung|don giu bi trung)( |$)/;
@@ -26543,8 +26550,8 @@ var w19Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(
 w19Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 <b>🛡️ Giao ca khi chủ vắng</b>: dò tiền chuyển khoản từng đơn, nộp chủ / chi vặt quá mức chờ chủ xác nhận, nhân viên đếm mù, 🔎 Soát ca, chuông báo máy nhân viên mất tín hiệu.</div>');
 w19Them('Thanh toán chuyển khoản VietQR','<div class="snai-tip">🆕 Mã QR có sẵn nội dung <b>DH + mã đơn</b> (hiện ngay dưới số tiền). Chủ shop vào <b>💰 Quỹ / Chốt ca</b> → <b>🔎 Soát ca</b> dò tiền về theo mã này và bấm <b>✔ Tiền đã về</b>.</div>');
 w19Them('Hỏi giá khi thêm — bán giá linh hoạt','<div class="snai-warn">🔒 Chỉ tài khoản có quyền <b>Giảm giá &amp; Sửa giá bán</b> mới bật được nút này. Món bán dưới giá trong kho hiện ở <b>🔎 Soát ca</b> cho chủ xem.</div>');
-w19Them('Trả hàng / hoàn tiền cho khách','<div class="snai-warn">🔒 Nhân viên chỉ trả hàng được đơn bán <b>trong ngày</b>. Đơn của ngày trước: chủ shop trả. Mỗi lần trả hàng được ghi vào <b>📋 Nhật ký thao tác</b>. Chủ trả hàng lúc ca nhân viên đang mở thì app hỏi tiền hoàn lấy từ két ca nào.</div>');
-w19Them('Nhập nhanh / Xuất hủy hàng hỏng','<div class="snai-tip">🆕 Mỗi lần xuất hủy / kiểm kho làm <b>giảm</b> hàng được ghi tên người làm vào <b>📋 Nhật ký thao tác</b>, và hiện ở <b>📦 Đối chiếu kho</b> của ca đang mở.</div>');
+w19Them('Trả hàng / hoàn tiền cho khách','<div class="snai-warn">🔒 Nhân viên chỉ trả hàng được đơn bán <b>trong ngày</b>. Đơn của ngày trước: chủ shop trả. Mỗi lần trả hàng được ghi vào <b>📋 Sổ xóa, sửa</b>. Chủ trả hàng lúc ca nhân viên đang mở thì app hỏi tiền hoàn lấy từ két ca nào.</div>');
+w19Them('Nhập nhanh / Xuất hủy hàng hỏng','<div class="snai-tip">🆕 Mỗi lần xuất hủy / kiểm kho làm <b>giảm</b> hàng được ghi tên người làm vào <b>📋 Sổ xóa, sửa</b>, và hiện ở <b>📦 Đối chiếu kho</b> của ca đang mở.</div>');
 w19Them('Mở ca — quỹ đầu ca','<div class="snai-warn">🆕 <b>Mỗi két tiền chỉ một ca.</b> Đang có ca mở mà mở thêm ca thì app hỏi người đó có <b>két riêng</b> không; nhân viên không tự mở ca thứ hai được.</div>');
 w19Them('Ghi chi vặt / nộp tiền về chủ trong ca','<div class="snai-warn">🆕 Nhân viên ghi <b>📤 Nộp chủ</b> ⇒ luôn <b>chờ chủ xác nhận</b>. <b>Chi vặt</b> vượt mức mỗi ca (mặc định 200.000đ) cũng chờ. Chưa xác nhận thì chưa trừ vào tiền phải có. Chủ bấm <b>✔ Đã nhận tiền / Đồng ý</b> hoặc <b>✖ Chưa nhận / Không đồng ý</b> ngay trong màn ca; đổi mức chi vặt bằng nút <b>✏️ Đổi mức</b>.</div>');
 w19Them('Chốt ca — tính thừa / thiếu tiền mặt','<div class="snai-warn">🆕 <b>Đếm mù:</b> máy nhân viên không hiện "tiền mặt phải có", không hiện thừa / thiếu — nhân viên chỉ đếm thật đúng rồi nhập. Chủ shop xem chênh lệch trong 🕘 Lịch sử.</div>');
@@ -26637,9 +26644,9 @@ w23Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
 +'<li><b>🤖 AI bán hàng</b> trên máy nhân viên: nói "khách chuyển khoản rồi" thì AI vẫn <b>mở mã QR có mã đơn</b>, không ghi đơn chuyển khoản không mã nữa. Máy chủ cũng từ chối đơn chuyển khoản không có mã đơn từ máy nhân viên.</li>'
 +'<li><b>🗑️ Bỏ cả giỏ</b> (giỏ còn món mà mở bàn, gọi đồ cho phòng, đóng phòng, đổi cửa hàng) ⇒ ghi lại ở <b>🔎 Soát ca</b>.</li></ul></div>');
 w23Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Huỷ phòng trên máy nhân viên phải ghi lý do và báo chuông về máy chủ · giá phòng, giá theo cân, công thức pha chế cần quyền Sửa Kho · AI bán chuyển khoản trên máy nhân viên luôn mở mã QR có mã đơn · bỏ cả giỏ được ghi lại ở Soát ca.</div>');
-w23Them('Module Karaoke / Nhà nghỉ — phòng tính giờ','<div class="snai-warn">🆕 Nút <b>✕ Huỷ mở phòng</b> chỉ dùng khi mở nhầm. Máy nhân viên bấm Huỷ phải <b>ghi lý do</b>; lần huỷ được ghi lại cho chủ shop xem ở <b>💰 Quỹ ca → 🔎 Soát ca</b> và chuông báo về máy chủ. <b>🛏️ Quản lý phòng</b> (đổi giá giờ) cần quyền <b>Sửa Kho</b>.</div>');
-w23Them('Module Cân ký & giá theo bậc số lượng','<div class="snai-warn">🆕 Đặt / sửa <b>bậc giá</b> cần quyền <b>Sửa Kho</b> — nhân viên không có quyền thì máy chủ không cho lưu. Lưu ý: số ký nhân viên gõ khi bán thì app không biết đúng hay sai so với cân thật — chủ nên <b>kiểm kho</b> đều để thấy hàng hụt.</div>');
-w23Them('Module F&B — sơ đồ bàn quán ăn, cà phê','<div class="snai-tip">🆕 Sửa <b>công thức pha chế (định lượng)</b> cần quyền <b>Sửa Kho</b>. Giỏ đang có món mà mở bàn khác ⇒ app ghi "Bỏ cả giỏ" ở <b>🔎 Soát ca</b>.</div>');
+w23Them('Karaoke, nhà nghỉ: phòng tính tiền theo giờ','<div class="snai-warn">🆕 Nút <b>✕ Huỷ mở phòng</b> chỉ dùng khi mở nhầm. Máy nhân viên bấm Huỷ phải <b>ghi lý do</b>; lần huỷ được ghi lại cho chủ shop xem ở <b>💰 Quỹ ca → 🔎 Soát ca</b> và chuông báo về máy chủ. <b>🛏️ Quản lý phòng</b> (đổi giá giờ) cần quyền <b>Sửa Kho</b>.</div>');
+w23Them('Bán theo ký, giá sỉ: mua nhiều thì rẻ hơn','<div class="snai-warn">🆕 Đặt / sửa <b>bậc giá</b> cần quyền <b>Sửa Kho</b> — nhân viên không có quyền thì máy chủ không cho lưu. Lưu ý: số ký nhân viên gõ khi bán thì app không biết đúng hay sai so với cân thật — chủ nên <b>kiểm kho</b> đều để thấy hàng hụt.</div>');
+w23Them('Quán ăn, cà phê: tạo bàn, giữ món theo bàn','<div class="snai-tip">🆕 Sửa <b>công thức món</b> cần quyền <b>Sửa Kho</b>. Giỏ đang có món mà mở bàn khác ⇒ app ghi "Bỏ cả giỏ" ở <b>🔎 Soát ca</b>.</div>');
 w23Them('🤖 AI làm giúp — gõ hoặc nói việc, AI tự làm trong app','<div class="snai-warn">🆕 Trên <b>máy nhân viên</b>, bán chuyển khoản qua AI luôn <b>mở mã QR có mã đơn</b> để khách quét (kể cả khi nói "khách chuyển rồi"). Nhận tiền xong bấm <b>Khách đã chuyển</b> trong app.</div>');
 try{ W19_LUAT=/(^| )(giao ca|chu vang|vang mat|that thoat|mat tien|gian lan|soat ca|do tien|tien da ve|cho xac nhan|cho chu xac nhan|dem mu|ket rieng|mot ket|chuong bao|mat tin hieu|ban duoi gia|khach moi|de lai ket|tien de lai|nhan ca|dem ket|anh hoa don|chup hoa don|bo khoi gio|xoa don giu|mang ra khoi ket|da nhan du|khoa sua so|ban cu|doi ngay dien thoai|sua phieu thu no|anh phieu giao hang|phieu giao hang|huy phong|bo ca gio|ly do huy)( |$)/; }catch(_){}
 }catch(e){}
@@ -26702,7 +26709,7 @@ var w29Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(
 w29Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
 '<div class="snai-tip">🆕 <b>Vá thêm lần 10 — sổ khách:</b><ul>'
 +'<li><b>📞 Số điện thoại khách:</b> máy nhân viên <b>không đổi được</b> số của khách đã có số (máy chủ cũng chặn). Khách chưa có số thì vẫn điền được.</li>'
-+'<li>Mỗi lần nhân viên <b>sửa tên / số ĐT khách</b>: ghi vào <b>🔎 Soát ca</b>, <b>📋 Nhật ký thao tác</b> và <b>chuông báo</b> về máy chủ.</li></ul>'
++'<li>Mỗi lần nhân viên <b>sửa tên / số ĐT khách</b>: ghi vào <b>🔎 Soát ca</b>, <b>📋 Sổ xóa, sửa</b> và <b>chuông báo</b> về máy chủ.</li></ul>'
 +'Vì sao: đổi số khách cũ thành số người quen thì lúc chủ gọi hỏi lại khoản ghi nợ, người quen nghe máy nói "đúng rồi".</div>');
 w29Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên không đổi được số điện thoại khách đã có số; mọi lần sửa tên / số khách được ghi lại và báo chuông cho chủ.</div>');
 w29Them('Sửa tên, số điện thoại, địa chỉ của khách (✏️ Sửa tên)','<div class="snai-warn">🆕 Máy <b>nhân viên</b> không đổi được số điện thoại của khách đã có số — nhờ chủ shop đổi trên máy chủ. Lần sửa tên / số được ghi lại cho chủ xem.</div>');
@@ -26725,7 +26732,7 @@ var w31Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(
 w31Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
 '<div class="snai-tip">🆕 <b>Vá thêm lần 12 — nhân viên sửa dòng nợ:</b><ul>'
 +'<li>Máy nhân viên chỉ sửa được <b>số tiền / loại (Mua, Trả)</b> của dòng nợ ghi <b>trong ca mình đang mở</b>. Dòng cũ hơn nhờ chủ shop sửa. Chỉ sửa ghi chú thì vẫn được.</li>'
-+'<li>Mỗi lần nhân viên sửa dòng nợ: ghi vào <b>🔎 Soát ca</b>, <b>📋 Nhật ký thao tác</b> và <b>chuông báo</b> về máy chủ.</li>'
++'<li>Mỗi lần nhân viên sửa dòng nợ: ghi vào <b>🔎 Soát ca</b>, <b>📋 Sổ xóa, sửa</b> và <b>chuông báo</b> về máy chủ.</li>'
 +'<li>Tài khoản máy nhân viên <b>tạo mới</b> tự bật sẵn <b>Khoá sửa sổ</b>. Tài khoản cũ: vào 💰 Quỹ ca bấm <b>🔒 Bật cho tất cả</b>.</li></ul>'
 +'Vì sao: khách trả tiền mặt, nhân viên sửa dòng "Mua" cũ cho nợ tụt xuống thay vì ghi "Trả" ⇒ không có khoản thu nợ vào quỹ ca, tiền bỏ túi mà chốt ca vẫn khớp.</div>');
 w31Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên chỉ sửa được dòng nợ ghi trong ca mình đang mở; mọi lần sửa được ghi lại và báo chuông cho chủ. Tài khoản máy nhân viên tạo mới tự bật Khoá sửa sổ.</div>');
@@ -26738,7 +26745,7 @@ var w32Them=function(t,html){ try{ var x=byTitle(t); if(x) x.a=x.a+html; }catch(
 w32Them('🛡️ Giao ca khi chủ vắng — app giữ tiền thế nào',
 '<div class="snai-tip">🆕 <b>Vá thêm lần 13 — đơn khách tự đặt:</b><ul>'
 +'<li>Máy nhân viên bấm <b>Bỏ đơn</b> (đơn QR tại bàn) hoặc <b>Không nhận</b> / <b>Chặn số này</b> (đơn online): app ghi lại món gì, bao nhiêu tiền, bàn nào / khách nào.</li>'
-+'<li>Đơn bị bỏ hiện ở <b>🔎 Soát ca</b>, <b>📋 Nhật ký thao tác</b> và có <b>chuông báo</b> về máy chủ. Đơn online có nút 📞 gọi hỏi khách.</li></ul>'
++'<li>Đơn bị bỏ hiện ở <b>🔎 Soát ca</b>, <b>📋 Sổ xóa, sửa</b> và có <b>chuông báo</b> về máy chủ. Đơn online có nút 📞 gọi hỏi khách.</li></ul>'
 +'Vì sao: nhân viên bỏ đơn của khách cho mất dấu, rồi vẫn làm món / giao hàng, thu tiền mặt bỏ túi — quán ăn uống khó đếm nguyên liệu nên khó lộ.</div>');
 w32Them('Có gì mới trong app? (tính năng vừa thêm)','<div class="snai-tip">🆕 Máy nhân viên bỏ đơn QR tại bàn hoặc không nhận đơn online thì app ghi lại cho chủ xem (Soát ca, Nhật ký) và báo chuông.</div>');
 w32Them('Nhận đơn online — từ lúc chuông reo tới lúc giao hàng','<div class="snai-warn">🆕 Trên máy <b>nhân viên</b>: mỗi lần bấm <b>Không nhận</b> hoặc <b>Chặn số này</b>, app ghi lại đơn đó và báo chuông cho chủ shop.</div>');
@@ -26892,7 +26899,7 @@ a:'<b class="snai-h">🎙️ Nút Nói (nút tròn vàng ở giữa)</b><ol><li>
 +'<div class="snai-tip">💡 Đây là <b>AI làm giúp</b> quen thuộc, nay đưa ra nút lớn. Ồn quá hoặc không muốn nói thì gõ chữ vào ô cũng được.</div>',go:'ALG_MO'});
 kmP({c:'bd',t:'Trang chủ không hiện tiền bán hôm nay — vì sao?',
 k:'trang chu khong hien tien ban khong thay doanh thu khong thay so tien hom nay sao khong hien doanh thu nhan vien thay tien ban khong giau tien ban',
-a:'<b class="snai-h">💰 Vì sao Trang chủ không hiện tiền bán?</b><ul><li><b>Shop có nhân viên + mã PIN:</b> app cố ý không để tiền bán ngoài Trang chủ, tránh người đứng quầy nhìn thấy. Chủ xem ở <b>Mục khác → Báo cáo</b>, bấm mã PIN là vào.</li><li><b>Máy nhân viên:</b> không bao giờ hiện tiền bán.</li><li><b>Vừa mở app, chưa vào Bán hàng:</b> quán ăn, thời trang, karaoke… bấm <b>Bán hàng</b> 1 lần rồi quay lại Trang chủ là có số.</li><li><b>Hơn 300 đơn trong ngày:</b> xem ở Báo cáo cho đủ.</li></ul>'});
+a:'<b class="snai-h">💰 Vì sao Trang chủ không hiện tiền bán?</b><ul><li><b>Shop có nhân viên + mã PIN:</b> app cố ý không để tiền bán ngoài Trang chủ, tránh người đứng quầy nhìn thấy. Chủ xem ở <b>Mục khác → Báo cáo</b>, bấm mã PIN là vào.</li><li><b>Máy nhân viên:</b> không bao giờ hiện tiền bán.</li><li><b>Máy mới, chưa vào Bán hàng lần nào:</b> bấm <b>Bán hàng</b> 1 lần rồi quay lại Trang chủ là có số. Từ lần sau mở app là thấy liền.</li><li><b>Hơn 300 đơn trong ngày:</b> xem ở Báo cáo cho đủ.</li></ul>'});
 var kmSua=function(t,h){ var x=byTitle(t); if(x) x.a='<div class="snai-tip">🆕 '+h+'</div>'+x.a; };
 kmSua('Có gì mới trong app? (tính năng vừa thêm)','<b>Kiểu mới:</b> mở app thấy <b>Trang chủ</b>, thanh <b>5 nút dưới cùng</b>, nút <b>Nói</b> ở giữa và <b>Mục khác</b> ở góc phải trên.<br><button type="button" class="snai-sg" data-snaiq="Kiểu mới: Trang chủ và thanh nút dưới">🏠 Xem cách dùng kiểu mới</button>');
 kmSua('App này gồm những gì?','<b>Kiểu mới:</b> dưới cùng có 5 nút Trang chủ · Bán hàng · Nói · Sổ nợ · Kho; phần còn lại ở <b>Mục khác</b>.');
@@ -27350,7 +27357,7 @@ a:'<b class="snai-h">🏷️ Lúc bán cho khách có giá riêng</b><ol>'
 +'<div class="snai-tip">🔎 Chủ tiệm coi lại: <b>Soát ca</b> kê riêng từng đơn tính giá riêng, bớt bao nhiêu, ai bán. Đơn tiền mặt thì để ý có đúng khách đó mua không.</div>'});
 sua('Giảm giá cả đơn hàng',function(a){ return a+'<div class="snai-tip">🏷️ Mối quen lúc nào cũng lấy giá rẻ hơn thì đặt <b>Giá riêng khách quen</b> trong Mục khác, khỏi giảm tay từng đơn.</div>'; });
 sua('Hỏi giá khi thêm — bán giá linh hoạt',function(a){ return a+'<div class="snai-tip">🏷️ Vừa sửa giá rẻ hơn cho khách quen: trong giỏ có nút <b>Nhớ giá này</b>, lần sau app tự tính.</div>'; });
-sua('Module Cân ký & giá theo bậc số lượng',function(a){ return a+'<div class="snai-tip">🏷️ Giá theo số lượng là cho mọi khách. Muốn rẻ hơn cho một mối quen thì đặt thêm <b>Giá riêng khách quen</b>, app lấy giá rẻ hơn trong hai giá.</div>'; });
+sua('Bán theo ký, giá sỉ: mua nhiều thì rẻ hơn',function(a){ return a+'<div class="snai-tip">🏷️ Giá theo số lượng là cho mọi khách. Muốn rẻ hơn cho một mối quen thì đặt thêm <b>Giá riêng khách quen</b>, app lấy giá rẻ hơn trong hai giá.</div>'; });
 sua('Ghi nợ cho khách khi bán hàng',function(a){ return a+'<div class="snai-tip">🏷️ Khách có giá riêng thì lúc chạm tên khách app tính lại tiền theo giá đó, hỏi bạn rồi mới ghi nợ.</div>'; });
 sua('Bán hàng cơ bản — từ A đến Z',function(a){ return a+'<div class="snai-tip">🏷️ Khách quen có giá riêng: chọn tên khách trong giỏ trước khi tính tiền là giá tự đổi.</div>'; });
 sua('Khuyến mãi: mua mấy tặng mấy, giảm giá theo giờ',function(a){ return a+'<div class="snai-tip">🏷️ Khuyến mãi là cho mọi khách. Muốn rẻ riêng cho một người thì dùng <b>Giá riêng khách quen</b>.</div>'; });
@@ -28027,7 +28034,7 @@ a:'<b class="snai-h">🧾 Mỗi ngày làm một lần</b><ol>'
 +'<li>Nhập các đơn đó bên nhà cung cấp hóa đơn.</li>'
 +'<li>Quay lại app bấm <b>✔ Xuất xong hết</b>. Làm từng đơn thì bấm <b>✔ Đã xuất</b>, ghi số hóa đơn nếu cần gửi khách.</li></ol>'
 +'<ul><li><b>Đơn bị trả hàng trước khi xuất:</b> app tự bớt, trả hết thì không tính nữa.</li>'
-+'<li><b>Khách trả hàng sau khi xuất:</b> app nhắc làm hóa đơn điều chỉnh. Làm xong bấm <b>Đã điều chỉnh</b>.</li>'
++'<li><b>Khách trả hàng sau khi xuất:</b> app nhắc trên đơn đó. Nhắn nhà cung cấp (SePay, Viettel, MISA…) nhờ làm hóa đơn điều chỉnh, xong bấm <b>Đã điều chỉnh</b>.</li>'
 +'<li><b>Quên hôm trước:</b> Trang chủ sẽ nhắc.</li></ul>'
 +'<div class="snai-tip">🎤 Nói cũng được: <i>đơn nào chưa xuất hóa đơn</i>.</div>'});
 sua('Mục khác: tìm chức năng ở đâu?',function(a){ return a.replace('Sổ thuế · ','Sổ thuế · Hóa đơn thuế · '); });
@@ -28035,7 +28042,7 @@ sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'
 sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">🧾 <b>Hóa đơn thuế:</b> <i>đơn nào chưa xuất hóa đơn</i>, <i>khách lấy hóa đơn đỏ</i> (lúc đang có món trong giỏ).</div>'; });
 sua('Sổ thuế: cả năm bán bao nhiêu, in sổ cho thuế',function(a){ return a+'<div class="snai-tip">🧾 Bán qua 1 tỷ một năm thì phải xuất hóa đơn điện tử mỗi lần bán. Coi bài <b>Hóa đơn thuế</b>.</div>'; });
 sua('Gửi link hóa đơn & xin chữ ký nhận hàng',function(a){ return a+'<div class="snai-tip">🧾 Khách cần hóa đơn cho thuế thì bấm <b>Khách lấy hóa đơn thuế</b> trong giỏ hàng.</div>'; });
-sua('Trả hàng / hoàn tiền cho khách',function(a){ return a+'<div class="snai-tip">🧾 Đơn đã xuất hóa đơn thuế mà khách trả hàng thì nhớ làm hóa đơn điều chỉnh. Mục Hóa đơn thuế có nhắc.</div>'; });
+sua('Trả hàng / hoàn tiền cho khách',function(a){ return a+'<div class="snai-tip">🧾 Đơn đã xuất hóa đơn thuế mà khách trả hàng thì nhắn nhà cung cấp hóa đơn nhờ làm hóa đơn điều chỉnh. Mục Hóa đơn thuế có nhắc.</div>'; });
 })();
 TOURS['hoa-don-thue']={n:'Coi đơn chưa xuất hóa đơn thuế',e:'Coi đơn nào chưa xuất hóa đơn thuế, tải ra Excel',g:'pos',st:[
 {s:['#snbh-topbar .km-mk','#pos-screen .sk-top .km-mk'],t:'Bấm nút <b>Mục khác</b> ở góc phải trên cùng.',skip:function(){ return openM('#ht-m.on')||(!inPOS()&&!!window.KM&&window.KM.xem()==='muc'); }},
@@ -28051,7 +28058,7 @@ if((x=ktv('[data-ht="luuso"]',e))) return KS(x,'Bên nhà cung cấp đã xuất
 if((x=ktv('[data-ht="bat"]',e))) return KS(x,'Chọn '+ktB('kiểu của tiệm')+'.','Chưa biết thì bấm <b>Coi năm nay tiệm bán bao nhiêu</b>.','click',{any:'#ht-m [data-ht="bat"],#ht-m [data-ht="sothue"]'});
 if((x=ktv('[data-ht="excel"]',e))) return KS(x,'Bấm '+ktB('📥 Tải ra Excel')+' để nhập bên nhà cung cấp hóa đơn.','Xuất xong thì bấm <b>✔ Xuất xong hết</b>.','click',{any:'#ht-m [data-ht="excel"],#ht-m [data-ht="canam"],#ht-m [data-ht="so"]'});
 if((x=ktv('[data-ht="toingay"]',e))) return KS(x,'Bấm vào đây coi '+ktB('đơn mấy hôm trước')+' chưa xuất.','','click');
-if((x=ktv('[data-ht="dc"]',e))) return KS(x,'Làm hóa đơn điều chỉnh bên nhà cung cấp xong thì bấm '+ktB('Đã điều chỉnh')+'.','','click');
+if((x=ktv('[data-ht="dc"]',e))) return KS(x,'Nhắn nhà cung cấp làm hóa đơn điều chỉnh, xong thì bấm '+ktB('Đã điều chỉnh')+'.','','click');
 x=ktv('[data-ht="lui"]',e); return x?KS(x,'Ngày này xong rồi. Bấm '+ktB('‹')+' để coi ngày trước.','','click'):null;
 }};
 }catch(e){ try{ console.warn('[HT1] trợ lý',e); }catch(x){} }
@@ -28213,7 +28220,7 @@ sua('Tài khoản đăng nhập riêng cho máy nhân viên',function(a){ return
 ['Quên mật khẩu phải làm sao?','Không đăng nhập được'].forEach(function(t){ sua(t,function(a){ return a+'<div class="snai-tip">👁️ Bấm <b>Hiện mật khẩu</b> dưới ô mật khẩu để coi mình gõ đúng chưa. App cũng ghi rõ là sai email, mất mạng, hay gõ sai nhiều lần phải đợi.</div><div class="snai-tip">Máy của nhân viên thì coi bài <b>Quên mật khẩu tài khoản nhân viên</b>.</div>'; }); });
 sua('Trả hàng / hoàn tiền cho khách',function(a){ return a+'<div class="snai-tip">🔁 Khách trả món này để <b>lấy món khác</b>: chọn món trả rồi bấm <b>Khách đổi lấy món khác</b>, app tự tính bù thêm hay thối lại.</div>'; });
 sua('Chốt ca — tính thừa / thiếu tiền mặt',function(a){ return a+'<div class="snai-tip">💵 Nhiều loại tiền, đếm dễ lộn? Bấm <b>Đếm từng tờ</b> dưới ô nhập tiền, gõ số tờ, app cộng giùm.</div>'; });
-sua('Module Cân ký & giá theo bậc số lượng',function(a){ return a+'<div class="snai-tip">⚖️ Cân của bạn có in tem? Coi bài <b>Quét tem của cân điện tử</b>, quét tem là ra đúng số ký.</div>'; });
+sua('Bán theo ký, giá sỉ: mua nhiều thì rẻ hơn',function(a){ return a+'<div class="snai-tip">⚖️ Cân của bạn có in tem? Coi bài <b>Quét tem của cân điện tử</b>, quét tem là ra đúng số ký.</div>'; });
 ['Quét mã vạch để bán','Không quét được mã vạch','Kiểm kho bằng quét mã'].forEach(function(t){ sua(t,function(a){ return a+'<div class="snai-tip">⚖️ Tem của <b>cân điện tử</b> cũng quét được. Coi bài <b>Quét tem của cân điện tử</b>.</div>'; }); });
 sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Đổi hàng</b>: khách trả món này lấy món khác, app tự tính bù thêm hay thối lại.</div><div class="snai-tip">🆕 <b>Đếm từng tờ</b>: chốt ca chỉ cần gõ số tờ mỗi loại tiền.</div><div class="snai-tip">🆕 <b>Tem cân điện tử</b>: quét tem là ra đúng món, đúng số ký.</div><div class="snai-tip">🆕 <b>Hiện mật khẩu</b> lúc đăng nhập, app ghi rõ vì sao chưa vào được.</div>'; });
 sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">🔁 <b>Đổi hàng:</b> nói <i>khách đổi hàng</i>, app mở danh sách đơn cho bạn chọn đơn cũ. <b>Đếm tiền:</b> nói <i>đếm tiền trong két</i>, app mở Quỹ ca.</div>'; });
@@ -28280,16 +28287,18 @@ if(CONG){
 them({c:'pos',t:'Xuất hóa đơn thuế thẳng từ app (nối SePay)',
 k:'xuat hoa don thang tu app noi sepay noi nha cung cap hoa don client id client secret tu xuat hoa don sau moi don gui hoa don len thue dang ky sepay einvoice bao nhieu tien chu ky so',
 a:'<b class="snai-h">🧾 Khỏi nhập lại từng đơn</b>Tiệm có gói hóa đơn của SePay thì bấm trong app là hóa đơn gửi thẳng lên thuế.<ol>'
-+'<li>Đăng ký bên SePay: mua <b>gói hóa đơn</b>, mua <b>chữ ký số</b>, chờ thuế duyệt. Cần mã số thuế của tiệm.</li>'
++'<li>Đăng ký bên SePay: mua <b>gói hóa đơn</b>, mua <b>chữ ký số</b>. Cần mã số thuế của tiệm.</li>'
++'<li>Chủ tiệm mở app <b>eTax Mobile</b> của thuế, bấm <b>Hóa đơn điện tử</b>, <b>Tờ khai chờ xác thực</b>, rồi <b>quét mặt</b>. Chưa quét mặt thì thuế chưa duyệt, chưa xuất được.</li>'
 +'<li>Trong app vào <b>Mục khác → Hóa đơn thuế</b>, bấm <b>Nối SePay để xuất thẳng từ app</b>.</li>'
-+'<li>Bên SePay bấm nút <b>ba gạch</b>, tìm chữ <b>SEPAY EINVOICE</b>, bấm <b>API xuất hóa đơn điện tử</b>. Chép dòng <b>Tên đăng nhập</b> và dòng <b>Mật khẩu</b> ở trang đó (bấm hình con mắt mới hiện), dán vào hai ô trong app, bấm <b>Kiểm tra rồi lưu</b>.</li>'
++'<li>Bên SePay bấm nút <b>ba gạch</b>, tìm chữ <b>SEPAY EINVOICE</b>, bấm <b>API xuất hóa đơn điện tử</b>. Chọn <b>Live</b> (chỗ thật), rồi chép dòng <b>Tên đăng nhập</b> và dòng <b>Mật khẩu</b> (bấm hình con mắt mới hiện), dán vào hai ô trong app, bấm <b>Kiểm tra rồi lưu</b>.</li>'
 +'<li>Quay lại, bấm <b>Xuất hóa đơn</b> ở từng đơn, hoặc nút vàng để xuất hết trong ngày.</li></ol>'
 +'<ul><li><b>Tự xuất sau mỗi đơn:</b> bật trong màn Nối với SePay. Máy chủ tiệm phải đang mở app.</li>'
 +'<li><b>Chữ vàng "đang xử lý":</b> chờ chút rồi bấm Coi kết quả. Đừng qua SePay xuất thêm tờ nữa.</li>'
 +'<li><b>Chữ đỏ:</b> đọc lý do, sửa người mua rồi bấm Xuất lại.</li></ul>'
-+'<div class="snai-warn">Hóa đơn gửi lên thuế rồi không xóa được. Khách trả hàng sau đó thì vào SePay làm hóa đơn điều chỉnh.</div>'
++'<div class="snai-warn">Hóa đơn gửi lên thuế rồi không xóa được. Khách trả hàng sau đó thì nhắn <b>SePay</b> nhờ làm <b>hóa đơn điều chỉnh</b>, xong thì vào app bấm <b>Đã điều chỉnh</b>.</div>'
++'<div class="snai-tip">Khách không cho tên thì cứ để trống, app tự ghi <b>Bán cho người tiêu dùng</b> đúng như thuế đòi.</div>'
 +'<div class="snai-warn">Hai dòng đó như chìa khóa két, đừng gửi cho ai, kể cả người xưng là hỗ trợ.</div>'
-+'<div class="snai-tip">Muốn thử trước: bên SePay chọn mục <b>Sandbox</b> rồi chép hai dòng ở đó. App hiện nút <b>Xuất thử hai tờ</b>, hai tờ này không gửi lên thuế.</div>'});
++'<div class="snai-tip">Muốn thử trước: bên SePay chọn mục <b>Sandbox</b> rồi chép hai dòng ở đó. App hiện nút <b>Xuất thử hai tờ</b>, hai tờ này không gửi lên thuế. Thử xong bấm <b>Bỏ nối</b> rồi dán hai dòng ở mục <b>Live</b>.</div>'});
 sua('Hóa đơn thuế: tiệm nào phải xuất, cần chuẩn bị gì',function(a){ return a.replace(/<div class="snai-warn">⚠️ App <b>chưa tự gửi hóa đơn lên thuế<\/b>[^]*?<\/div>/,'<div class="snai-tip">Dùng gói của <b>SePay</b> thì xuất thẳng từ app được, coi bài <b>Xuất hóa đơn thuế thẳng từ app</b>. Nhà cung cấp khác thì tải Excel rồi nhập bên đó.</div>'); });
 sua('Coi đơn nào chưa xuất hóa đơn thuế, tải ra Excel',function(a){ return a+'<div class="snai-tip">Đã nối SePay thì khỏi tải Excel, bấm <b>Xuất hóa đơn</b> là xong.</div>'; });
 }
@@ -28508,7 +28517,7 @@ a:'<b class="snai-h">✂️ Một bàn mà trả riêng</b><ol>'
 +'<li>Món chưa trả <b>vẫn nằm ở bàn</b>. Bấm vào bàn để tính tiếp cho người sau.</li></ol>'
 +'<div class="snai-tip">➗ <b>Chia đều tiền:</b> chọn mấy người, app cho biết mỗi người trả bao nhiêu. Gom đủ rồi tính tiền cả bàn một lần.</div>'
 +'<div class="snai-tip">Tách nhầm thì bấm <b>Thôi tách</b> trên thanh màu xanh, giỏ về đủ món của bàn.</div>'});
-sua('Module F&B — sơ đồ bàn quán ăn, cà phê',function(a){ return a+'<div class="snai-tip">🔀 Bấm vào bàn đang có khách, trên thanh màu cam có nút <b>Đổi, gộp, tách</b>: đổi chỗ ngồi, gộp hai bàn, khách trả riêng, chia đều tiền.</div>'; });
+sua('Quán ăn, cà phê: tạo bàn, giữ món theo bàn',function(a){ return a+'<div class="snai-tip">🔀 Bấm vào bàn đang có khách, trên thanh màu cam có nút <b>Đổi, gộp, tách</b>: đổi chỗ ngồi, gộp hai bàn, khách trả riêng, chia đều tiền.</div>'; });
 sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Quán ăn, cà phê:</b> đổi bàn, gộp bàn, khách một bàn trả riêng, chia đều tiền. Bấm vào bàn rồi bấm <b>🔀 Đổi, gộp, tách</b>.</div>'; });
 sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">🍽️ <b>Quán ăn:</b> <i>mở bàn 5</i>, <i>đổi bàn 3 sang bàn 5</i>, <i>gộp bàn 2 vào bàn 4</i>, <i>tách bàn 5</i>.</div>'; });
 })();
@@ -28555,7 +28564,7 @@ a:'<b class="snai-h">👨‍🍳 Để một điện thoại trong bếp</b><ol>
 +'<div class="snai-tip">🍲 Bấm <b>Theo món</b> để gom món giống nhau của nhiều bàn, nấu một lượt.</div>'
 +'<div class="snai-tip">🖨️ <b>In phiếu bếp:</b> trong màn Bếp bấm <b>⚙️</b>, bật <b>Máy này tự in phiếu bếp</b>. Phiếu chữ to, không có tiền. Muốn in một bàn thì bấm <b>In phiếu</b> ở bàn đó.</div>'
 +'<div class="snai-tip">Bàn chờ từ 10 phút viền vàng, từ 20 phút viền đỏ. Không dùng nữa thì vào <b>⚙️</b>, bấm <b>Tắt báo bếp</b>.</div>'});
-sua('Module F&B — sơ đồ bàn quán ăn, cà phê',function(a){ return a+'<div class="snai-tip">👨‍🍳 Quán có bếp riêng thì bật <b>Bếp</b> ở tab Bàn: gọi món xong bấm <b>🔔 Báo bếp</b>, điện thoại trong bếp hiện món ngay.</div>'; });
+sua('Quán ăn, cà phê: tạo bàn, giữ món theo bàn',function(a){ return a+'<div class="snai-tip">👨‍🍳 Quán có bếp riêng thì bật <b>Bếp</b> ở tab Bàn: gọi món xong bấm <b>🔔 Báo bếp</b>, điện thoại trong bếp hiện món ngay.</div>'; });
 sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Quán ăn, cà phê:</b> báo món xuống bếp. Tab <b>Bàn</b>, bấm <b>👨‍🍳 Bếp</b> để bật.</div>'; });
 sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">👨‍🍳 <b>Bếp:</b> <i>báo bếp bàn 5</i>, <i>mở màn bếp</i>.</div>'; });
 })();
@@ -28663,7 +28672,7 @@ a:'<b class="snai-h">🍽️ Đơn nào của bàn nào, app nhớ giùm</b>'
 +'<div class="snai-tip">🎙️ Nói cũng được: <i>xem đơn bàn 3</i>, <i>bàn nào bán nhiều nhất</i>.</div>'
 +'<div class="snai-tip">🧾 Hóa đơn in ra cũng có tên bàn. Một bàn trả riêng nhiều lần vẫn tính là <b>một lượt khách</b>.</div>'
 +'<div class="snai-warn">⚠️ Đơn bán trước ngày 28/12/2026 chưa có tên bàn, nên lúc đầu nằm ở dòng <b>Bán mang về, không ngồi bàn</b>.</div>'});
-sua('Module F&B — sơ đồ bàn quán ăn, cà phê',function(a){ return a+'<div class="snai-tip">📊 Tính tiền bàn nào thì đơn ghi tên bàn đó. Vào <b>Báo cáo</b> coi khung <b>Từng bàn bán được</b>.</div>'; });
+sua('Quán ăn, cà phê: tạo bàn, giữ món theo bàn',function(a){ return a+'<div class="snai-tip">📊 Tính tiền bàn nào thì đơn ghi tên bàn đó. Vào <b>Báo cáo</b> coi khung <b>Từng bàn bán được</b>.</div>'; });
 sua('Xem lại đơn hàng đã bán',function(a){ return a+'<div class="snai-tip">🍽️ Quán ăn, cà phê: gõ tên bàn vào ô tìm (ví dụ <code>bàn 5</code>) là ra đơn của bàn đó.</div>'; });
 sua('🤖 AI làm giúp: câu ra lệnh cho POS & Kho',function(a){ return a+'<div class="snai-tip">🍽️ <b>Từng bàn:</b> <i>xem đơn bàn 3</i>, <i>bàn nào bán nhiều nhất</i>, <i>bàn 5 hôm nay được bao nhiêu</i>.</div>'; });
 sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Quán ăn, cà phê:</b> đơn hàng, hóa đơn có tên bàn. <b>Báo cáo</b> có khung <b>Từng bàn bán được</b>, khách ngồi khoảng bao lâu.</div>'; });
@@ -28679,12 +28688,14 @@ var e={c:'bd',t:'Xem thử app trước, khỏi đăng ký',k:'xem thu app khong
 a:'<b class="snai-h">👀 Xem thử app, khỏi đăng ký</b>Mở ra một <b>tiệm mẫu</b> có sẵn khách nợ, hàng hóa và tiền bán. Bạn bấm bán hàng, ghi nợ, thu nợ, coi báo cáo y như app thật.<ol>'
 +'<li>Ở màn đăng ký, bấm nút vàng <b>👀 Xem thử app trước, khỏi đăng ký</b>.</li>'
 +'<li>Chờ vài giây, tiệm mẫu hiện ra. Bấm thoải mái, không sợ hư gì.</li>'
++'<li>Trên cùng có hai nút: <b>🏪 Tạp hóa</b> và <b>🍜 Quán ăn, cà phê</b>. Bán gì thì bấm loại đó để coi cho đúng.</li>'
 +'<li>Ưng rồi thì bấm nút <b>Đăng ký</b> ở góc trên bên phải để mở tiệm của mình.</li></ol>'
 +'<div class="snai-warn">Tiệm mẫu <b>không lưu lại gì</b>. Tắt đi mở lại là về như lúc đầu, nên đừng ghi nợ thật vào đó. Link gửi khách trong tiệm mẫu cũng chưa mở được.</div>'
 +(L?'<div class="snai-tip">📤 Muốn cho người quen coi thử thì gửi họ link này: <b style="word-break:break-all">'+esc(L)+'</b></div>':'')};
 KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a));
 sua('Đăng ký tài khoản mới — dùng thử miễn phí',function(a){ return a+'<div class="snai-tip">👀 <b>Chưa muốn đăng ký?</b> Máy chưa dùng app lần nào sẽ có nút <b>Xem thử app trước, khỏi đăng ký</b> ngay dưới nút đăng ký. Bấm vào là coi được tiệm mẫu.</div>'; });
-sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Xem thử khỏi đăng ký:</b> người mới bấm một nút là vào coi tiệm mẫu. Bạn gửi link xem thử cho người quen cũng được.</div>'; });
+sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Xem thử khỏi đăng ký:</b> người mới bấm một nút là vào coi tiệm mẫu. Bạn gửi link xem thử cho người quen cũng được. Tiệm mẫu có hai loại: tạp hóa và quán ăn.</div><div class="snai-tip">🆕 <b>Quán ăn, cà phê:</b> màn Bán chỉ hiện món bán, nguyên liệu nằm trong <b>Kho</b> (gõ tìm vẫn ra). Mở app là Trang chủ hiện tiền bán hôm nay liền.</div>'; });
+sua('Công thức món: bán 1 ly tự trừ nguyên liệu',function(a){ return a+'<div class="snai-tip">🥬 Nguyên liệu <b>không ghi giá bán</b> mà đã nằm trong công thức thì không hiện ở màn Bán cho gọn, muốn coi thì vào <b>Kho</b>. Nguyên liệu nào bán lẻ luôn thì ghi giá bán là hiện lại.</div>'; });
 })(); }catch(e){ try{ console.warn('[XT1] trợ lý',e); }catch(x){} }
 try{
 (function(){
@@ -28702,7 +28713,7 @@ var s=' '+String(q==null?'':q).normalize('NFC').replace(/(^|\s)(bà|ông|cô|ch�
 DOI.forEach(function(d){ s=s.replace(d[0],d[1]); }); var ds=[],mk={}; nrm(s).split(' ').forEach(function(w){ if(w&&!BO[w]&&!mk[w]){ mk[w]=1; ds.push(w); } }); return ds;
 }
 var H={
-'Xem thử app trước, khỏi đăng ký':'xem thử app mà không đăng ký|dùng thử không cần tài khoản|cho người quen xem thử app sao|link xem thử ở đâu|tiệm mẫu là gì|coi thử app trước khi đăng ký|vào thử không cần email|gửi bạn bè coi thử app|tiệm mẫu có lưu lại không|sao tiệm mẫu mất hết những gì đã ghi|chưa muốn tạo tài khoản mà muốn coi thử',
+'Xem thử app trước, khỏi đăng ký':'xem thử quán ăn|tiệm mẫu quán ăn cà phê|coi thử phần bàn và bếp|quán ăn mẫu|xem thử app mà không đăng ký|dùng thử không cần tài khoản|cho người quen xem thử app sao|link xem thử ở đâu|tiệm mẫu là gì|coi thử app trước khi đăng ký|vào thử không cần email|gửi bạn bè coi thử app|tiệm mẫu có lưu lại không|sao tiệm mẫu mất hết những gì đã ghi|chưa muốn tạo tài khoản mà muốn coi thử',
 'Bán trên 1 tỷ: tính thuế phải nộp từng quý':'bán trên 1 tỷ thì đóng thuế sao|bán trên 1 tỷ đóng thuế bao nhiêu|quý này phải nộp bao nhiêu tiền thuế|cách tính thuế từng quý|khai thuế quý ở đâu|hạn nộp thuế quý là ngày mấy|thuế giá trị gia tăng tính sao|qua 1 tỷ thì phải nộp bao nhiêu|thuế gtgt bán tạp hóa mấy phần trăm|bán 2 tỷ một năm nộp thuế bao nhiêu|thuế quán cà phê mấy phần trăm',
 'Quán ăn: báo món xuống bếp':'báo bếp|bấm báo bếp ở đâu|làm sao cho bếp biết món|gọi món xong báo bếp sao|gửi món xuống bếp|dặn bếp ít cay|khách bớt món báo bếp|khách bỏ hết món thì bàn làm sao|lỡ chạm vào bàn trống|mang về báo bếp',
 'Quán ăn: màn bếp và phiếu in cho bếp':'điện thoại để trong bếp xem món|màn hình bếp|in phiếu bếp|bếp làm xong bấm đâu|máy in dưới bếp|đầu bếp xem món nào|tắt báo bếp',
@@ -28847,7 +28858,7 @@ var H={
 'Giá nhập tăng: app nhắc đổi giá bán':'giá nhập tăng thì sao|hàng lên giá đổi giá bán sao|nhập mắc hơn lần trước|đại lý tăng giá|giá vốn tăng có báo không|app nhắc đổi giá bán|nhập giá mới bán bao nhiêu cho có lời|bán dưới giá nhập có báo không|bảng giá nhập tăng là gì',
 'Báo giá cho khách, khách chịu thì thành đơn':'làm báo giá cho khách|gửi báo giá qua zalo|khách hỏi giá nhiều món|in tờ báo giá|soạn báo giá|báo giá cho công trình|khách chịu giá thì làm sao|xem lại báo giá đã làm|báo giá giữ được mấy ngày|khách đồng ý báo giá|sửa báo giá|gửi bảng giá cho khách|coi lại tờ báo giá cũ|tờ báo giá đã làm nằm đâu',
 'Tổng kết cuối ngày gửi qua Zalo':'gửi doanh thu qua zalo|tổng kết cuối ngày|gửi báo cáo cho chủ|gửi báo cáo cho vợ|cuối ngày gửi số cho chồng|gửi tổng kết tháng|gửi báo cáo mà không cho thấy lời|chủ ở xa muốn coi bán được bao nhiêu mỗi ngày|gửi báo cáo ngày qua zalo',
-'Xuất hóa đơn thuế thẳng từ app (nối SePay)':'nối sepay|xuất hóa đơn thẳng từ app|tự xuất hóa đơn sau mỗi đơn|client id lấy ở đâu|tên đăng nhập mật khẩu sepay lấy ở đâu|nối app với sepay làm sao|bán xong app tự xuất hóa đơn thuế được không|muốn xuất thử hóa đơn trước khi xuất thật|app gửi hóa đơn lên thuế được không|khỏi nhập lại từng hóa đơn|sepay báo lỗi hóa đơn',
+'Xuất hóa đơn thuế thẳng từ app (nối SePay)':'khách không cho tên thì xuất hóa đơn ghi gì|live với sandbox khác nhau chỗ nào|quét mặt etax mobile để làm gì|khách trả hàng sau khi xuất hóa đơn thuế thì sao|nối sepay|xuất hóa đơn thẳng từ app|tự xuất hóa đơn sau mỗi đơn|client id lấy ở đâu|tên đăng nhập mật khẩu sepay lấy ở đâu|nối app với sepay làm sao|bán xong app tự xuất hóa đơn thuế được không|muốn xuất thử hóa đơn trước khi xuất thật|app gửi hóa đơn lên thuế được không|khỏi nhập lại từng hóa đơn|sepay báo lỗi hóa đơn',
 'Đổi hàng: khách trả món này, lấy món khác':'khách đổi hàng|khách muốn đổi hàng|khách đổi áo khác|khách đổi size|đổi món khác cho khách|khách trả áo này lấy áo kia|đổi hàng bù thêm tiền|khách đổi hàng thối lại bao nhiêu|đổi hàng rẻ hơn thì sao|khách đem đồ lại đổi|đổi cái khác mắc hơn',
 'Đếm tiền theo từng tờ lúc chốt ca':'đếm tiền từng tờ|đếm tiền trong két|đếm mấy tờ 500|gõ số tờ tiền|cộng tiền lẻ trong két|đếm tiền hay bị lộn|đếm tiền theo mệnh giá|có bao nhiêu tờ 200',
 'Quét tem của cân điện tử (cân in tem)':'cân điện tử in tem|quét tem cân|tem cân thịt|cân in tem dán lên gói|quét tem ra số ký|cài mã cho cân điện tử|cài mã trên cân cho món|cài mã trên cân|mã số trên cân gõ vào đâu|quét tem cân ra sai số ký|tem cân trái cây|cân siêu thị|nối cân điện tử|tem cân ghi số tiền',
@@ -28869,14 +28880,15 @@ var H={
 'Gọi hỗ trợ khi bí':'xin số hỗ trợ|gọi hỗ trợ|số hỗ trợ|gọi ai giúp|số điện thoại hỗ trợ|gọi hỗ trợ|liên hệ chủ app|cần người chỉ',
 'Một tài khoản dùng được mấy máy':'hai người bán một lúc|hai người cùng bán|dùng hai điện thoại một lúc được không|dùng 2 máy|vợ chồng dùng chung|mấy máy dùng chung',
 'Cài app vào màn hình chính':'cài app ra màn hình|cài app|tải app về máy|bỏ app ra ngoài màn hình',
-'Module Karaoke / Nhà nghỉ':'tính tiền giờ karaoke|tính tiền phòng|mở phòng tính giờ|thêm phòng|chuyển phòng|tính tiền bida',
-'Module F&B':'quán nhậu nhiều bàn|quán có nhiều bàn|sơ đồ bàn|khách ngồi bàn 5 đổi sang bàn 7|đổi bàn khách|khách đổi sang bàn khác|hai bàn gộp|gộp hai bàn|đổi bàn cho khách|thêm bàn|gộp bàn|chuyển bàn|tính tiền bàn|bàn đang có khách|xóa bàn|quán ăn|quán cà phê',
+'Karaoke, nhà nghỉ':'phòng tính giờ|tính tiền giờ karaoke|tính tiền phòng|mở phòng tính giờ|thêm phòng|chuyển phòng|tính tiền bida',
+'Quán ăn, cà phê: tạo bàn':'module fnb|quán nhậu nhiều bàn|quán có nhiều bàn|sơ đồ bàn|khách ngồi bàn 5 đổi sang bàn 7|đổi bàn khách|khách đổi sang bàn khác|hai bàn gộp|gộp hai bàn|đổi bàn cho khách|thêm bàn|gộp bàn|chuyển bàn|tính tiền bàn|bàn đang có khách|xóa bàn|quán ăn|quán cà phê',
 'Đơn QR tại bàn là gì':'khách tự gọi món bằng điện thoại|khách ngồi bàn tự gọi|khách gọi món bằng điện thoại|khách tự gọi món|quét mã gọi món',
 'In mã QR dán lên từng bàn':'in mã qr dán bàn|dán mã lên bàn',
 'Cập nhật thực đơn lên mã QR':'bán cà phê có ly lớn ly nhỏ|món có 2 cỡ ly|hết trà đào cấm khách gọi|hết món cấm khách gọi|tạm hết món trên mã|hết món thì sao cho khách khỏi gọi|đổi món trên thực đơn|tạm hết món|sửa thực đơn|khách chọn ly lớn',
-'Module Thời trang':'bán quần áo có size|size màu|shop quần áo|bán giày',
-'Module Cân ký':'lấy sỉ 10 thùng rẻ hơn|giá sỉ|mua nhiều rẻ hơn|bán cá thịt theo ký|bán trái cây cân ký|cân ký lẻ|bán ký lẻ|bán theo ký|cân ký|mua nhiều giá rẻ hơn|bán sỉ giá khác|giá sỉ|bán lẻ gram',
-'Định lượng nguyên vật liệu':'trừ nguyên liệu pha chế|một ly trừ bao nhiêu sữa|công thức món|nguyên liệu',
+'Thời trang: bán hàng':'module thời trang|bán quần áo có size|size màu|shop quần áo|bán giày',
+'Bán theo ký, giá sỉ':'module cân ký|giá theo bậc số lượng|lấy sỉ 10 thùng rẻ hơn|giá sỉ|mua nhiều rẻ hơn|bán cá thịt theo ký|bán trái cây cân ký|cân ký lẻ|bán ký lẻ|bán theo ký|cân ký|mua nhiều giá rẻ hơn|bán sỉ giá khác|giá sỉ|bán lẻ gram',
+'Sổ xóa, sửa':'nhật ký thao tác ở đâu|nhật ký thao tác|coi ai đã xóa đơn|nhân viên xóa đơn coi ở đâu',
+'Công thức món':'định lượng nguyên vật liệu|định lượng|trừ nguyên liệu pha chế|một ly trừ bao nhiêu sữa|công thức món|nguyên liệu',
 'Thêm và chuyển chi nhánh':'mở cửa hàng thứ hai|mở thêm cửa hàng|đổi sang cửa hàng kia|có hai cửa hàng|thêm cửa hàng|chuyển cửa hàng',
 'Bán online là gì':'cho khách đặt hàng ở nhà|khách ở nhà đặt hàng|bán hàng trên mạng|bán online|bán qua mạng',
 'Nhận đơn online':'khách đặt hàng online làm sao nhận|khách đặt hàng online thì xử lý|khách đặt hàng qua link|có đơn online|nhận đơn trên mạng',
@@ -30279,7 +30291,7 @@ var KM = { 12: 2 };
 var HOTLINE = '0977823979';
 var MODS = [
 {k:'fnb', lic:'sono_fnb', pf:'priceFnb', ic:'🍽️', n:'Nhà hàng · Quán ăn · Cafe',
-d:'Thêm màn "Bàn": sơ đồ bàn, giữ đơn theo từng bàn, định lượng nguyên vật liệu (bán 1 ly cà phê tự trừ cà phê + sữa + đá).'},
+d:'Thêm màn "Bàn": sơ đồ bàn, giữ đơn theo từng bàn, báo món xuống bếp, bán 1 ly cà phê tự trừ cà phê, sữa, đá trong kho.'},
 {k:'fs',  lic:'sono_fs',  pf:'priceFs',  ic:'👕', n:'Thời trang · Mỹ phẩm',
 d:'Đếm hàng riêng từng size, từng màu, chọn size/màu ngay lúc bán.'},
 {k:'rm',  lic:'sono_rm',  pf:'priceRm',  ic:'🛏️', n:'Karaoke · Spa · Nhà nghỉ',
@@ -54992,7 +55004,7 @@ function veGioiThieu(){ var c=T.cd(); return '<h3>🧾 Hóa đơn thuế</h3><di
 +'<label class="l">Tiệm mình cần kiểu nào?</label><button type="button" class="nut'+(c.b&&c.k==='moi'?' dam':'')+'" data-ht="bat" data-v="moi">Đơn nào cũng phải xuất<small>Tiệm bán trên 1 tỷ một năm</small></button><button type="button" class="nut'+(c.b&&c.k==='xin'?' dam':'')+'" data-ht="bat" data-v="xin">Chỉ khi khách cần hóa đơn<small>Tiệm từ 1 tỷ trở xuống</small></button>'
 +(c.b?'<button type="button" class="nut xoa" data-ht="tat">Tắt phần hóa đơn thuế</button><button type="button" class="nut" data-ht="ds">Quay lại</button>':''); }
 function the(o,R){ var h=o.hdt||{}, d=dongDon(o,R), n=nguoi(h), x=xong(o); return '<div class="the"><div class="d"><b>'+gioChu(gio(o))+' '+esc(ma(o))+'</b><span>'+tien(x?o.total:d.con)+'</span></div><small>'+esc(d.a.filter(function(i){ return i.dv||i.tien>0; }).slice(0,3).map(function(i){ return C.n(i.q)+' '+i.dv+' '+i.ten; }).join(', '))+(d.a.length>3?'…':'')+'</small>'
-+(n?'<small class="co">'+esc(n)+'</small>':h.x?'<small class="do">Khách cần hóa đơn, chưa ghi tên</small>':'')+(x&&d.tra>0&&!h.dc1?'<small class="do">Khách đã trả hàng '+tien(d.tra)+'. Nhớ làm hóa đơn điều chỉnh bên nhà cung cấp</small>':'')
++(n?'<small class="co">'+esc(n)+'</small>':h.x?'<small class="do">Khách cần hóa đơn, chưa ghi tên</small>':'')+(x&&d.tra>0&&!h.dc1?'<small class="do">Khách đã trả hàng '+tien(d.tra)+'. Nhớ nhắn nhà cung cấp nhờ làm hóa đơn điều chỉnh</small>':'')
 +(h.so?'<small>Số hóa đơn '+esc(h.so)+(h.tc?', mã tra cứu '+esc(h.tc):'')+'</small>':'')+(T.h2?T.h2.dong(o):'')
 +'<div class="n">'+(T.h2&&T.h2.nut(o,n,d)?T.h2.nut(o,n,d):x?'<button type="button" data-ht="so" data-id="'+esc(o.id)+'">'+(h.so?'Sửa số':'Ghi số hóa đơn')+'</button>'+(h.so?'<button type="button" class="chinh" data-ht="gui" data-id="'+esc(o.id)+'">Gửi khách</button>':'')+(d.tra>0&&!h.dc1?'<button type="button" data-ht="dc" data-id="'+esc(o.id)+'">Đã điều chỉnh</button>':'<button type="button" data-ht="chua" data-id="'+esc(o.id)+'">Chưa xuất</button>'):'<button type="button" class="chinh" data-ht="so" data-id="'+esc(o.id)+'">✔ Đã xuất</button><button type="button" data-ht="kh" data-id="'+esc(o.id)+'">'+(n?'Sửa người mua':'Ghi người mua')+'</button>')+'</div></div>'; }
 function veDs(){ var c=T.cd(), R=phieu(), A=cacDon().filter(function(o){ return can(o,R); }), ch=A.filter(function(o){ return !xong(o); }), x=A.filter(xong), v=viec(), nay=dau(Date.now()), dc=x.filter(function(o){ return !(o.hdt||{}).dc1&&dongDon(o,R).tra>0; });
@@ -55024,7 +55036,7 @@ function chuGui(o){ var h=o.hdt||{}, t=''; try{ t=T.ten(); }catch(e){} return (t
 async function gui(s){ if(navigator.share){ try{ await navigator.share({text:s}); return; }catch(x){ if(x&&x.name==='AbortError') return; } } try{ await navigator.clipboard.writeText(s); C.toast('📋 Đã chép. Mở Zalo rồi dán gửi'); }catch(x){ C.toast('Máy không cho chép. Bạn chụp màn hình gửi giúp'); } }
 var TT={cash:'Tiền mặt',qr:'Chuyển khoản',debt:'Ghi nợ'};
 function bang(){ var R=phieu(), L=cacDon().filter(function(o){ return !xong(o)&&can(o,R); }).reverse(), ct=[['STT hóa đơn','Mã đơn','Ngày bán','Giờ','Tên người mua','Mã số thuế','Địa chỉ','Email hoặc điện thoại','Hình thức trả tiền','Tên hàng','Đơn vị','Số lượng','Đơn giá','Thành tiền']], g=[['STT hóa đơn','Mã đơn','Ngày bán','Giờ','Tên người mua','Mã số thuế','Tổng tiền']], T0=0;
-L.forEach(function(o,i){ var h=o.hdt||{}, d=new Date(gio(o)), ng=hai(d.getDate())+'/'+hai(d.getMonth()+1)+'/'+d.getFullYear(), x=dongDon(o,R), ten=h.ten||(h.ms?'':'Khách lẻ'); x.a.forEach(function(z){ ct.push([i+1,ma(o),ng,gioChu(d),ten,h.ms||'',h.dc||'',h.lh||'',o.tm>0&&o.method==='qr'?'Tiền mặt và chuyển khoản':TT[o.method]||'',z.ten,z.dv,z.q,z.gia,z.tien]); }); g.push([i+1,ma(o),ng,gioChu(d),ten,h.ms||'',x.con]); T0+=x.con; });
+L.forEach(function(o,i){ var h=o.hdt||{}, d=new Date(gio(o)), ng=hai(d.getDate())+'/'+hai(d.getMonth()+1)+'/'+d.getFullYear(), x=dongDon(o,R), ten=h.ten||(h.ms?'':'Bán cho người tiêu dùng'); x.a.forEach(function(z){ ct.push([i+1,ma(o),ng,gioChu(d),ten,h.ms||'',h.dc||'',h.lh||'',o.tm>0&&o.method==='qr'?'Tiền mặt và chuyển khoản':TT[o.method]||'',z.ten,z.dv,z.q,z.gia,z.tien]); }); g.push([i+1,ma(o),ng,gioChu(d),ten,h.ms||'',x.con]); T0+=x.con; });
 g.push(['','','','','','Tổng cộng',T0]); return {n:L.length,ct:ct,g:g,tong:T0}; }
 function excel(){ var X=window.XLSX, b=bang(), d=new Date(S.ngay), wb, ws; if(!b.n) return; if(!X||!X.utils){ C.toast('Chưa tải được phần xuất Excel. Bật mạng rồi mở lại app.'); return; }
 try{ wb=X.utils.book_new(); [[b.ct,'Từng món',[8,10,12,8,28,16,34,22,16,30,10,10,13,14],['M','N']],[b.g,'Từng đơn',[8,10,12,8,28,16,16],['G']]].forEach(function(z){ ws=X.utils.aoa_to_sheet(z[0]); ws['!cols']=z[2].map(function(w){ return {wch:w}; }); for(var a in ws) if(z[3].indexOf(a.replace(/\d+/,''))>=0&&ws[a].t==='n') ws[a].z='#,##0'; X.utils.book_append_sheet(wb,ws,z[1]); });
@@ -56368,7 +56380,7 @@ d.a.forEach(function(z){ if(z.tien<0){ giam+=-z.tien; return; } var chan=Math.ab
 if(giam>tong) giam=tong;
 var con=giam; a.forEach(function(z){ z.giam=tong?Math.min(z.tien,Math.floor(giam*z.tien/tong)):0; con-=z.giam; }); for(i=0;i<a.length&&con>0;i++){ x=Math.min(con,a[i].tien-a[i].giam); a[i].giam+=x; con-=x; }
 return {con:d.con,a:a.map(function(z,k){ var r={line_number:k+1,line_type:z.tien>0?1:2,item_code:maHang(z.id),item_name:z.ten,unit:z.dv,quantity:z.q,unit_price:z.gia}; if(z.giam) r.discount_amount=z.giam; return r; })}; }
-function nguoiMua(h){ var b={type:h.ms?'company':'personal',name:gon(h.ten,200)||(h.ms?'':'Khách lẻ')}, lh=gon(h.lh,100), dt; if(h.ms){ b.tax_code=String(h.ms); if(h.ten) b.legal_name=b.name; else b.name='Người mua'; } if(h.dc) b.address=gon(h.dc,250); if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lh)) b.email=lh; else{ dt=lh.replace(/[^\d]/g,''); if(dt.length>=9&&dt.length<=12) b.phone=dt; } return b; }
+function nguoiMua(h){ var b={type:h.ms?'company':'personal',name:gon(h.ten,200)||(h.ms?'':'Bán cho người tiêu dùng')}, lh=gon(h.lh,100), dt; if(h.ms){ b.tax_code=String(h.ms); if(h.ten) b.legal_name=b.name; else b.name='Người mua'; } if(h.dc) b.address=gon(h.dc,250); if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lh)) b.email=lh; else{ dt=lh.replace(/[^\d]/g,''); if(dt.length>=9&&dt.length<=12) b.phone=dt; } return b; }
 function taoHd(c,o,rf){ var d=dongHd(o); return {template_code:c.mau,invoice_series:c.ky,provider_account_id:c.tk,reference_code:rf,payment_method:o.method==='cash'?'TM':o.method==='qr'&&!(so(o.tm)>0)?'CK':'TM/CK',buyer:nguoiMua(o.hdt||{}),items:d.a,total_amount:d.con,notes:'Đơn '+H.ma(o)}; }
 function maGui(o){ var l=so((o.hdt||{}).l); return String(o.id).replace(/[^\w-]/g,'-').slice(0,60)+(l?'-L'+(l+1):''); }
 function linkOk(u){ return typeof u==='string'&&/^https:\/\/[^\s"'<>]{4,500}$/.test(u)?u:''; }
@@ -56429,7 +56441,7 @@ if(c){ h+='<div class="tom"><b class="to">'+(c.thu?'🧪 Đang ở chỗ thử':
 +(c.thu?'<button type="button" class="nut dam" data-h2="thu"'+(N.ban?' disabled':'')+'>'+(N.ban?'Đang xuất thử, chờ chút…':'🧾 Xuất thử hai tờ<small>Một tờ khách lẻ, một tờ công ty</small>')+'</button>':'<button type="button" class="h2-cong'+(c.tu?' on':'')+'" data-h2="tu"><span>Tự xuất sau mỗi đơn<small>Bán xong chừng 2 phút là app tự xuất, máy này phải đang mở app</small></span><i></i></button>')
 +(N.bao?'<div class="ng'+(N.do?' do':'')+'">'+esc(N.bao)+'</div>':'')+(N.pdf&&N.pdf.length?'<div class="the"><div class="n">'+N.pdf.map(function(p){ return '<a href="'+esc(p[1])+'" target="_blank" rel="noopener noreferrer">Coi tờ '+esc(p[0])+'</a>'; }).join('')+'</div></div>':'')
 +'<button type="button" class="nut xoa" data-h2="bo">Bỏ nối</button>'; }
-else h+='<ol class="h2-b"><li>Đăng ký gói hóa đơn và chữ ký số bên SePay, chờ thuế duyệt.</li><li>Trong SePay, bấm nút <b>ba gạch</b>, tìm chữ <b>SEPAY EINVOICE</b>, bấm <b>API xuất hóa đơn điện tử</b>.</li><li>Chép dòng <b>Tên đăng nhập</b> và dòng <b>Mật khẩu</b> ở trang đó, dán vào hai ô dưới đây. Mật khẩu phải bấm hình con mắt mới hiện.</li></ol>'
+else h+='<ol class="h2-b"><li>Đăng ký gói hóa đơn và chữ ký số bên SePay.</li><li>Chủ tiệm mở app <b>eTax Mobile</b>, bấm <b>Hóa đơn điện tử</b>, <b>Tờ khai chờ xác thực</b> rồi quét mặt, thuế mới duyệt.</li><li>Trong SePay, bấm nút <b>ba gạch</b>, tìm chữ <b>SEPAY EINVOICE</b>, bấm <b>API xuất hóa đơn điện tử</b>.</li><li>Ở trang đó chọn <b>Live</b> (chỗ thật), đừng chọn Sandbox (chỗ thử). Chép dòng <b>Tên đăng nhập</b> và dòng <b>Mật khẩu</b>, dán vào hai ô dưới đây. Mật khẩu phải bấm hình con mắt mới hiện.</li></ol>'
 +'<label class="l" for="h2-id">Tên đăng nhập trong trang đó</label><input class="o" id="h2-id" data-h2o="id" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="Dán dòng Tên đăng nhập" value="'+esc(N.id)+'"><label class="l" for="h2-s">Mật khẩu trong trang đó</label><input class="o" id="h2-s" data-h2o="s" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="Dán dòng Mật khẩu" value="'+esc(N.s)+'">'
 +(N.bao?'<div class="ng do">'+esc(N.bao)+'</div>':'')+'<button type="button" class="nut dam" data-h2="kiem"'+(N.ban?' disabled':'')+'>'+(N.ban?'Đang kiểm tra…':'Kiểm tra rồi lưu')+'</button><div class="ng">Đây không phải mật khẩu bạn dùng để vào SePay.<br>🔒 Hai dòng này như chìa khóa két, chỉ nằm trong máy này. Đừng gửi cho ai.</div>';
 b.innerHTML=h+'<button type="button" class="nut" data-ht="ds">Quay lại</button>'; }
