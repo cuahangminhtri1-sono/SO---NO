@@ -66,6 +66,15 @@ function duong(b) {
     case 'mau': if (maOk(b.id)) return ['GET', '/v1/provider-accounts/' + b.id]; break;
     case 'xem': if (maOk(b.id)) return ['GET', '/v1/invoices/create/check/' + b.id]; break;
     case 'chitiet': if (maOk(b.id)) return ['GET', '/v1/invoices/' + b.id]; break;
+    case 'conlai': return ['GET', '/v1/usage'];
+    case 'xemdc': if (maOk(b.id)) return ['GET', '/v1/invoices/adjust/check/' + b.id]; break;
+    case 'dieuchinh': {
+      const h = b.hd;
+      if (h && typeof h === 'object' && maOk(h.reference_code) && maOk(h.original_invoice_reference_code) && maOk(h.provider_account_id) && h.adjustment_type === 'decrease' && Array.isArray(h.items) && h.items.length) {
+        return ['POST', '/v1/invoices/adjust', JSON.stringify(Object.assign({}, h, { issued_date: gioVN(), is_draft: false }))];
+      }
+      break;
+    }
     case 'xuat': {
       const h = b.hd;
       if (h && typeof h === 'object' && maOk(h.reference_code) && maOk(h.provider_account_id) && Array.isArray(h.items) && h.items.length) {
@@ -100,7 +109,7 @@ export default {
     const o = req.headers.get('origin') || '', duoc = NGUON.includes(o);
     const dau = { 'access-control-allow-origin': duoc ? o : NGUON[0], 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'POST,OPTIONS', 'access-control-max-age': '86400', vary: 'origin', 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: dau });
-    if (req.method === 'GET') return new Response(JSON.stringify({ ok: 1, ten: 'Cổng nối hóa đơn đang chạy' }), { headers: dau });
+    if (req.method === 'GET') return new Response(JSON.stringify({ ok: 1, ten: 'Cổng nối hóa đơn đang chạy', ban: 2 }), { headers: dau });
     if (req.method !== 'POST' || !duoc) return new Response(JSON.stringify({ loi: 'KHONG_DUOC', chu: 'Không nhận' }), { status: 403, headers: dau });
     try {
       return new Response(JSON.stringify(await lam(req)), { headers: dau });
