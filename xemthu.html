@@ -24,7 +24,7 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidd
 <div id="thanh"><div><b>Đang xem thử tiệm mẫu</b>Bấm thoải mái, không lưu lại gì</div><a id="dk" href="./">Đăng ký</a></div>
 <div id="chon"><a id="mau-tap" href="?mau=tap">🏪 Tạp hóa</a><a id="mau-quan" href="?mau=quan">🍜 Quán ăn, cà phê</a></div>
 <iframe id="khung" title="Tiệm mẫu" allow="camera; microphone; clipboard-write; web-share"></iframe>
-<div id="cho"><i></i><div>Đang mở tiệm mẫu…</div></div>
+<div id="cho"><i></i><div><span id="cho-c">Đang mở tiệm mẫu…</span><br><span id="cho-m"></span></div></div>
 <div id="bao" role="status"></div>
 <script>
 (function(){
@@ -46,7 +46,8 @@ if(!TRONG){
   window.__tu=tu;
   $(QUAN?'mau-quan':'mau-tap').className='on';$('thanh').style.display=$('chon').style.display='flex';k.style.display='block';
   k.src='xemthu.html?trong=1'+(QUAN?'&mau=quan':'');
-  setTimeout(function(){if(!xong)$('cho').lastElementChild.innerHTML='Đang mở tiệm mẫu…<br>Mạng hơi chậm, chờ chút nha.';},9000);
+  window.__pt=function(p){var c=$('cho-c');if(!xong&&c)c.textContent='Đang mở tiệm mẫu… '+Math.max(1,Math.min(99,Math.round(p)))+'%';};
+  setTimeout(function(){var c=$('cho-m');if(!xong&&c)c.textContent='Mạng hơi chậm, chờ chút nha.';},9000);
   return;
 }
 /* ═══ BÊN TRONG KHUNG ═══ */
@@ -270,10 +271,17 @@ function doi(h){
   h=h.replace(/<script([^>]*)type="module"([^>]*)>([\s\S]*?)<\/script>/g,function(m,a,b,c){
     c=c.replace(/^import\s+\*\s+as\s+(\w+)\s+from\s*["'][^"']+["'];?/gm,'const $1=window.__FB;').replace(/^import\s*\{([\s\S]*?)\}\s*from\s*["'][^"']+["'];?/gm,function(m,x){return 'const {'+x.replace(/\bas\b/g,':')+'}=window.__FB;';});
     return '<script'+a+'type="module"'+b+'>'+c+'<\/script>';});
+  h=h.replace(/<link rel="modulepreload"[^>]*>\n?/g,'');
   h=h.replace(/\bimport\((?=[\w'"`])/g,'__imp(').replace(/<script src="https:\/\/cdnjs/g,'<script async src="https://cdnjs');
   if(/from\s*["']https:\/\/www\.gstatic\.com\/firebasejs/.test(h))return '';   /* còn sót một chỗ nối máy chủ thật ⇒ không mở */
   return h.replace(/<head>/,function(){return '<head><script>__xtSau()<\/script><style>#qrd-khoa{display:none!important}</style>';});}
-function tai(u,c){return taiThat(u,{cache:c,credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){if(t.length<1e6||t.indexOf('id="auth-screen"')<0)throw 0;return t;});}
+/* đếm phần đã tải để người chờ biết còn bao lâu; máy không đếm được thì lấy một lượt như trước */
+var NANG=5e6;
+function dem(r){
+  if(!r.body||!r.body.getReader||!window.TextDecoder)return r.text();
+  var d=r.body.getReader(),g=new TextDecoder(),s=[],n=0;
+  return d.read().then(function buoc(k){if(k.done){s.push(g.decode());return s.join('');}n+=k.value.length;s.push(g.decode(k.value,{stream:true}));try{CHA.__pt(n/NANG*100);}catch(e){}return d.read().then(buoc);});}
+function tai(u,c){return taiThat(u,{cache:c,credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return dem(r);}).then(function(t){if(t.length<1e6||t.indexOf('id="auth-screen"')<0)throw 0;return t;});}
 var tu='';try{tu=CHA.__tu||'';}catch(e){}
 (tu?tai(tu,'force-cache')['catch'](function(){return tai('./index.html','default');}):tai('./index.html','default'))['catch'](function(){return tai('./','default');}).then(function(h){
   h=doi(h);if(!h)throw 0;document.open();document.write(h);document.close();

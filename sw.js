@@ -5,7 +5,8 @@
    sửa gì cho từng app — chép nguyên là được.
    ------------------------------------------------------------
    Đổi VER mỗi khi sửa file này (ở TẤT CẢ các bản).
-   Lần này: v6 -> v7.
+   Lần này: v7 -> v8 (chỉ app Sổ Nợ + Bán Hàng): lúc cài chỉ lấy trang MỘT lần, dùng lại bản
+   trình duyệt vừa tải (trước đây tải lại nguyên trang hai lần nữa ngay lần mở đầu).
 
    ĐÂY LÀ LẦN CUỐI PHẢI ĐỔI VER VÌ LÝ DO "ĐẨY BẢN HTML MỚI".
    Từ nay chỉ cần đưa file .html mới lên là máy khách tự cập nhật,
@@ -27,17 +28,17 @@
 
    Chỉ đổi VER khi bạn thật sự SỬA NỘI DUNG FILE sw.js NÀY.
    ============================================================ */
-const VER   = 'v7';
+const VER   = 'v8';
 const SCOPE = self.registration.scope;               // mỗi app 1 cache riêng
 const CACHE = 'app-' + VER + '-' + SCOPE;
 
 /* Nạp sẵn ngay khi cài -> chỉ cần MỞ APP 1 LẦN khi có mạng là chạy offline được.
    Dùng allSettled: app nào không có file nào thì bỏ qua, không làm hỏng lượt cài. */
 const PRECACHE = [
-  './', './index.html', './indexSNBH.html',
   'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js',
   'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js',
   'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js',
+  'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js'
 ];
@@ -59,13 +60,24 @@ const LIB = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'esm
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await Promise.allSettled(PRECACHE.map(async u => {
+    /* trang: 'no-cache' = hỏi máy chủ kèm ETag, không đổi thì dùng lại bản vừa tải (304). Cất cho cả hai cách gọi. */
+    const trang = (async () => {
+      /* người vào từ Facebook có đuôi ?fbclid=… ⇒ hỏi đúng địa chỉ trang đang mở thì mới dùng lại được bản vừa tải */
+      let dc = './';
       try {
-        const req = new Request(u, { cache: 'reload' });
-        const res = await fetch(req);
-        if (res && (res.ok || res.type === 'opaque')) await c.put(u, res);
-      } catch (err) { /* thiếu file này thì thôi */ }
-    }));
+        const goc = new URL('./', SCOPE).pathname;
+        const w = (await self.clients.matchAll({ includeUncontrolled: true, type: 'window' }))
+          .find(k => { const p = new URL(k.url).pathname; return p === goc || p === goc + 'index.html'; });
+        if (w) dc = w.url.split('#')[0];
+      } catch (err) { dc = './'; }
+      const res = await fetch(new Request(dc, { cache: 'no-cache', credentials: 'same-origin' }));
+      if (res && res.ok) { await c.put('./index.html', res.clone()); await c.put('./', res); }
+    })();
+    /* thư viện: địa chỉ có số phiên bản, không bao giờ đổi ruột ⇒ máy có rồi thì lấy trong máy */
+    await Promise.allSettled([trang].concat(PRECACHE.map(async u => {
+      const res = await fetch(new Request(u));
+      if (res && (res.ok || res.type === 'opaque')) await c.put(u, res);
+    })));
   })());
 });
 
@@ -74,8 +86,21 @@ self.addEventListener('activate', e => {
     const keys = await caches.keys();
     /* CHỈ xoá bản cũ CỦA CHÍNH APP NÀY. Phải so khớp đuôi chính xác: nếu 1 app đặt ở
        thư mục gốc thì indexOf() sẽ khớp nhầm và xoá mất cache của app kia. */
-    await Promise.all(keys.map(k =>
-      (k.slice(-(SCOPE.length + 1)) === ('-' + SCOPE) && k !== CACHE) ? caches.delete(k) : null));
+    const cu = keys.filter(k => k.slice(-(SCOPE.length + 1)) === ('-' + SCOPE) && k !== CACHE);
+    /* Lúc cài mà mạng chập chờn thì bản mới có thể thiếu tệp ⇒ lấy từ bản cũ sang trước khi xoá,
+       kẻo máy đang bán offline được lại thành không mở được. */
+    try {
+      const c = await caches.open(CACHE);
+      for (const k of cu) {
+        const o = await caches.open(k);
+        for (const u of ['./', './index.html'].concat(PRECACHE)) {
+          if (await c.match(u)) continue;
+          const r = await o.match(u);
+          if (r) await c.put(u, r);
+        }
+      }
+    } catch (err) { /* chép không được thì thôi */ }
+    await Promise.all(cu.map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -122,7 +147,8 @@ self.addEventListener('fetch', event => {
           }));
         } catch (e1) { fresh = null; }
         if (!fresh) fresh = await fetch(req);        /* dự phòng: đúng cách cũ */
-        if (fresh && fresh.ok) { const c = await caches.open(CACHE); c.put(req, fresh.clone()); }
+        /* cất theo địa chỉ bỏ đuôi: mỗi link có đuôi khác nhau mà cất riêng thì mỗi lần mở lại phình thêm 5 MB */
+        if (fresh && fresh.ok) { const c = await caches.open(CACHE); c.put(url.origin + url.pathname, fresh.clone()); }
         return fresh;
       } catch (e) {
         return (await caches.match(req, { ignoreSearch: true }))
