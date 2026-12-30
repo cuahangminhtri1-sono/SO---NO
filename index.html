@@ -377,6 +377,9 @@
     <div id="dn1" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-6px 0 10px"><label style="display:flex;align-items:center;gap:8px;font-size:.92em;color:#3c4a44;cursor:pointer;min-height:40px"><input type="checkbox" style="width:20px;height:20px;margin:0;padding:0;flex:none" onchange="document.getElementById('pass-input').type=this.checked?'text':'password'">Hiện mật khẩu</label><span onclick="doForgot()" style="color:var(--primary);font-size:0.85em;cursor:pointer;text-decoration:underline">Quên mật khẩu?</span></div>
     <button class="btn-primary" id="dn-vao" onclick="doLogin()">Đăng nhập</button>
     <button id="dn-moi" onclick="doRegister()" style="width:100%;padding:13px;margin-top:10px;background:#fff;color:var(--primary);border:1.5px solid var(--primary);border-radius:8px;font-size:1em;font-weight:600;cursor:pointer;">Đăng ký tài khoản mới<small>Dùng thử miễn phí 14 ngày</small></button>
+    <button type="button" id="dn-gg" onclick="doGoogle()"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="24" height="24" loading="lazy" onerror="this.remove()"><span><b class="gg-m">Đăng ký bằng Google</b><b class="gg-c">Đăng nhập bằng Google</b><small>Thử miễn phí 14 ngày, khỏi mật khẩu</small></span></button>
+    <div id="gg-bao" role="status"></div>
+    <div id="gg-hoac"><span>hoặc dùng email</span></div>
     <div id="auth-error"></div>
     <a id="dn-xem" href="./xemthu.html">👀 Xem thử app trước, khỏi đăng ký</a>
     <div id="auth-hint" style="font-size:0.8em;color:#888;margin-top:10px;line-height:1.5;">Khách mới: nhập email + mật khẩu rồi bấm <b>"Đăng ký tài khoản mới"</b> để được <b>DÙNG THỬ MIỄN PHÍ 14 NGÀY</b> ngay.</div>
@@ -396,6 +399,14 @@
 #dn-moi small{display:none;font-size:.82em;font-weight:600;margin-top:2px}
 .auth-box.moi #dn-moi small{display:block}
 #dn-moi[disabled],#dn-vao[disabled]{opacity:.65}
+
+#dn-gg{display:flex;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;width:100%;min-height:52px;padding:9px 12px;margin-top:10px;background:#fff;color:#1f1f1f;border:1.5px solid #747775;border-radius:8px;font-family:inherit;font-size:1em;line-height:1.3;text-align:left;text-decoration:none;cursor:pointer}
+#dn-gg img{flex:none}#dn-gg b{display:block;font-weight:700}#dn-gg .gg-m,#dn-gg small,#gg-hoac{display:none}
+#gg-bao{font-size:.92em;line-height:1.45;color:#b3261e;margin-top:8px}#gg-bao:empty{display:none}#gg-bao.cho{color:#3c4a44}
+.auth-box.moi>h1,.auth-box.moi>h1+p{order:-4}.auth-box.moi #dn-gg{order:-3;margin-top:0;min-height:62px;font-size:1.08em}.auth-box.moi #gg-bao{order:-2}.auth-box.moi #gg-hoac{order:-1}
+.auth-box.moi #dn-gg .gg-m,.auth-box.moi #dn-gg small{display:block}.auth-box.moi #dn-gg .gg-c{display:none}.auth-box.moi #dn-gg small{font-size:.8em;color:#444746;margin-top:2px}
+.auth-box.moi #gg-hoac{display:flex;align-items:center;gap:10px;margin:14px 0 12px;font-size:.9em;color:#5f6b66}#gg-hoac::before,#gg-hoac::after{content:"";flex:1;height:1px;background:#d5dbd8}
+html.sn-zl-on button#dn-gg,html.sn-zl-on:not(.gg-mo) .auth-box.moi #gg-hoac{display:none}
 #mn-cho{display:none;text-align:center;font-size:17px;line-height:1.45;color:#23352c;padding:6px 0 10px}
 #mn-cho i{display:block;width:40px;height:40px;margin:4px auto 12px;border:4px solid #cfe0d6;border-top-color:#1a6b3c;border-radius:50%;animation:mnq 1s linear infinite}@keyframes mnq{to{transform:rotate(360deg)}}
 .auth-box.mn-dang>*{display:none!important}.auth-box.mn-dang>h1,.auth-box.mn-dang>#mn-cho{display:block!important}
@@ -421,7 +432,7 @@ if(!daDung()){
 B.classList.add('moi');
 var e=$('email-input'), p=$('pass-input'), h=$('auth-hint');
 if(e) e.placeholder='Email của bạn'; if(p) p.placeholder='Mật khẩu, bạn tự đặt từ 6 chữ trở lên';
-if(h) h.innerHTML='Gõ email, đặt mật khẩu rồi bấm <b>Đăng ký tài khoản mới</b> là vào dùng liền. Đã có tài khoản thì bấm <b>Đăng nhập</b>.';
+if(h) h.innerHTML='Dùng email thì gõ email, tự đặt mật khẩu rồi bấm <b>Đăng ký tài khoản mới</b>. Đã có tài khoản thì bấm <b>Đăng nhập</b>.';
 }
 function hien(){ if(!dang) return; dang=false; B.classList.remove('mn-dang'); if(c) c.remove(); }
 function bao(t){ var x=c&&c.querySelector('span'); if(dang&&x) x.textContent=t; }
@@ -431,18 +442,18 @@ new MutationObserver(function(){ if(S.style.display) hien(); }).observe(S,{attri
 setTimeout(function(){ bao('Mạng hơi yếu, chờ thêm chút nha…'); },8000);
 }
 function chan(ev){
-if(xong||co()) return; var b=ev.target&&ev.target.closest&&ev.target.closest('#dn-vao,#dn-moi,#dn1 [onclick]'); if(!b) return;
-ev.preventDefault(); ev.stopImmediatePropagation(); nho=b; E.style.color='#3c4a44'; E.textContent='Đang mở app, chờ chút là chạy tiếp, khỏi bấm lại.';
+if(xong||co()) return; var b=ev.target&&ev.target.closest&&ev.target.closest('#dn-vao,#dn-moi,button#dn-gg,#dn1 [onclick]'); if(!b) return;
+ev.preventDefault(); ev.stopImmediatePropagation(); nho=b; if(b.id==='dn-gg'){ var gc=$('gg-bao'); E.textContent=''; if(gc){ gc.className='cho'; gc.textContent='Đang mở app, chờ chút…'; } return; } E.style.color='#3c4a44'; E.textContent='Đang mở app, chờ chút là chạy tiếp, khỏi bấm lại.';
 }
 D.addEventListener('click',chan,true);
 function hong(){
-xong=true; hien(); D.removeEventListener('click',chan,true); E.style.color=''; E.textContent='Mạng yếu nên app chưa mở xong. Coi lại mạng rồi bấm Mở lại app.';
+xong=true; hien(); D.removeEventListener('click',chan,true); if($('gg-bao')) $('gg-bao').textContent=''; E.style.color=''; E.textContent='Mạng yếu nên app chưa mở xong. Coi lại mạng rồi bấm Mở lại app.';
 if(!$('mn-lai')){ var b=D.createElement('button'); b.type='button'; b.id='mn-lai'; b.textContent='Mở lại app'; b.onclick=function(){ location.reload(); }; E.appendChild(D.createElement('br')); E.appendChild(b); }
 }
 function san(n){
 if(!co()){ if(n<60) setTimeout(function(){ san(n+1); },100); else hong(); return; }
 xong=true; D.removeEventListener('click',chan,true);
-if(nho){ var b=nho; nho=null; E.style.color=''; E.textContent=''; b.click(); }
+if(nho){ var b=nho; nho=null; E.style.color=''; E.textContent=''; if(b.id==='dn-gg'){ var gb=$('gg-bao'); if(gb){ gb.className='cho'; gb.textContent='App mở xong rồi, bấm lại nút Google nha.'; } }else b.click(); }
 setTimeout(hien,20000);
 }
 if(D.readyState==='loading') D.addEventListener('DOMContentLoaded',function(){ san(0); }); else san(0);
@@ -814,15 +825,15 @@ if(D.readyState==='loading') D.addEventListener('DOMContentLoaded',function(){ s
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, signInAnonymously }
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, signInAnonymously, GoogleAuthProvider, signInWithPopup, getAdditionalUserInfo, updateCurrentUser, inMemoryPersistence, browserPopupRedirectResolver }
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, CACHE_SIZE_UNLIMITED, collection, doc, addDoc, updateDoc, deleteDoc,
 getDocs, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, getDoc, runTransaction, limit, writeBatch, increment, collectionGroup, startAfter, deleteField, getAggregateFromServer as fsAgg, sum as fsSum, count as fsCount }
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getStorage, ref as _sref, uploadBytes, getDownloadURL, deleteObject, listAll }
 from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
-const APP_BUILD = "2026-12-30-SN180";
+const APP_BUILD = "2026-12-30-SN181";
 const firebaseConfig = {
 apiKey: "AIzaSyA_kjQ-CdASRkf50Glz3kQajlkD5qGWC4k",
 authDomain: "so-no-cc57a.firebaseapp.com",
@@ -1647,7 +1658,41 @@ err.style.color='';err.textContent='';
 try{await signInWithEmailAndPassword(auth,email,pass);}
 catch(e){
 if(e&&e.code==='auth/multi-factor-auth-required'&&window.ma2LopVao){ if(await window.ma2LopVao(e,auth,'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'))return; err.textContent='Chưa nhập mã 2 lớp — bấm Đăng nhập để thử lại.'; return; }
-const _c=(e&&e.code)||'';err.textContent=/network/.test(_c)?'Máy đang mất mạng. Bật mạng rồi bấm Đăng nhập lại.':/too-many/.test(_c)?'Gõ sai nhiều lần quá. Đợi vài phút rồi thử lại.':'Sai email hoặc mật khẩu! Coi lại từng chữ trong email, bấm Hiện mật khẩu để coi lại mật khẩu. Máy nhân viên: email đúng nằm trên máy của chủ, Mục khác → Nhân viên.';}
+const _c=(e&&e.code)||'';err.textContent=/network/.test(_c)?'Máy đang mất mạng. Bật mạng rồi bấm Đăng nhập lại.':/too-many/.test(_c)?'Gõ sai nhiều lần quá. Đợi vài phút rồi thử lại.':'Sai email hoặc mật khẩu! Lần trước vào bằng Google thì bấm nút Google. Coi lại từng chữ trong email, bấm Hiện mật khẩu để coi lại mật khẩu. Máy nhân viên: email đúng nằm trên máy của chủ, Mục khác → Nhân viên.';}
+};
+let _ggApp=null,_ggAuth=null,_ggLuot=0;
+function ggSan(){ if(!_ggAuth){ _ggApp=initializeApp(firebaseConfig,'gg'); _ggAuth=initializeAuth(_ggApp,{persistence:inMemoryPersistence,popupRedirectResolver:browserPopupRedirectResolver}); } return _ggAuth; }
+function ggDon(){ const a=_ggApp; _ggApp=_ggAuth=null; if(a)try{Promise.resolve(deleteApp(a)).catch(()=>{});}catch(e){} }
+function ggBao(t,cho){ const b=document.getElementById('gg-bao'); if(b){ b.className=cho?'cho':''; b.textContent=t||''; } }
+function ggTai(){ setTimeout(()=>{ try{ const n=document.querySelector('button#dn-gg'); if(!auth.currentUser&&navigator.onLine!==false&&n&&getComputedStyle(n).display!=='none')ggSan(); }catch(e){} },700); }
+const ggLoi=c=>/popup-blocked/.test(c)?'Máy chặn cửa sổ Google. Bấm lại nút Google lần nữa, máy có hỏi thì bấm Cho phép.'
+:/popup-closed|cancelled|user-cancel/.test(c)?'Chưa chọn tài khoản Google. Bấm lại nút Google, hoặc dùng email.'
+:/unauthorized-domain|operation-not-allowed|configuration-not-found/.test(c)?'Nút Google đang tạm nghỉ. Bạn dùng email giúp mình nha.'
+:/network/.test(c)?'Mạng đang yếu hay bị mất. Coi lại mạng rồi bấm lại nút Google.'
+:/user-disabled/.test(c)?'Tài khoản này đang bị khóa. Gọi 0977 82 3979 để được giúp.'
+:'Chưa vào được bằng Google. Bấm lại lần nữa, vẫn không được thì dùng email.';
+window.doGoogle=async()=>{
+const err=document.getElementById('auth-error'),luot=++_ggLuot; if(err){err.style.color='';err.textContent='';}
+if(navigator.onLine===false){ggBao('Máy đang mất mạng. Bật mạng rồi bấm lại nút Google.');return;}
+ggBao('Đang chờ bạn chọn tài khoản Google. Không thấy gì thì bấm lại.',1);
+try{
+const a2=ggSan(),p=new GoogleAuthProvider(); let u=null,moi=false;
+try{a2.languageCode='vi';p.setCustomParameters({prompt:'select_account'});}catch(e){}
+try{ const r=await signInWithPopup(a2,p); u=r.user; moi=!!(getAdditionalUserInfo(r)||{}).isNewUser; }
+catch(e){
+if(!(e&&e.code==='auth/multi-factor-auth-required'&&window.ma2LopVao))throw e;
+if(!(await window.ma2LopVao(e,a2,'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'))){ggBao('Chưa nhập mã 2 lớp. Bấm lại nút Google để thử lại.');return;}
+u=a2.currentUser;
+}
+if(luot!==_ggLuot)return;
+if(!u||String(u.email||'').toLowerCase()===ADMIN_EMAIL){ ggDon(); ggBao(u?'Tài khoản này phải vào bằng email và mật khẩu.':ggLoi('')); return; }
+ggBao('Được rồi, đang mở sổ…',1);
+const cu=!moi,coMk=(u.providerData||[]).some(x=>x&&x.providerId==='password');
+await updateCurrentUser(auth,u); ggDon();
+if(moi||Date.now()-Date.parse((u.metadata||{}).creationTime)<864e5)try{await setDoc(doc(db,'signups',u.uid),{email:u.email,app:'sono',createdAt:serverTimestamp(),dev:snMaMay()},{merge:true});}catch(e){}
+ggBao('');
+if(cu&&!coMk){ let da='1'; try{da=localStorage.getItem('sn_gg_mk')||'';localStorage.setItem('sn_gg_mk',u.uid);}catch(e){} if(da!==u.uid&&window.snSauVao)window.snSauVao(()=>{try{window.snCanMK('Từ giờ bấm nút Google là vào được. Muốn vào thêm bằng email, mật khẩu ở máy khác hay app khác thì đặt mật khẩu ở đây. Chưa cần thì bấm Để sau.',null,1);}catch(e){}},2500,0); }
+}catch(e){ if(luot===_ggLuot)ggBao(ggLoi(String((e&&e.code)||''))); }
 };
 window.doForgot=async()=>{
 const email=document.getElementById('email-input').value.trim();
@@ -1691,7 +1736,7 @@ try{await setDoc(doc(db,'signups',cred.user.uid),{email:email,app:'sono',created
 }catch(e){
 const _c=(e&&e.code)||'';let m='Chưa đăng ký được. Bấm Đăng ký thử lại lần nữa, vẫn không được thì gọi 0977 82 3979.';
 if(_c==='auth/email-already-in-use'){
-let vao=false;try{await signInWithEmailAndPassword(auth,email,pass);vao=true;}catch(x){if(x&&x.code==='auth/multi-factor-auth-required')m='Email này đã có tài khoản. Hãy bấm "Đăng nhập".';else m='Email này đã có tài khoản rồi, mà mật khẩu chưa đúng. Gõ lại mật khẩu rồi bấm "Đăng nhập", quên thì bấm "Quên mật khẩu?".';}
+let vao=false;try{await signInWithEmailAndPassword(auth,email,pass);vao=true;}catch(x){if(x&&x.code==='auth/multi-factor-auth-required')m='Email này đã có tài khoản. Hãy bấm "Đăng nhập".';else m='Email này đã có tài khoản rồi, mà mật khẩu chưa đúng. Lần trước vào bằng Google thì bấm nút Google. Gõ lại mật khẩu rồi bấm "Đăng nhập", quên thì bấm "Quên mật khẩu?".';}
 if(vao)m='';
 }
 else if(/network/.test(_c))m='Mạng đang yếu hay bị mất. Coi lại mạng rồi bấm Đăng ký lại.';
@@ -2006,7 +2051,7 @@ UID=null; AUTH_UID=null; LA_NV=false;
 try{document.body.classList.remove('la-nv');}catch(_){}
 if(lock)lock.style.display='none';
 {const _hf=document.getElementById('hotlineFab');if(_hf)_hf.style.display='none';}
-document.getElementById('auth-screen').style.display='flex';
+document.getElementById('auth-screen').style.display='flex';ggTai();
 document.getElementById('app').style.display='none';
 customers=[];
 }
@@ -8300,6 +8345,7 @@ if(_doi){try{toast('⏳ Đang kiểm tra ca tại '+skBranchName(_br)+'…');}ca
 function skRegate(){if(skStaffList&&skStaffList.length)skStaffGate();}
 function skPinForgotShow(){
 try{if(LA_NV){toast('🔒 Máy nhân viên không dùng được lối này — hãy báo chủ shop');return;}}catch(_){}
+if(window.snCanMK&&window.snCanMK('Bạn vào app bằng Google nên chưa có mật khẩu. Đặt mật khẩu trước, rồi dùng nó để mở khóa.',skPinForgotShow))return;
 skq('#sk-gate-list').style.display='none';skq('#sk-gate-pin').style.display='none';skq('#sk-gate-forgot').style.display='';skq('#sk-gate-pwd').value='';const m=skq('#sk-gate-fmsg');m.style.color='#c0392b';m.textContent='';setTimeout(function(){try{skq('#sk-gate-pwd').focus();}catch(e){}},80);}
 function skPinForgotBack(){skq('#sk-gate-forgot').style.display='none';skq('#sk-gate-pin').style.display='none';skq('#sk-gate-list').style.display='';}
 async function skPinForgotOk(){
@@ -9132,7 +9178,7 @@ document.getElementById('sn-unlock-cancel').addEventListener('click',closeUnlock
 document.getElementById('sn-unlock-ok').addEventListener('click',doUnlock);
 document.getElementById('sn-unlock-pwd').addEventListener('keydown',function(e){ if(e.key==='Enter') doUnlock(); });
 }
-function openUnlock(){ ensureUnlock(); var p=document.getElementById('sn-unlock-pwd'),m=document.getElementById('sn-unlock-msg'); if(p)p.value=''; if(m)m.textContent=''; document.getElementById('sn-unlock-ov').classList.add('on'); setTimeout(function(){ try{p&&p.focus();}catch(_){}} ,80); }
+function openUnlock(){ if(window.snCanMK&&window.snCanMK('Bạn vào app bằng Google nên chưa có mật khẩu. Đặt mật khẩu trước, rồi dùng nó để mở khóa sổ.',openUnlock))return; ensureUnlock(); var p=document.getElementById('sn-unlock-pwd'),m=document.getElementById('sn-unlock-msg'); if(p)p.value=''; if(m)m.textContent=''; document.getElementById('sn-unlock-ov').classList.add('on'); setTimeout(function(){ try{p&&p.focus();}catch(_){}} ,80); }
 function closeUnlock(){ var ov=document.getElementById('sn-unlock-ov'); if(ov)ov.classList.remove('on'); }
 async function doUnlock(){
 var p=document.getElementById('sn-unlock-pwd'),m=document.getElementById('sn-unlock-msg');
@@ -16096,7 +16142,7 @@ console.error = boc;
 
 <script type="module">
 import { getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword, linkWithCredential, reauthenticateWithPopup, GoogleAuthProvider, browserPopupRedirectResolver } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 (function(){
 if (window.__DMK_READY__) return; window.__DMK_READY__ = true;
 var CSS = ""
@@ -16169,25 +16215,58 @@ if (!au){ try { au = getAuth(); } catch(_) { au = null; } }
 return au;
 }
 function setMsg(t, kind){ var m=q('dmk-msg'); if(!m) return; m.textContent=t||''; m.className='dmk-msg' + (kind ? (' '+kind) : ''); }
-function openM(){
+var DAT = null;
+function coMK(u){ try{ var p = u && u.providerData; return !p || !p.length || Array.prototype.some.call(p, function(x){ return x && x.providerId === 'password'; }); }catch(e){ return true; } }
+window.snCanMK = function(vi, xong, vuaVao){
+var au = resolveAuth(), u = au && au.currentUser; if (!u || u.isAnonymous || !u.email || coMK(u)) return false;
+openM({ vi:vi, xong:xong, vuaVao:vuaVao }); return true;
+};
+function kieu(dat){
+var o = q('dmk-old'), l = document.querySelector('label[for="dmk-old"]'), t = document.querySelector('#dmk-mask .dmk-title');
+if (o && o.parentNode) o.parentNode.style.display = dat ? 'none' : ''; if (l) l.style.display = dat ? 'none' : '';
+if (t) t.textContent = dat ? '🔑 Đặt mật khẩu' : '🔑 Đổi mật khẩu'; q('dmk-cancel').textContent = dat ? 'Để sau' : 'Hủy';
+document.querySelector('#dmk-mask .dmk-card').setAttribute('aria-label', dat ? 'Đặt mật khẩu' : 'Đổi mật khẩu');
+}
+async function luuDat(u, np){
+var ok = q('dmk-ok'), d = DAT, c = ''; ok.disabled = true; ok.textContent = 'Đang lưu…'; setMsg('', '');
+function hoi(){ setMsg('Chọn lại tài khoản ' + u.email + ' trong cửa sổ Google. Không thấy gì thì bấm Lưu lần nữa.', ''); ok.disabled = false; ok.textContent = 'Lưu mật khẩu'; return reauthenticateWithPopup(u, new GoogleAuthProvider(), browserPopupRedirectResolver); }
+try {
+var gan = false; if (d && d.vuaVao){ try{ await linkWithCredential(u, EmailAuthProvider.credential(u.email, np)); gan = true; }catch(e){ if (!/requires-recent-login/.test(String((e && e.code) || ''))) throw e; } }
+if (!gan){ await hoi(); ok.disabled = true; ok.textContent = 'Đang lưu…'; await linkWithCredential(u, EmailAuthProvider.credential(u.email, np)); }
+} catch(e) {
+if (DAT !== d) return; c = String((e && e.code) || ''); if (/cancelled-popup/.test(c)) return;
+ok.disabled = false; ok.textContent = 'Lưu mật khẩu';
+setMsg(/popup-blocked/.test(c) ? 'Máy chặn cửa sổ Google. Bấm Lưu lần nữa, máy có hỏi thì bấm Cho phép.' : /popup-closed|user-cancel/.test(c) ? 'Chưa chọn tài khoản Google. Bấm Lưu lại lần nữa.' : /user-mismatch/.test(c) ? 'Chọn đúng tài khoản ' + u.email + ' mới được.' : /weak-password|password-does-not-meet/.test(c) ? 'Mật khẩu dễ đoán quá. Đặt dài hơn chút.' : /network/.test(c) ? 'Không có mạng. Có mạng rồi bấm Lưu lại.' : /already-linked|already-in-use/.test(c) ? 'Tài khoản này có mật khẩu rồi. Đóng hẳn app, mở lại rồi thử.' : 'Chưa lưu được (' + (c || 'lỗi') + '). Bấm Lưu lại lần nữa.', 'err');
+return;
+}
+if (DAT !== d) return;
+setMsg('✅ Đặt mật khẩu xong. Từ giờ vào bằng Google hay bằng mật khẩu đều được.', 'okmsg');
+['dmk-new', 'dmk-new2'].forEach(function(i){ q(i).disabled = true; }); ok.textContent = 'Đã xong';
+setTimeout(function(){ if (DAT !== d) return; closeM(); try{ if (d && d.xong) d.xong(); }catch(e){} }, 1600);
+}
+function openM(o){
 ensureUI();
 var au = resolveAuth(); var u = au && au.currentUser;
+DAT = (u && u.email && !u.isAnonymous && !coMK(u)) ? { vi:(o && typeof o.vi === 'string') ? o.vi : 'Bạn vào app bằng Google nên chưa có mật khẩu. Đặt mật khẩu thì vào được cả bằng email.', xong:o && typeof o.xong === 'function' ? o.xong : null, vuaVao:!!(o && o.vuaVao) } : null;
+kieu(!!DAT);
 q('dmk-old').value=''; q('dmk-new').value=''; q('dmk-new2').value='';
 q('dmk-old').disabled=false; q('dmk-new').disabled=false; q('dmk-new2').disabled=false;
-q('dmk-ok').disabled=false; q('dmk-ok').textContent='Đổi mật khẩu';
+q('dmk-ok').disabled=false; q('dmk-ok').textContent=DAT?'Lưu mật khẩu':'Đổi mật khẩu';
 setMsg('','');
 q('dmk-acc').textContent = (u && u.email) ? ('Tài khoản: ' + u.email) : 'Chưa xác định được tài khoản đăng nhập.';
+if (DAT){ var _v = document.createElement('div'); _v.style.cssText = 'font-size:14.5px;line-height:1.5;color:#1b2430;margin-top:6px;word-break:normal'; _v.textContent = DAT.vi; q('dmk-acc').appendChild(_v); }
 q('dmk-mask').classList.add('on');
-setTimeout(function(){ try { q('dmk-old').focus(); } catch(_) {} }, 60);
+setTimeout(function(){ try { q(DAT?'dmk-new':'dmk-old').focus(); } catch(_) {} }, 60);
 }
-function closeM(){ var m=q('dmk-mask'); if (m) m.classList.remove('on'); }
+function closeM(){ DAT = null; var m=q('dmk-mask'); if (m) m.classList.remove('on'); }
 async function submitM(){
 var au = resolveAuth(); var u = au && au.currentUser;
 var cur=q('dmk-old').value||'', np=q('dmk-new').value||'', np2=q('dmk-new2').value||'';
 if (!u || !u.email || u.isAnonymous){ setMsg('Bạn chưa đăng nhập — hãy đăng nhập lại rồi thử.','err'); return; }
-if (!cur){ setMsg('Nhập mật khẩu hiện tại.','err'); try{q('dmk-old').focus();}catch(_){}; return; }
+if (!DAT && !cur){ setMsg('Nhập mật khẩu hiện tại.','err'); try{q('dmk-old').focus();}catch(_){}; return; }
 if (np.length < 6){ setMsg('Mật khẩu mới cần tối thiểu 6 ký tự.','err'); try{q('dmk-new').focus();}catch(_){}; return; }
 if (np !== np2){ setMsg('Nhập lại mật khẩu chưa khớp.','err'); try{q('dmk-new2').focus();}catch(_){}; return; }
+if (DAT) return luuDat(u, np);
 if (np === cur){ setMsg('Mật khẩu mới trùng mật khẩu cũ — hãy chọn mật khẩu khác.','err'); try{q('dmk-new').focus();}catch(_){}; return; }
 var ok=q('dmk-ok'); ok.disabled=true; ok.textContent='Đang xử lý…'; setMsg('Đang kiểm tra mật khẩu…','');
 try {
@@ -23442,6 +23521,13 @@ KTG['auth']={n:'Màn đăng nhập',rest:false,kb:'Đăng nhập vào app',done:
 var em=ktq('#email-input'),pw=ktq('#pass-input'),er=kttx(ktq('#auth-error'));
 var bao=er?('App báo: <i>«'+esc(er)+'»</i> '):'',loi=!!(er&&!/^✅/.test(er));
 if(/Đã gửi thư đặt lại/.test(er)) return KS(em,'✅ Đã gửi thư đặt lại mật khẩu.','Mở email (xem cả mục <b>Spam / Thư rác</b>) → bấm link trong thư → đặt mật khẩu mới → quay lại đây đăng nhập bằng mật khẩu mới.','info');
+var gg=ktv('#dn-gg'),gt=kttx(ktq('#gg-bao')),gc=[];
+if(gg&&!loi&&ktEmpty(em)&&ktEmpty(pw)&&(document.querySelector('.auth-box.moi')||gt)){
+ktPush(gc,ktCh('👉 Vào bằng Google, khỏi mật khẩu',gg,'Bấm nút <b>'+esc(kttx(gg.querySelector(document.querySelector('.auth-box.moi')?'.gg-m':'.gg-c')))+'</b>, rồi chạm vào tài khoản của bạn.'));
+ktPush(gc,ktCh('📧 Tôi dùng email, mật khẩu',em,'Gõ <b>email</b> của bạn vào ô này, ví dụ <i>tenban@gmail.com</i>, rồi gõ mật khẩu ở ô dưới.'));
+ktPush(gc,ktCh('👀 Xem thử trước, chưa đăng ký',ktv('#dn-xem'),'Bấm nút vàng <b>Xem thử app trước, khỏi đăng ký</b>. App mở ra một tiệm mẫu để bấm thử.'));
+return KS(null,'Bạn muốn vào app bằng cách nào?',gt?'App báo: <i>«'+esc(gt)+'»</i>':'','pick',{ch:gc});
+}
 if(ktEmpty(em)) return KS(em,'Gõ '+ktB('email')+' của bạn vào ô này.',bao+'Email là địa chỉ thư, VD <i>tenban@gmail.com</i>.','type',{loi:loi});
 if(ktEmpty(pw)) return KS(pw,'Gõ '+ktB('mật khẩu')+' vào ô này.',bao+'Quên mật khẩu thì bấm chữ <b>Quên mật khẩu?</b> ngay dưới — app gửi thư đặt lại vào email.','type',{loi:loi});
 var ch=[];
@@ -28373,6 +28459,29 @@ sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'
 try{
 (function(){
 function them(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); }
+function sua(t,f){ var x=byTitle(t); if(!x){ try{ console.warn('[GG1] không thấy bài',t); }catch(z){} return; } var a=f(x.a); if(a&&a!==x.a){ x.a=a; x._a=nrm(strip(a)); } }
+them({c:'bd',t:'Vào app bằng Google, khỏi đặt mật khẩu',
+k:'vao bang google dang ky bang google dang nhap bang google nut google gmail khoi mat khau khong can mat khau mot cham chon tai khoan google',
+a:'<b class="snai-h">Vào app bằng Google</b><b>👉 Cái này để làm gì:</b> bấm một nút là vào app, khỏi gõ email, khỏi nhớ mật khẩu.<ol>'
++'<li>Mở app, ở màn đầu tiên bấm nút <b>Đăng ký bằng Google</b>. Máy đã dùng app rồi thì nút tên là <b>Đăng nhập bằng Google</b>.</li>'
++'<li>Google hiện các tài khoản có sẵn trong điện thoại. Chạm vào tài khoản của bạn.</li>'
++'<li>Chờ vài giây là vào app. Khách mới được dùng thử miễn phí 14 ngày như thường.</li></ol>'
++'<div class="snai-tip">📱 <b>Đổi điện thoại, thêm máy khác:</b> bấm nút Google rồi chọn đúng tài khoản cũ là thấy lại hết sổ.</div>'
++'<div class="snai-tip">🔑 <b>Muốn có thêm mật khẩu</b> để vào bằng email, để xóa tài khoản hay mở khóa sổ: vào <b>⚙️ Cài đặt</b> → <b>🔑 Đổi mật khẩu</b>, app cho đặt mật khẩu mới.</div>'
++'<div class="snai-warn">⚠️ <b>Không thấy nút Google:</b> bạn đang mở app bên trong Zalo hay Facebook, Google không cho vào từ đó. Mở app bằng Chrome hoặc Safari là có nút.</div>'
++'<div class="snai-warn">⚠️ <b>Máy của nhân viên</b> thì vẫn đăng nhập bằng email, mật khẩu mà chủ tiệm đưa, đừng bấm nút Google.</div>'});
+var G='<div class="snai-tip"><b>Cách nhanh nhất:</b> bấm nút <b>Đăng ký bằng Google</b> ở trên cùng, chọn tài khoản có sẵn trong máy là xong, khỏi gõ email, khỏi đặt mật khẩu.</div>';
+sua('Đăng ký tài khoản mới — dùng thử miễn phí',function(a){ return a.replace('<b>🪜 Làm từng bước:</b>',G+'<b>🪜 Muốn dùng email thì làm từng bước:</b>'); });
+sua('Đăng nhập vào app',function(a){ return a+'<div class="snai-tip">Lần trước vào bằng Google thì bấm nút <b>Đăng nhập bằng Google</b>, chọn đúng tài khoản cũ.</div>'; });
+sua('Đổi mật khẩu',function(a){ return a+'<div class="snai-tip">Vào app bằng Google thì chưa có mật khẩu. Bảng này đổi tên thành <b>Đặt mật khẩu</b>: gõ mật khẩu mới hai lần, bấm <b>Lưu mật khẩu</b>, Google hỏi thì chọn lại đúng tài khoản của mình.</div>'; });
+['Quên mật khẩu phải làm sao?','Không đăng nhập được'].forEach(function(t){ sua(t,function(a){ return a+'<div class="snai-tip">Lần trước vào bằng Google thì không có mật khẩu để nhớ, bấm nút <b>Đăng nhập bằng Google</b> là được.</div>'; }); });
+sua('Xóa tài khoản của mình',function(a){ return a+'<div class="snai-tip">Vào app bằng Google thì app mời đặt mật khẩu trước, rồi mới xóa được.</div>'; });
+sua('Có gì mới trong app? (tính năng vừa thêm)',function(a){ return a+'<div class="snai-tip">🆕 <b>Vào app bằng Google:</b> bấm một nút, chọn tài khoản có sẵn trong máy là vào, khỏi đặt mật khẩu.</div>'; });
+})();
+}catch(e){ try{ console.warn('[GG1] trợ lý',e); }catch(x){} }
+try{
+(function(){
+function them(e){ KB.push(e); e.id=KB.length-1; e._t=nrm(e.t); e._k=nrm(e.t+' '+e.k+' '+(CAT[e.c]?CAT[e.c].n:'')); e._a=nrm(strip(e.a)); }
 function sua(t,f){ var x=byTitle(t); if(!x){ try{ console.warn('[TT2] không thấy bài',t); }catch(z){} return; } var a=f(x.a); if(a&&a!==x.a){ x.a=a; x._a=nrm(strip(a)); } }
 them({c:'bd',t:'Lưu ảnh mã QR để trả tiền bằng chính điện thoại này',
 k:'luu anh ma qr tra tien bang chinh dien thoai nay cung mot may khong quet duoc ma tren may minh khach khong quet duoc ma vi chi co mot dien thoai chep so tai khoan ma qr khong hien mat mang',
@@ -28741,6 +28850,7 @@ var H={
 'Trả chung Sổ Nợ và Bán hàng một lần':'trả chung sổ nợ và bán hàng một lần|gia hạn cả hai phần chuyển khoản một lần được không|gộp tiền sổ nợ với bán hàng chuyển một lần|trả tiền hai phần cùng lúc|mua cả sổ nợ lẫn bán hàng chuyển một lần|2phan là gì|chỉ dùng sổ nợ có phải trả tiền bán hàng không|trả chung hai gói',
 'Lưu ảnh mã QR để trả tiền bằng chính điện thoại này':'chỉ có một điện thoại sao quét mã qr|khách mở link nợ không quét được mã|làm sao lưu mã qr|trả tiền bằng chính điện thoại này|mã qr không hiện lúc mất mạng|khách muốn chép số tài khoản|quét mã trên cùng một máy|tải mã qr về máy|lưu hình mã qr',
 'Mới dùng app, bắt đầu từ đâu':'đăng ký xong rồi làm gì|mới đăng ký giờ làm gì|làm gì trước tiên|người mới bắt đầu từ đâu|3 việc đầu tiên là gì|tắt 3 việc đầu tiên|tập dùng app',
+'Vào app bằng Google':'đăng ký bằng google|đăng nhập bằng google|nút google ở đâu|không thấy nút google|vào bằng gmail khỏi mật khẩu|đăng ký không cần mật khẩu|có cách nào khỏi nhớ mật khẩu không|bấm nút google không được|vào bằng google rồi đổi máy thì sao|vào bằng google rồi đổi điện thoại có mất sổ không|tài khoản google có mất sổ không|lười nhớ mật khẩu',
 'Đăng ký tài khoản mới':'không nhớ email của mình|quên email thì đăng ký sao|chưa có email thì đăng ký sao|đăng ký báo email đã có tài khoản|đăng ký bằng số điện thoại được không|đăng ký không được|dùng thử được mấy ngày|dùng thử miễn phí bao lâu',
 'Khuyến mãi: mua mấy tặng mấy':'mua 5 tặng 1 cài sao|đặt khuyến mãi|tạo khuyến mãi|giảm giá giờ vắng khách|giảm giá theo giờ|giảm giá cuối tuần|muốn giảm giá cả nhóm bia|mua 2 tặng 1|đơn lớn bớt tiền|tắt khuyến mãi|xả hàng giảm giá|giảm giá buổi chiều|giảm giá cà phê buổi chiều|giảm giá món buổi tối',
 'Phía khách: đặt hàng qua link':'khách đặt hàng qua link thế nào|khách bấm vào link rồi làm gì',
@@ -38536,11 +38646,12 @@ if(S.busy || S.st === 'xong' || (S.st === 'loi' && S.daDangXuat)){ m.classList.a
 var u = nguoiDung();
 if(mode !== 'cdn') mode = u ? 'dn' : 'cdn';
 if(mode === 'dn' && laAdmin()){ noi('👑 Tài khoản chủ phần mềm (admin) không xoá bằng app.'); return; }
+if(mode === 'dn' && window.snCanMK && window.snCanMK('Muốn xóa tài khoản thì phải gõ mật khẩu cho chắc. Bạn vào app bằng Google nên chưa có, đặt mật khẩu trước đã.', function(){ mo('dn'); })) return;
 S = moi(mode);
 if(mode === 'dn'){ S.email = String(u.email || '').trim(); S.uid2 = ''; }
 q('xtk-tk').innerHTML = (mode === 'dn')
 ? ('Tài khoản: <b>' + esc(S.email || '—') + '</b>' + (laNVMay() ? ' · <b>nhân viên</b>' : ''))
-: 'Gõ email + mật khẩu của tài khoản cần xoá (không cần đăng nhập vào app).';
+: 'Gõ email + mật khẩu của tài khoản cần xoá (không cần đăng nhập vào app). Trước giờ vào bằng Google thì bấm nút Google để vào app, rồi xóa trong Cài đặt.';
 q('xtk-em-w').style.display = (mode === 'cdn') ? '' : 'none';
 var em = q('xtk-em');
 if(mode === 'cdn'){ var ei = q('email-input'); em.value = (ei && emailOk(ei.value)) ? String(ei.value).trim() : ''; } else em.value = S.email;
@@ -47805,6 +47916,8 @@ try{ document.documentElement.classList.add('sn-zl-on'); }catch(e){}
 try{
 var ab=document.querySelector('#auth-screen .auth-box'),em=document.getElementById('email-input');
 if(ab&&em&&em.parentNode===ab&&!document.getElementById('sn-zl-g')){var g=hopCong(),hh=document.getElementById('auth-hint');ab.insertBefore(g,hh&&hh.parentNode===ab?hh.nextSibling:em);gan(g)}
+var gg=document.querySelector('button#dn-gg');
+if(gg&&NUT_MO){var ga=document.createElement('a'),gm=NUT_MO.match(/href="([^"]*)"/);ga.id='dn-gg';ga.innerHTML=gg.innerHTML;ga.setAttribute('href',gm[1].replace(/&amp;/g,'&'));var gs=ga.querySelector('small');if(gs)gs.textContent='Bấm Tiếp tục để mở Chrome';if(gs&&ten!=='Facebook')gs.textContent='Mở qua Chrome, khỏi đặt mật khẩu';gg.parentNode.replaceChild(ga,gg);document.documentElement.classList.add('gg-mo')}
 }catch(e){}
 try{
 if(!an()){
